@@ -78,5 +78,13 @@ public class SporeZombieEntity extends Zombie {
         cloud.addEffect(new MobEffectInstance(MobEffects.POISON, 70, 0)); // Poison I ~3.5 s per hit
         cloud.setOwner(this);
         this.level().addFreshEntity(cloud);
+
+        if (this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+            net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                    sl, this.position().add(0, 0.10, 0), new net.minecraft.world.phys.Vec3(0, 1, 0),
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.SHOCKWAVE_RING,
+                    3.0f, 16, 4);
+        }
     }
 }

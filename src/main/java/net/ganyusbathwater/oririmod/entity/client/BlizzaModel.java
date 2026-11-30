@@ -29,11 +29,17 @@ public class BlizzaModel extends GeoModel<BlizzaEntity> {
 
     @Override
     public void setCustomAnimations(BlizzaEntity animatable, long instanceId, AnimationState<BlizzaEntity> animationState) {
+        if (animatable.isDefeated()) {
+            // Let blizza_defeat control head pitch/yaw (look up -> bow down) untouched
+            return;
+        }
         GeoBone head = getAnimationProcessor().getBone("head");
         if (head != null) {
             EntityModelData entityData = animationState.getData(DataTickets.ENTITY_MODEL_DATA);
-            head.setRotX(entityData.headPitch() * Mth.DEG_TO_RAD);
-            head.setRotY(entityData.netHeadYaw() * Mth.DEG_TO_RAD);
+            if (entityData != null) {
+                head.setRotX(entityData.headPitch() * Mth.DEG_TO_RAD);
+                head.setRotY(entityData.netHeadYaw() * Mth.DEG_TO_RAD);
+            }
         }
     }
 }

@@ -70,6 +70,12 @@ public class MagicStaffItem extends Item implements ModRarityCarrier {
                         if (grown) {
                             if (ModManaUtil.tryConsumeMana(player, manaCost, stack)) {
                                 server.levelEvent(1505, pos, 0);
+                                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                        server, new net.minecraft.world.phys.Vec3(pos.getX() + 0.5, pos.getY() + 1.08, pos.getZ() + 0.5),
+                                        new net.minecraft.world.phys.Vec3(0, 1, 0),
+                                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                                        1.45f, 30, 8);
                                 player.getCooldowns().addCooldown(this, Math.max(5, actualCooldown));
                                 stack.hurtAndBreak(1, player, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
                                 return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
@@ -80,10 +86,16 @@ public class MagicStaffItem extends Item implements ModRarityCarrier {
                 return InteractionResultHolder.pass(stack);
             }
             case REGEN -> {
-                if (!level.isClientSide) {
+                if (!level.isClientSide && level instanceof ServerLevel server) {
                     if (ModManaUtil.tryConsumeMana(player, manaCost, stack)) {
                         player.addEffect(
                                 new MobEffectInstance(MobEffects.REGENERATION, durationTicks, amplifier, false, true));
+                        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                server, player.position().add(0, 0.10, 0),
+                                new net.minecraft.world.phys.Vec3(0, 1, 0),
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.LIGHT,
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                                1.85f, 36, 10);
                         player.getCooldowns().addCooldown(this, actualCooldown);
                         stack.hurtAndBreak(1, player, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
                     }
@@ -91,10 +103,16 @@ public class MagicStaffItem extends Item implements ModRarityCarrier {
                 return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
             }
             case HASTE -> {
-                if (!level.isClientSide) {
+                if (!level.isClientSide && level instanceof ServerLevel server) {
                     if (ModManaUtil.tryConsumeMana(player, manaCost, stack)) {
                         player.addEffect(
                                 new MobEffectInstance(MobEffects.DIG_SPEED, durationTicks, amplifier, false, true));
+                        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                server, player.position().add(0, 0.10, 0),
+                                new net.minecraft.world.phys.Vec3(0, 1, 0),
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.EARTH,
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                                1.85f, 36, 10);
                         player.getCooldowns().addCooldown(this, actualCooldown);
                         stack.hurtAndBreak(1, player, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
                     }

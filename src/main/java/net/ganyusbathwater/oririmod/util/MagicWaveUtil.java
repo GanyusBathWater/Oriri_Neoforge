@@ -113,17 +113,103 @@ public final class MagicWaveUtil {
         }
     }
 
+    /**
+     * Spawns a Blizza 360-deg Tidal Frost Wave ring with custom speed, rotation offset, ColdAura stacks,
+     * and Noxus faction immunity.
+     */
+    public static void spawnCircularFrost(ServerLevel level, Vec3 origin, int count, float angleOffsetRad,
+                                          int color, float damage, float speed, int ownerId,
+                                          boolean noxusOwned, int chargeTicks, int coldAuraStacks) {
+        if (chargeTicks > 0) {
+            spawnWaveIndicator(level, origin, (byte) 4, color, chargeTicks, 0, 0, 0);
+        }
+        spawnGroundCircle(level, origin, color, 80);
+
+        double angleStep = (2.0 * Math.PI) / count;
+        for (int i = 0; i < count; i++) {
+            double angle = i * angleStep + angleOffsetRad;
+            float dx = (float) Math.cos(angle);
+            float dz = (float) Math.sin(angle);
+            spawnConfiguredWave(level, origin, dx, dz, color, damage, speed, ownerId, noxusOwned, chargeTicks, coldAuraStacks);
+        }
+    }
+
+    /**
+     * Spawns a Blizza Frost Wave Cone fan aimed along {@code facingYaw} with custom speed, ColdAura stacks,
+     * and Noxus faction immunity.
+     */
+    public static void spawnConeFrost(ServerLevel level, Vec3 origin, float facingYaw, int waveCount,
+                                      float halfSpreadDeg, int color, float damage, float speed, int ownerId,
+                                      boolean noxusOwned, int chargeTicks, int coldAuraStacks) {
+        if (chargeTicks > 0) {
+            spawnWaveIndicator(level, origin, (byte) 5, color, chargeTicks, facingYaw, 0, 0);
+        }
+        spawnGroundCircle(level, origin, color, 70);
+
+        int n = Math.max(1, waveCount);
+        for (int i = 0; i < n; i++) {
+            float t = (n == 1) ? 0.0f : ((2.0f * i / (n - 1)) - 1.0f); // -1 .. +1
+            float rad = facingYaw + (float) Math.toRadians(t * halfSpreadDeg);
+            float dx = (float) Math.sin(rad);
+            float dz = (float) Math.cos(rad);
+            spawnConfiguredWave(level, origin, dx, dz, color, damage, speed, ownerId, noxusOwned, chargeTicks, coldAuraStacks);
+        }
+    }
+
+    /**
+     * Spawns one rotating spiral-vortex step of slow frost waves (used by Blizza's Last Breath
+     * and the holdable Wave: Vortex mode on the Boss Attack Debug Wand).
+     *
+     * <p>Designed to be called every tick with a small {@code angleStepDeg} (e.g. 3.2°) and
+     * {@code arms = 2} so consecutive waves stay tightly linked into two continuous spiral lines
+     * even after traveling far outward.</p>
+     */
+    public static void spawnVortexPulse(ServerLevel level, Vec3 origin, int stepIndex,
+                                        int arms, float angleStepDeg, int color,
+                                        float damage, float speed, int ownerId,
+                                        boolean noxusOwned, int coldAuraStacks) {
+        int armCount = Math.max(1, arms);
+        double baseAngle = Math.toRadians(stepIndex * angleStepDeg);
+        double armSpacing = (2.0 * Math.PI) / armCount;
+
+        for (int i = 0; i < armCount; i++) {
+            double angle = baseAngle + i * armSpacing;
+            float dx = (float) Math.cos(angle);
+            float dz = (float) Math.sin(angle);
+            MagicWaveEntity wave = ModEntities.MAGIC_WAVE.get().create(level);
+            if (wave == null) continue;
+
+            wave.setPos(origin.x + dx * 1.35, origin.y, origin.z + dz * 1.35);
+            wave.setDirection(dx, dz);
+            wave.setWaveColor(color);
+            wave.setWaveDamage(damage);
+            wave.setWaveSpeed(speed);
+            wave.setMaxLifetime(125); // ~16.25-block travel at 0.13 blocks/tick
+            wave.setOwnerId(ownerId);
+            wave.setNoxusOwned(noxusOwned);
+            wave.setChargeTicks(0);
+            wave.setColdAuraStacks(coldAuraStacks);
+            level.addFreshEntity(wave);
+        }
+    }
+
+    /**
+     * Spawns a flat ground magic circle with custom lifetime (e.g. for Blizza's 20s Last Breath vortex).
+     */
+    public static void spawnVortexGroundCircle(ServerLevel level, Vec3 origin, int color, int lifetimeTicks) {
+        spawnGroundCircle(level, origin, color, lifetimeTicks);
+    }
+
     // ─────────────────────────────────────────────────────────────────────────
-    // ILLAGER SPECIAL — Delayed Evoker Fangs Cone
+    // ILLAGER SPECIAL — Delayed Evoker Fangs Cone (tightened to avoid entity lag)
     // ─────────────────────────────────────────────────────────────────────────
     
     public static void spawnIllagerSpecial(ServerLevel level, Vec3 origin, float facingYaw, int ownerId, int chargeDelay) {
-        // Light-blue magic circle (issue #9)
         int LIGHT_BLUE = 0xFF_4FC3F7;
-        spawnWaveIndicator(level, origin, (byte) 5, LIGHT_BLUE, chargeDelay, facingYaw, 0, 0); // 5 = Expanding Cone
+        spawnWaveIndicator(level, origin, (byte) 5, LIGHT_BLUE, chargeDelay, facingYaw, 0, 0);
         
         LaserBeamUtil.LaserBeamConfig config = new LaserBeamUtil.LaserBeamConfig(
-                origin, origin, 0.52f, LIGHT_BLUE, 100, 0f, 0, -1, 0, true
+                origin, origin, 0.52f, LIGHT_BLUE, 80, 0f, 0, -1, 0, true
         );
         LaserBeamEntity beam = LaserBeamUtil.unleash(level, config);
         if (beam != null) {
@@ -132,43 +218,30 @@ public final class MagicWaveUtil {
             beam.setUseWaveCircle(true);
         }
 
-        // Geometric Cone Math
         float fX = (float) Math.sin(facingYaw);
         float fZ = (float) Math.cos(facingYaw);
         float rX = -fZ;
         float rZ = fX;
 
-        // Configuration Arrays
-        // int chargeDelay is now a parameter (issue #12)
-        int numRows = 80;         // Issue #9: doubled from 40 → 40 block total distance (0.5 block spacing)
-        float rowSpacing = 0.5f;
+        // Compact 18-block cone (~66 fangs instead of 1,640) — crisp, readable, zero TPS spike
+        int numRows = 18;
+        float rowSpacing = 1.0f;
+        net.minecraft.world.entity.LivingEntity owner = (level.getEntity(ownerId) instanceof net.minecraft.world.entity.LivingEntity le) ? le : null;
 
         for (int i = 0; i < numRows; i++) {
-            // Calculate delay: 4 blocks/sec means 1 row / 2.5 ticks
-            int warmupDelay = chargeDelay + (int)(i * 2.5f);
-            
-            // Distance of this row from caster
-            float distance = (i + 1) * rowSpacing; // Starts at safe zone 0.5 blocks away
-            int fangCount = 1 + (i / 2); // Cone geometry widening (+1 every two rows for a tighter spread)
-            
-            // Lateral spacing between fangs
-            float space = 1.0f;
+            int warmupDelay = chargeDelay + (int) (i * 2.0f);
+            float distance = (i + 1) * rowSpacing;
+            int fangCount = 1 + (i / 3); // 1 -> 7 fangs wide
+            float space = 1.25f;
             float span = (fangCount - 1) * space;
             float startLateral = -span / 2.0f;
 
             for (int j = 0; j < fangCount; j++) {
                 float lateralOffset = startLateral + j * space;
-                
-                // Base target coordinates
                 double targetX = origin.x + fX * distance + rX * lateralOffset;
                 double targetZ = origin.z + fZ * distance + rZ * lateralOffset;
-                
-                // Smart Terrain Search: Find solid ground natively exactly like the Evoker! 
-                // Bounds between +1 to -3 from caster origin to adapt dynamically to hills
                 double targetY = findFloorY(level, targetX, origin.y, targetZ);
 
-                // Spawn Native Fang!
-                net.minecraft.world.entity.LivingEntity owner = (net.minecraft.world.entity.LivingEntity) level.getEntity(ownerId);
                 net.minecraft.world.entity.projectile.EvokerFangs fang = new net.minecraft.world.entity.projectile.EvokerFangs(
                         level, targetX, targetY, targetZ, facingYaw, warmupDelay, owner
                 );
@@ -196,46 +269,41 @@ public final class MagicWaveUtil {
     private static void spawnWave(ServerLevel level, Vec3 origin,
                                    float dx, float dz,
                                    int color, float damage, int ownerId, int chargeTicks) {
+        spawnConfiguredWave(level, origin, dx, dz, color, damage, MagicWaveEntity.SPEED, ownerId, false, chargeTicks, 0);
+    }
+
+    private static void spawnConfiguredWave(ServerLevel level, Vec3 origin,
+                                             float dx, float dz,
+                                             int color, float damage, float speed, int ownerId,
+                                             boolean noxusOwned, int chargeTicks, int coldAuraStacks) {
         MagicWaveEntity wave = ModEntities.MAGIC_WAVE.get().create(level);
         if (wave == null) return;
 
-        // Spawn SPAWN_OFFSET blocks ahead of caster in this wave's direction
         Vec3 spawnPos = origin.add(dx * SPAWN_OFFSET, 0, dz * SPAWN_OFFSET);
         wave.setPos(spawnPos.x, spawnPos.y, spawnPos.z);
         wave.setDirection(dx, dz);
         wave.setWaveColor(color);
         wave.setWaveDamage(damage);
+        wave.setWaveSpeed(speed);
         wave.setOwnerId(ownerId);
+        wave.setNoxusOwned(noxusOwned);
         wave.setChargeTicks(chargeTicks);
+        wave.setColdAuraStacks(coldAuraStacks);
         level.addFreshEntity(wave);
     }
 
     /**
-     * Spawns a flat, slowly-spinning magic circle on the ground beneath the caster
-     * that lasts as long as the waves do (400 ticks / 20 s).
-     * Uses the LaserBeam clock-orbit with tiny radius so it renders purely as a circle.
+     * Spawns a flat, slowly-spinning magic circle on the ground beneath the caster.
      */
     private static void spawnGroundCircle(ServerLevel level, Vec3 origin, int color) {
-        LaserBeamUtil.LaserBeamConfig config = new LaserBeamUtil.LaserBeamConfig(
-                origin, origin,
-                0.45f,          // width (increased radially by 50% for a larger footprint)
-                color,
-                400,            // 20 second lifetime
-                0f,             // no damage
-                0,              // no damage interval
-                -1,             // no owner immunity
-                0,              // no charge time — circle appears instantly
-                true            // silent — ground visuals only
-        );
+        spawnGroundCircle(level, origin, color, 400);
+    }
 
-        LaserBeamEntity beam = LaserBeamUtil.unleash(level, config);
-        if (beam != null) {
-            // Because start=end natively, it points exactly Up (dy=1).
-            // This naturally forces the renderer to pitch it -90 degrees exactly flat onto the ground! 
-            // It spins completely autonomously via the Renderer without physical orbital movement.
-            beam.setCoreHidden(true); // Completely strip beam geometry layer
-            beam.setUseWaveCircle(true); // Use the designated wave_circle.png asset
-        }
+    private static void spawnGroundCircle(ServerLevel level, Vec3 origin, int color, int lifetimeTicks) {
+        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                level, origin.add(0, 0.10, 0), new Vec3(0, 1, 0),
+                ElementalMagicCircleType.WATER, ElementalMagicCircleType.Mode.GROUND_SEAL,
+                2.8f, Math.max(24, lifetimeTicks), 12);
     }
 
     private static void spawnWaveIndicator(ServerLevel level, Vec3 origin, byte type, int color, int chargeTicks, float p1, float p2, float p3) {

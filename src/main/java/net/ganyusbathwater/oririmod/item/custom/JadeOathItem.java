@@ -175,6 +175,23 @@ public class JadeOathItem extends CustomSwordItem {
                     tornado.shootFromOwner(player, 0.5F, 0.0F);
                     level.addFreshEntity(tornado);
 
+                    if (level instanceof net.minecraft.server.level.ServerLevel sl) {
+                        var look = player.getLookAngle().multiply(1, 0, 1).normalize();
+                        if (look.lengthSqr() < 1e-4) look = new net.minecraft.world.phys.Vec3(0, 0, 1);
+                        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                sl, player.position().add(look.scale(1.6)).add(0, 0.12, 0),
+                                new net.minecraft.world.phys.Vec3(0, 1, 0),
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                                2.2f, 36, 8);
+                        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                sl, player.position().add(look.scale(1.6)).add(0, 0.16, 0),
+                                new net.minecraft.world.phys.Vec3(0, 1, 0),
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.SHOCKWAVE_RING,
+                                2.8f, 14, 4);
+                    }
+
                     // Reset consecutive hits
                     CustomData data = stack.getOrDefault(DataComponents.CUSTOM_DATA, CustomData.EMPTY);
                     CompoundTag tag = data.copyTag();

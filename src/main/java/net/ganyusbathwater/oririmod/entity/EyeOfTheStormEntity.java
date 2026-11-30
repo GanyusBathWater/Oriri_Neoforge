@@ -14,6 +14,9 @@ import net.minecraft.world.phys.AABB;
 import java.util.List;
 
 public class EyeOfTheStormEntity extends Entity {
+    private static final int DEFAULT_DURATION = 260; // 13s punchy set-piece
+    private int durationTicks = DEFAULT_DURATION;
+    private int stackIntervalTicks = 20; // 1 stack/sec (15 ticks under Gods' Trial)
     private LaserBeamEntity visualCircle;
 
     public EyeOfTheStormEntity(EntityType<?> type, Level level) {
@@ -22,21 +25,32 @@ public class EyeOfTheStormEntity extends Entity {
         this.setNoGravity(true);
     }
 
+    public void configure(int durationTicks, int stackIntervalTicks) {
+        this.durationTicks = Math.max(60, durationTicks);
+        this.stackIntervalTicks = Math.max(8, stackIntervalTicks);
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {}
 
     @Override
-    protected void readAdditionalSaveData(CompoundTag tag) {}
+    protected void readAdditionalSaveData(CompoundTag tag) {
+        if (tag.contains("DurationTicks")) durationTicks = tag.getInt("DurationTicks");
+        if (tag.contains("StackInterval")) stackIntervalTicks = tag.getInt("StackInterval");
+    }
 
     @Override
-    protected void addAdditionalSaveData(CompoundTag tag) {}
+    protected void addAdditionalSaveData(CompoundTag tag) {
+        tag.putInt("DurationTicks", durationTicks);
+        tag.putInt("StackInterval", stackIntervalTicks);
+    }
 
     @Override
     public void tick() {
         super.tick();
 
         // Target duration tracking explicitly server-side
-        if (tickCount > 400 && !this.level().isClientSide) {
+        if (tickCount > durationTicks && !this.level().isClientSide) {
             this.discard();
             return;
         }
@@ -55,18 +69,15 @@ public class EyeOfTheStormEntity extends Entity {
                 
                 this.level().addParticle(net.minecraft.core.particles.ParticleTypes.SNOWFLAKE, px, py, pz, vx, -0.1, vz);
                 if (i % 2 == 0) {
-                    this.level().addParticle(net.minecraft.core.particles.ParticleTypes.WHITE_ASH, px, py, pz, vx, 0.05, vz); // Ash makes dense fog
+                    this.level().addParticle(net.minecraft.core.particles.ParticleTypes.WHITE_ASH, px, py, pz, vx, 0.05, vz);
                 }
             }
         }
 
         // Spawn magic circle on ground beneath us strictly on Tick 1 (Server only)
         if (tickCount == 1 && !this.level().isClientSide) {
-            // Anchor 8-block radius safe zone
-            // radius = width * 3.8
-            // 8.0 = width * 3.8 -> width = 8.0 / 3.8 = 2.105f
             LaserBeamUtil.LaserBeamConfig config = new LaserBeamUtil.LaserBeamConfig(
-                    this.position(), this.position(), 2.105f, 0xFF_FFFFFF, 400, 0f, 0, -1, 0, true
+                    this.position(), this.position(), 2.105f, 0xFF_FFFFFF, durationTicks, 0f, 0, -1, 0, true
             );
             this.visualCircle = LaserBeamUtil.unleash((net.minecraft.server.level.ServerLevel) this.level(), config);
             if (this.visualCircle != null) {
@@ -80,10 +91,11 @@ public class EyeOfTheStormEntity extends Entity {
         double safeRadius = 8.0;
 
         AABB stormBox = this.getBoundingBox().inflate(maxRadius);
-        // Expand the target list to hit ALL LivingEntities (Players and Mobs!)
         List<net.minecraft.world.entity.LivingEntity> exposedEntities = this.level().getEntitiesOfClass(
-                net.minecraft.world.entity.LivingEntity.class, stormBox, 
-                e -> !(e instanceof Player p && (p.isSpectator() || p.isCreative())) && e.isAlive() && !e.getType().is(net.ganyusbathwater.oririmod.entity.custom.NoxusKnightEntity.NOXUS_MOBS) && !e.getPersistentData().getBoolean("IsNoxusMob")
+                net.minecraft.world.entity.LivingEntity.class, stormBox,
+                e -> !(e instanceof Player p && (p.isSpectator() || p.isCreative()))
+                        && e.isAlive()
+                        && !net.ganyusbathwater.oririmod.entity.custom.PatientiaEntity.isNoxusFaction(e)
         );
 
         for (net.minecraft.world.entity.LivingEntity e : exposedEntities) {
@@ -92,32 +104,23 @@ public class EyeOfTheStormEntity extends Entity {
             double distSq = dx * dx + dz * dz;
             
             if (distSq > (safeRadius * safeRadius) && distSq <= (maxRadius * maxRadius)) {
-                // Flag them firmly inside the blizzard immediately!
-                // Since this runs on client-side too, the local client's Player natively gets their HUD variable assigned!
                 e.getPersistentData().putLong("LastBlizzardTick", e.level().getGameTime());
 
                 if (!this.level().isClientSide) {
-                    // The user requested 1 stack per second! Meaning +1 amplifier every 20 ticks.
                     int blizzTicks = e.getPersistentData().getInt("ColdAuraExposureTicks");
                     blizzTicks++;
                     
-                    if (blizzTicks >= 20) {
+                    if (blizzTicks >= stackIntervalTicks) {
                         blizzTicks = 0;
-                        MobEffectInstance existing = e.getEffect(ModEffects.COLD_AURA_EFFECT);
-                        int nextAmp = existing != null ? existing.getAmplifier() + 1 : 0;
-                        
-                        e.removeEffect(ModEffects.COLD_AURA_EFFECT); // Pull down to reapply natively
-                        e.addEffect(new MobEffectInstance(ModEffects.COLD_AURA_EFFECT, 200, nextAmp, false, true, true));
+                        net.ganyusbathwater.oririmod.entity.custom.BlizzaEntity.applyColdAura(e, 1);
                     }
                     
                     e.getPersistentData().putInt("ColdAuraExposureTicks", blizzTicks);
                 }
             } else if (distSq <= (safeRadius * safeRadius)) {
-                // Inside Safe Zone! Flag them so the Client HUD knows they are looking AT the storm safely
                 e.getPersistentData().putLong("LastBlizzardSafeZoneTick", e.level().getGameTime());
 
                 if (!this.level().isClientSide) {
-                    // In safe zone, reset stacking buildup timer organically.
                     e.getPersistentData().putInt("ColdAuraExposureTicks", 0);
                 }
             }

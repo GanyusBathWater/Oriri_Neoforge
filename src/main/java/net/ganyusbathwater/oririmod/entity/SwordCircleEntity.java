@@ -17,6 +17,8 @@ import java.util.UUID;
 public class SwordCircleEntity extends Entity {
     
     private static final EntityDataAccessor<Optional<UUID>> TARGET_UUID = SynchedEntityData.defineId(SwordCircleEntity.class, EntityDataSerializers.OPTIONAL_UUID);
+    private UUID ownerId;
+    private boolean noxusOwned = false;
 
     public SwordCircleEntity(EntityType<?> entityType, Level level) {
         super(entityType, level);
@@ -26,6 +28,14 @@ public class SwordCircleEntity extends Entity {
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(TARGET_UUID, Optional.empty());
+    }
+
+    public void setOwnerId(UUID id) {
+        this.ownerId = id;
+    }
+
+    public void setNoxusOwned(boolean noxusOwned) {
+        this.noxusOwned = noxusOwned;
     }
 
     public void setTargetId(UUID id) {
@@ -60,60 +70,75 @@ public class SwordCircleEntity extends Entity {
             target = this.level().getNearestPlayer(this, 64.0D);
         }
 
-        // Tracking: Teleport directly above target (9 blocks high)
+        // Track target for the first 40 ticks, then lock in place for the final 10-tick tell phase so players can dodge out
         if (target != null) {
-            this.setPos(target.getX(), target.getY() + 9.0, target.getZ());
+            if (this.tickCount < 40) {
+                this.setPos(target.getX(), target.getY() + 9.0, target.getZ());
+            }
         } else if (!this.level().isClientSide) {
             this.discard();
             return;
         }
 
-        // Client dynamic indicator rendering
-        if (this.level().isClientSide && this.tickCount < 50 && target != null) {
-            BlockPos groundPos = findGroundBelow(target.blockPosition());
+        // Client dynamic indicator rendering centered below the circle's actual position
+        if (this.level().isClientSide && this.tickCount < 50) {
+            BlockPos groundPos = findGroundBelow(this.blockPosition());
             if (groundPos != null) {
+                int remaining = Math.max(2, 52 - this.tickCount);
                 net.ganyusbathwater.oririmod.client.render.AoEIndicatorClientState.addCircleIndicator(
-                        this.getUUID(), groundPos, 5.0f, 60, 0xFFFF0000); 
+                        this.getUUID(), groundPos, 5.0f, remaining, 0x88FF0000);
             }
         }
 
         if (!this.level().isClientSide) {
-            if (this.tickCount >= 50) { // 40 ticks orbit + 10 ticks tell phase
-                if (target != null) {
-                    // Strike Phase: Spawn 8 real SwordProjectileEntities
-                    int numSwords = 8;
-                    float radius = 4.0f; // Expanded radius during tell phase
-                    
-                    // We need to aim at the target's center (usually Y + target.getEyeHeight() / 2)
-                    Vec3 aimTarget = new Vec3(target.getX(), target.getY() + (target.getBbHeight() / 2.0f), target.getZ());
-                    
-                    for (int i = 0; i < numSwords; i++) {
-                        double angle = 2 * Math.PI * i / numSwords;
-                        double spawnX = this.getX() + radius * Math.cos(angle);
-                        double spawnZ = this.getZ() + radius * Math.sin(angle);
-                        double spawnY = this.getY();
+            if (this.tickCount >= 50) { // 40 ticks orbit + 10 ticks locked tell phase
+                BlockPos groundPos = findGroundBelow(this.blockPosition());
+                double impactY = groundPos != null ? (groundPos.getY() + 1.0) : (this.getY() - 9.0);
+                Entity owner = (ownerId != null && this.level() instanceof ServerLevel sl) ? sl.getEntity(ownerId) : null;
 
-                        SwordProjectileEntity sword = new SwordProjectileEntity(this.level(), spawnX, spawnY, spawnZ);
-                        
-                        Vec3 spawnPos = new Vec3(spawnX, spawnY, spawnZ);
-                        Vec3 shootVec = aimTarget.subtract(spawnPos).normalize().scale(1.5D); // Speed
-                        
-                        // Pre-calculate rotations so they don't visibly snap/whip on the client side
-                        double horizontalDistance = Math.sqrt(shootVec.x * shootVec.x + shootVec.z * shootVec.z);
-                        float targetYRot = (float) (Math.atan2(shootVec.x, shootVec.z) * (180F / Math.PI));
-                        float targetXRot = (float) (Math.atan2(shootVec.y, horizontalDistance) * (180F / Math.PI));
-                        sword.setYRot(targetYRot);
-                        sword.setXRot(targetXRot);
-                        sword.yRotO = targetYRot;
-                        sword.xRotO = targetXRot;
+                // Strike Phase: Spawn 8 real SwordProjectileEntities spread across the 5-block red danger circle
+                int numSwords = 8;
+                float spawnRadius = 4.0f;
 
-                        sword.fireInstantly(shootVec, 11.0f); // Reduced by 2 hearts (from 15.0f)
-                        if (targetOpt.isPresent()) {
-                            sword.setTargetId(targetOpt.get());
-                        }
-                        
-                        this.level().addFreshEntity(sword);
+                for (int i = 0; i < numSwords; i++) {
+                    double angle = 2.0 * Math.PI * i / numSwords;
+                    double spawnX = this.getX() + spawnRadius * Math.cos(angle);
+                    double spawnZ = this.getZ() + spawnRadius * Math.sin(angle);
+                    double spawnY = this.getY();
+
+                    // Spread impact targets: sword 0 hits center, swords 1..7 cover the 5-block circle evenly
+                    double aimRadius = (i == 0) ? 0.0 : 2.8;
+                    double aimAngle = (i == 0) ? 0.0 : (2.0 * Math.PI * (i - 1) / (numSwords - 1));
+                    Vec3 aimTarget = new Vec3(
+                            this.getX() + aimRadius * Math.cos(aimAngle),
+                            impactY,
+                            this.getZ() + aimRadius * Math.sin(aimAngle));
+
+                    SwordProjectileEntity sword = new SwordProjectileEntity(this.level(), spawnX, spawnY, spawnZ);
+                    if (owner != null) {
+                        sword.setOwner(owner);
                     }
+                    if (this.noxusOwned || net.ganyusbathwater.oririmod.entity.custom.PatientiaEntity.isNoxusFaction(owner)) {
+                        sword.setNoxusOwned(true);
+                    }
+
+                    Vec3 spawnPos = new Vec3(spawnX, spawnY, spawnZ);
+                    Vec3 shootVec = aimTarget.subtract(spawnPos).normalize().scale(1.5D);
+
+                    double horizontalDistance = Math.sqrt(shootVec.x * shootVec.x + shootVec.z * shootVec.z);
+                    float targetYRot = (float) (Math.atan2(shootVec.x, shootVec.z) * (180F / Math.PI));
+                    float targetXRot = (float) (Math.atan2(shootVec.y, horizontalDistance) * (180F / Math.PI));
+                    sword.setYRot(targetYRot);
+                    sword.setXRot(targetXRot);
+                    sword.yRotO = targetYRot;
+                    sword.xRotO = targetXRot;
+
+                    sword.fireInstantly(shootVec, 9.0f, 7.0f);
+                    if (targetOpt.isPresent()) {
+                        sword.setTargetId(targetOpt.get());
+                    }
+
+                    this.level().addFreshEntity(sword);
                 }
                 this.discard();
             }
@@ -121,15 +146,31 @@ public class SwordCircleEntity extends Entity {
     }
 
     @Override
+    public void remove(RemovalReason reason) {
+        if (this.level().isClientSide) {
+            net.ganyusbathwater.oririmod.client.render.AoEIndicatorClientState.removeIndicator(this.getUUID());
+        }
+        super.remove(reason);
+    }
+
+    @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         if (tag.hasUUID("TargetUUID")) {
             this.setTargetId(tag.getUUID("TargetUUID"));
         }
+        if (tag.hasUUID("OwnerUUID")) {
+            this.ownerId = tag.getUUID("OwnerUUID");
+        }
+        this.noxusOwned = tag.getBoolean("NoxusOwned");
     }
 
     @Override
     protected void addAdditionalSaveData(CompoundTag tag) {
         getTargetId().ifPresent(uuid -> tag.putUUID("TargetUUID", uuid));
+        if (this.ownerId != null) {
+            tag.putUUID("OwnerUUID", this.ownerId);
+        }
+        tag.putBoolean("NoxusOwned", this.noxusOwned);
     }
 
     private BlockPos findGroundBelow(BlockPos pos) {

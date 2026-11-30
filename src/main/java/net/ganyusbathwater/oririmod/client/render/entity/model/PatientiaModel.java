@@ -51,5 +51,10 @@ public class PatientiaModel extends GeoModel<PatientiaEntity> {
                 netHeadYaw,
                 headPitch
         );
+
+        net.ganyusbathwater.oririmod.client.physics.ElementalChoirAnimationController.applyPatientiaAnimation(
+                animatable,
+                name -> getAnimationProcessor().getBone(name)
+        );
     }
 }

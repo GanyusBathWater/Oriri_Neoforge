@@ -125,6 +125,12 @@ public class DryadEntity extends Monster implements GeoEntity, NeutralMob {
             fairy.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(this.blockPosition()), MobSpawnType.MOB_SUMMONED, null);
             fairy.setOwner(this);
             serverLevel.addFreshEntity(fairy);
+            net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                    serverLevel, new net.minecraft.world.phys.Vec3(fairy.getX(), this.getY() + 0.08, fairy.getZ()),
+                    new net.minecraft.world.phys.Vec3(0, 1, 0),
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                    1.35f, 34, 10);
         }
     }
 

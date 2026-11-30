@@ -104,6 +104,7 @@ public class AoEIndicatorClientState {
         addCustomIndicator(id, center, rad, durationTicks, argbColor, (pos) -> {
             int dx = pos.getX() - center.getX();
             int dz = pos.getZ() - center.getZ();
+            if (dx == 0 && dz == 0) return true;
             if (dx * dx + dz * dz > radSq) return false;
             
             double angle = Math.atan2(dz, dx);
@@ -150,12 +151,15 @@ public class AoEIndicatorClientState {
         long currentTick = mc.level.getGameTime();
 
         long startTickToUse = currentTick;
+        int effectiveDuration = Math.max(1, durationTicks);
         if (id != null) {
             for (Indicator existing : ACTIVE_INDICATORS) {
                 if (id.equals(existing.id)) {
-                    startTickToUse = existing.startTick; // Preserve original start time
-                    // Increase duration so it doesn't expire if we keep feeding it
-                    durationTicks = Math.max(durationTicks, (int)(currentTick - startTickToUse) + durationTicks);
+                    if (existing.argbColor == argbColor) {
+                        startTickToUse = existing.startTick; // Preserve original start time for smooth pulsing
+                        // Treat durationTicks on updates as remaining ticks from now
+                        effectiveDuration = Math.max(1, (int) (currentTick - startTickToUse) + durationTicks);
+                    }
                     break;
                 }
             }
@@ -198,7 +202,7 @@ public class AoEIndicatorClientState {
             }
         }
 
-        Indicator newIndicator = new Indicator(id, center, checkRadius, durationTicks, argbColor, startTickToUse, aabbs);
+        Indicator newIndicator = new Indicator(id, center, checkRadius, effectiveDuration, argbColor, startTickToUse, aabbs);
 
         if (id != null) {
             ACTIVE_INDICATORS.add(newIndicator);
@@ -212,6 +216,11 @@ public class AoEIndicatorClientState {
         } else {
             ACTIVE_INDICATORS.add(newIndicator);
         }
+    }
+
+    public static void removeIndicator(java.util.UUID id) {
+        if (id == null) return;
+        ACTIVE_INDICATORS.removeIf(indicator -> id.equals(indicator.id));
     }
 
     public static void cleanExpired(long currentTick) {

@@ -72,99 +72,38 @@ public class MagicBoltItem extends Item implements ModRarityCarrier {
         if (!level.isClientSide)
             return;
 
+        ElementalMagicCircleType el = ElementalMagicCircleType.forAbility(this.ability);
+        Vec3 look = living.getViewVector(1.0f).normalize();
+        Vec3 handPortalPos = living.getEyePosition(1.0f).add(look.scale(1.55)).add(0, -0.15, 0);
+
+        // Hollow outer elemental aiming reticle directly in front of the player (unobstructed crosshair!)
+        net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.updateChargingCircle(
+                living.getId() + ":hand", handPortalPos, look, el,
+                ElementalMagicCircleType.Mode.AIM_RING, 0.62f);
+
         if (this.ability == MagicBoltAbility.METEOR || this.ability == MagicBoltAbility.ETERNAL_ICE) {
             BlockHitResult hit = raycastToGround(level, living, 96.0);
-            if (hit == null || hit.getType() != HitResult.Type.BLOCK) {
-                MagicIndicatorClientState.stopFor(living);
-                return;
+            if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
+                BlockPos ground = findGround(level, hit.getBlockPos().above(), 12);
+                if (ground != null) {
+                    double topY = getTopSurfaceY(level, ground);
+                    Vec3 groundCenter = new Vec3(ground.getX() + 0.5, topY + 0.08, ground.getZ() + 0.5);
+                    float groundR = (this.ability == MagicBoltAbility.ETERNAL_ICE) ? 4.8f : 6.2f;
+                    net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.updateChargingCircle(
+                            living.getId() + ":ground", groundCenter, new Vec3(0, 1, 0), el,
+                            ElementalMagicCircleType.Mode.GROUND_SEAL, groundR);
+                }
             }
-
-            BlockPos ground = findGround(level, hit.getBlockPos().above(), 12);
-            if (ground == null) {
-                MagicIndicatorClientState.stopFor(living);
-                return;
-            }
-            double topY = getTopSurfaceY(level, ground);
-            Vec3 groundCenter = new Vec3(ground.getX() + 0.5, topY, ground.getZ() + 0.5);
-
-            ResourceLocation TEX_OUTER = ResourceLocation.fromNamespaceAndPath("oririmod",
-                    "textures/effect/magic_circles/arcane_outer.png");
-            ResourceLocation TEX_MID = ResourceLocation.fromNamespaceAndPath("oririmod",
-                    "textures/effect/magic_circles/arcane_mid.png");
-            ResourceLocation TEX_INNER = ResourceLocation.fromNamespaceAndPath("oririmod",
-                    "textures/effect/magic_circles/arcane_inner.png");
-
-            boolean isIce = this.ability == MagicBoltAbility.ETERNAL_ICE;
-            int color = isIce ? ICE_COLOR : 0xFFFFFFFF;
-            float outerR = isIce ? ICE_OUTER_RADIUS_PLAYER : METEOR_OUTER_RADIUS_PLAYER;
-            float outerD = isIce ? ICE_OUTER_DISTANCE_PLAYER : METEOR_OUTER_DISTANCE_PLAYER;
-            float midR = isIce ? ICE_MID_RADIUS_GROUND : METEOR_MID_RADIUS_GROUND;
-            float innerR = isIce ? ICE_INNER_RADIUS_GROUND : METEOR_INNER_RADIUS_GROUND;
-
-            MagicIndicatorClientState.Indicator.Builder b = MagicIndicatorClientState.Indicator.builder()
-                    .duration(0)
-                    .distance(outerD)
-                    .spin(4.0f)
-                    .worldAnchor(groundCenter);
-
-            MagicIndicatorClientState.Indicator.Layer mid = new MagicIndicatorClientState.Indicator.Layer(
-                    TEX_MID, midR, -6f, color, 0f,
-                    MagicIndicatorClientState.Anchor.WORLD);
-            MagicIndicatorClientState.Indicator.Layer inner = new MagicIndicatorClientState.Indicator.Layer(
-                    TEX_INNER, innerR, 6f, color, 0f,
-                    MagicIndicatorClientState.Anchor.WORLD);
-
-            MagicIndicatorClientState.startFor(living, b.addLayer(mid).addLayer(inner).build());
-        } else {
-            MagicIndicatorClientState.stopFor(living);
         }
-        
+
         MagicIndicatorClientState.spawnChargingParticles(level, living);
     }
 
     @Override
     public void releaseUsing(ItemStack stack, Level level, LivingEntity living, int timeLeft) {
         if (level.isClientSide) {
-            if (this.ability == MagicBoltAbility.METEOR || this.ability == MagicBoltAbility.ETERNAL_ICE) {
-                BlockHitResult hit = raycastToGround(level, living, 96.0);
-                if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
-                    BlockPos ground = findGround(level, hit.getBlockPos().above(), 12);
-                    if (ground != null) {
-                        double topY = getTopSurfaceY(level, ground);
-                        Vec3 groundCenter = new Vec3(ground.getX() + 0.5, topY, ground.getZ() + 0.5);
-
-                        ResourceLocation TEX_MID = ResourceLocation.fromNamespaceAndPath("oririmod",
-                                "textures/effect/magic_circles/arcane_mid.png");
-                        ResourceLocation TEX_INNER = ResourceLocation.fromNamespaceAndPath("oririmod",
-                                "textures/effect/magic_circles/arcane_inner.png");
-
-                        MagicIndicatorClientState.stopFor(living);
-
-                        boolean isIce = this.ability == MagicBoltAbility.ETERNAL_ICE;
-                        int color = isIce ? ICE_COLOR : 0xFFFFFFFF;
-                        float midR = isIce ? ICE_MID_RADIUS_GROUND : METEOR_MID_RADIUS_GROUND;
-                        float innerR = isIce ? ICE_INNER_RADIUS_GROUND : METEOR_INNER_RADIUS_GROUND;
-
-                        MagicIndicatorClientState.Indicator.Builder b = MagicIndicatorClientState.Indicator.builder()
-                                .duration(0)
-                                .spin(6f)
-                                .worldAnchor(groundCenter)
-                                .persistentUntilMeteorImpact(true);
-
-                        MagicIndicatorClientState.Indicator.Layer mid = new MagicIndicatorClientState.Indicator.Layer(
-                                TEX_MID, midR, -6f, color, 0f,
-                                MagicIndicatorClientState.Anchor.WORLD);
-                        MagicIndicatorClientState.Indicator.Layer inner = new MagicIndicatorClientState.Indicator.Layer(
-                                TEX_INNER, innerR, 6f, color, 0f,
-                                MagicIndicatorClientState.Anchor.WORLD);
-
-                        MagicIndicatorClientState.startFor(living, b.addLayer(mid).addLayer(inner).build());
-                    }
-                }
-                return;
-            }
-
             MagicIndicatorClientState.stopFor(living);
+            net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.stopChargingCirclesFor(living.getId());
             return;
         }
 
@@ -202,9 +141,14 @@ public class MagicBoltItem extends Item implements ModRarityCarrier {
                 return;
 
             int upgradeLevel = getUnlockedLevel(stack);
-            IcicleStormUtil.unleash((ServerLevel) level, ground.immutable(), living, upgradeLevel);
-            NetworkHandler.sendAoEIndicatorToPlayersAround((ServerLevel) level, ground.immutable(), 12.0f, 100,
+            ServerLevel sl = (ServerLevel) level;
+            IcicleStormUtil.unleash(sl, ground.immutable(), living, upgradeLevel);
+            NetworkHandler.sendAoEIndicatorToPlayersAround(sl, ground.immutable(), 12.0f, 100,
                     0x8888DDFF);
+            NetworkHandler.sendElementalCircle(sl,
+                    new Vec3(ground.getX() + 0.5, ground.getY() + 1.08, ground.getZ() + 0.5),
+                    new Vec3(0, 1, 0), ElementalMagicCircleType.WATER,
+                    ElementalMagicCircleType.Mode.GROUND_SEAL, 5.2f, 95, 14);
 
             if (living instanceof Player p && cooldown > 0) {
                 p.getCooldowns().addCooldown(this, actualCooldown);
@@ -240,9 +184,23 @@ public class MagicBoltItem extends Item implements ModRarityCarrier {
             meteor.setMeteorScale(visualScale);
             meteor.setOwnerId(living.getId());
             meteor.setOwner(living);
-            meteor.spawnAtRandomAngle(ground, 90.0);
+            meteor.setLaunchDelayTicks(24); // Let the gigantic FIRE Sky Gate etch open before plunging!
+            meteor.spawnAtRandomAngle(ground, 78.0);
 
             level.addFreshEntity(meteor);
+
+            if (level instanceof ServerLevel sl) {
+                Vec3 groundCenter = new Vec3(ground.getX() + 0.5, ground.getY() + 1.12, ground.getZ() + 0.5);
+                float skyGateRadius = (upgradeLevel >= 3) ? 30.0f : (upgradeLevel == 2 ? 23.0f : 17.0f);
+                NetworkHandler.sendElementalCircle(sl, groundCenter, new Vec3(0, 1, 0),
+                        ElementalMagicCircleType.FIRE, ElementalMagicCircleType.Mode.GROUND_SEAL,
+                        Math.min(12.0f, explosionRadius * 0.45f), 140, 18);
+                Vec3 skyPos = meteor.position();
+                Vec3 toGround = groundCenter.subtract(skyPos).normalize();
+                NetworkHandler.sendElementalCircle(sl, skyPos, toGround,
+                        ElementalMagicCircleType.FIRE, ElementalMagicCircleType.Mode.SKY_GATE,
+                        skyGateRadius, 110, 22);
+            }
 
             if (living instanceof Player p) {
                 p.getCooldowns().addCooldown(this, actualCooldown);
@@ -259,6 +217,14 @@ public class MagicBoltItem extends Item implements ModRarityCarrier {
             fireball.configureForGrade(this.ability);
             fireball.launchStraight(living, 1.6F); // Base speed
             level.addFreshEntity(fireball);
+
+            if (level instanceof ServerLevel sl) {
+                Vec3 look = living.getLookAngle().normalize();
+                NetworkHandler.sendElementalCircle(sl,
+                        living.getEyePosition().add(look.scale(1.5)), look,
+                        ElementalMagicCircleType.FIRE, ElementalMagicCircleType.Mode.PORTAL_GATE,
+                        1.05f, 22, 6);
+            }
 
             BlockHitResult hit = raycastToGround(level, living, 96.0);
             if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
@@ -290,11 +256,20 @@ public class MagicBoltItem extends Item implements ModRarityCarrier {
                 case NORMAL -> 1.6F;
                 case EXPLOSIVE -> 2.0F;
                 case METEOR -> 1.0F;
-                default -> 1.6F; // Should not be reached for fireballs due to check above
+                default -> 1.6F;
             };
 
             bolt.launchStraight(living, speed);
             level.addFreshEntity(bolt);
+
+            if (level instanceof ServerLevel sl) {
+                Vec3 look = living.getLookAngle().normalize();
+                NetworkHandler.sendElementalCircle(sl,
+                        living.getEyePosition().add(look.scale(1.5)), look,
+                        ElementalMagicCircleType.forAbility(this.ability),
+                        ElementalMagicCircleType.Mode.PORTAL_GATE,
+                        0.95f, 20, 6);
+            }
         }
 
         if (living instanceof Player p) {

@@ -167,6 +167,15 @@ public class RexAraneaEntity extends Monster implements GeoEntity, IElementalEnt
                 }
             }
             if (webShootDelay > 0) {
+                if (webShootDelay == 12 && this.getTarget() != null && this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                    var origin = new net.minecraft.world.phys.Vec3(this.getX(), this.getEyeY(), this.getZ());
+                    var dir = this.getTarget().position().add(0, this.getTarget().getBbHeight() * 0.5, 0).subtract(origin).normalize();
+                    net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                            sl, origin.add(dir.scale(0.9)), dir,
+                            net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.DARKNESS,
+                            net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
+                            1.05f, 24, 9);
+                }
                 webShootDelay--;
                 if (webShootDelay == 0 && this.getTarget() != null) {
                     double dX = this.getTarget().getX() - this.getX();
@@ -239,6 +248,14 @@ public class RexAraneaEntity extends Monster implements GeoEntity, IElementalEnt
             
             spider.setPos(this.getX() + dX, this.getY() + 1.0D, this.getZ() + dZ);
             this.level().addFreshEntity(spider);
+        }
+        if (this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+            net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                    sl, new net.minecraft.world.phys.Vec3(this.getX() + dX, this.getY() + 0.10, this.getZ() + dZ),
+                    new net.minecraft.world.phys.Vec3(0, 1, 0),
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.DARKNESS,
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                    1.8f, 36, 10);
         }
     }
 

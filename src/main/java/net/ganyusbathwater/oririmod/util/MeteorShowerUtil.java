@@ -114,5 +114,10 @@ public final class MeteorShowerUtil {
         }
 
         level.addFreshEntity(meteor);
+
+        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                level, new Vec3(targetX, spawnY + 0.8, targetZ), new Vec3(0, -1, 0),
+                ElementalMagicCircleType.FIRE, ElementalMagicCircleType.Mode.PORTAL_GATE,
+                2.2f, 42, 10);
     }
 }

@@ -96,31 +96,17 @@ public class IvyBotanicGuideItem extends Item implements ModRarityCarrier {
 
         BlockHitResult hit = raycastToDistance(level, living, 12.0);
         if (hit == null || hit.getType() == HitResult.Type.MISS) {
-            MagicIndicatorClientState.stopFor(living);
+            net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.stopChargingCirclesFor(living.getId());
             return;
         }
 
         BlockPos ground = hit.getBlockPos().relative(hit.getDirection());
-        double topY = ground.getY() + 0.05;
+        Vec3 groundCenter = new Vec3(ground.getX() + 0.5, ground.getY() + 0.08, ground.getZ() + 0.5);
 
-        Vec3 groundCenter = new Vec3(ground.getX() + 0.5, topY, ground.getZ() + 0.5);
-
-        ResourceLocation TEX_OUTER = ResourceLocation.fromNamespaceAndPath("oririmod", "textures/effect/magic_circles/arcane_outer.png");
-        ResourceLocation TEX_MID = ResourceLocation.fromNamespaceAndPath("oririmod", "textures/effect/magic_circles/arcane_mid.png");
-        ResourceLocation TEX_INNER = ResourceLocation.fromNamespaceAndPath("oririmod", "textures/effect/magic_circles/arcane_inner.png");
-
-        MagicIndicatorClientState.Indicator.Builder b = MagicIndicatorClientState.Indicator.builder()
-                .duration(0)
-                .distance(1.6f)
-                .spin(4.0f)
-                .worldAnchor(groundCenter);
-
-        MagicIndicatorClientState.Indicator.Layer mid = new MagicIndicatorClientState.Indicator.Layer(
-                TEX_MID, SUMMON_MID_RADIUS, -6f, 0xFFFFFFFF, 0f, MagicIndicatorClientState.Anchor.WORLD);
-        MagicIndicatorClientState.Indicator.Layer inner = new MagicIndicatorClientState.Indicator.Layer(
-                TEX_INNER, SUMMON_INNER_RADIUS, 6f, 0xFFFFFFFF, 0f, MagicIndicatorClientState.Anchor.WORLD);
-
-        MagicIndicatorClientState.startFor(living, b.addLayer(mid).addLayer(inner).build());
+        net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.updateChargingCircle(
+                living.getId() + ":ivy", groundCenter, new Vec3(0, 1, 0),
+                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL, 2.2f);
         MagicIndicatorClientState.spawnChargingParticles(level, living);
     }
 
@@ -128,6 +114,7 @@ public class IvyBotanicGuideItem extends Item implements ModRarityCarrier {
     public void releaseUsing(ItemStack stack, Level level, LivingEntity living, int timeLeft) {
         if (level.isClientSide) {
             MagicIndicatorClientState.stopFor(living);
+            net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.stopChargingCirclesFor(living.getId());
             return;
         }
 
@@ -206,6 +193,15 @@ public class IvyBotanicGuideItem extends Item implements ModRarityCarrier {
             newPlant.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.GLOWING, 600, 0, false, false));
 
             serverLevel.addFreshEntity(newPlant);
+            Vec3 sealPos = new Vec3(spawnPos.getX() + 0.5, spawnPos.getY() + 0.08, spawnPos.getZ() + 0.5);
+            net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                    serverLevel, sealPos, new Vec3(0, 1, 0),
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL, 2.2f, 48, 10);
+            net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                    serverLevel, sealPos.add(0, 0.05, 0), new Vec3(0, 1, 0),
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.SHOCKWAVE_RING, 2.6f, 12, 4);
         }
 
         int actualCooldown = COOLDOWN_TICKS;

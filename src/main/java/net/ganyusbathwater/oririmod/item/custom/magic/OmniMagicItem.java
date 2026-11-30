@@ -160,8 +160,13 @@ public class OmniMagicItem extends Item implements ModRarityCarrier {
                 BlockHitResult hit = getPlayerPOVHitResult(level, player, ClipContext.Fluid.SOURCE_ONLY);
                 if (!level.isClientSide && hit.getType() == HitResult.Type.BLOCK) {
                     BlockPos pos = hit.getBlockPos();
-                    boolean ok = tryBonemeal((ServerLevel) level, pos) || tryBonemeal((ServerLevel) level, pos.above());
+                    ServerLevel sl = (ServerLevel) level;
+                    boolean ok = tryBonemeal(sl, pos) || tryBonemeal(sl, pos.above());
                     if (ok && ModManaUtil.tryConsumeMana(player, ab.getManaCost(), stack)) {
+                        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                sl, new Vec3(pos.getX() + 0.5, pos.getY() + 1.08, pos.getZ() + 0.5),
+                                new Vec3(0, 1, 0), ElementalMagicCircleType.NATURE,
+                                ElementalMagicCircleType.Mode.GROUND_SEAL, 1.45f, 30, 8);
                         player.getCooldowns().addCooldown(this, actualCooldown);
                         stack.hurtAndBreak(1, player, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
                     }
@@ -169,10 +174,14 @@ public class OmniMagicItem extends Item implements ModRarityCarrier {
                 return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
             }
             case REGEN -> {
-                if (!level.isClientSide) {
+                if (!level.isClientSide && level instanceof ServerLevel sl) {
                     if (ModManaUtil.tryConsumeMana(player, ab.getManaCost(), stack)) {
                         player.addEffect(
                                 new MobEffectInstance(MobEffects.REGENERATION, effectDuration, effectAmplifier));
+                        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                sl, player.position().add(0, 0.10, 0), new Vec3(0, 1, 0),
+                                ElementalMagicCircleType.LIGHT, ElementalMagicCircleType.Mode.GROUND_SEAL,
+                                1.85f, 36, 10);
                         player.getCooldowns().addCooldown(this, actualCooldown);
                         stack.hurtAndBreak(1, player, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
                     }
@@ -180,9 +189,13 @@ public class OmniMagicItem extends Item implements ModRarityCarrier {
                 return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
             }
             case HASTE -> {
-                if (!level.isClientSide) {
+                if (!level.isClientSide && level instanceof ServerLevel sl) {
                     if (ModManaUtil.tryConsumeMana(player, ab.getManaCost(), stack)) {
                         player.addEffect(new MobEffectInstance(MobEffects.DIG_SPEED, effectDuration, effectAmplifier));
+                        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                sl, player.position().add(0, 0.10, 0), new Vec3(0, 1, 0),
+                                ElementalMagicCircleType.EARTH, ElementalMagicCircleType.Mode.GROUND_SEAL,
+                                1.85f, 36, 10);
                         player.getCooldowns().addCooldown(this, actualCooldown);
                         stack.hurtAndBreak(1, player, net.minecraft.world.entity.LivingEntity.getSlotForHand(hand));
                     }
@@ -201,50 +214,26 @@ public class OmniMagicItem extends Item implements ModRarityCarrier {
         if (!level.isClientSide || !ab.isBolt())
             return;
 
-        // Nur alle ~30 Ticks Reset, damit der Renderer persistenten Indikator nicht
-        // nach 40 Ticks entfernt.
-        var prev = MagicIndicatorClientState.INSTANCE.getActive().get(living.getId());
-        if (prev != null) {
-            long age = level.getGameTime() - prev.startGameTime();
-            if (age > 30) {
-                MagicIndicatorClientState.stopFor(living);
-            }
-        }
+        ElementalMagicCircleType el = ElementalMagicCircleType.forAbility(ab.toBolt());
+        Vec3 look = living.getViewVector(1.0f).normalize();
+        Vec3 handPortalPos = living.getEyePosition(1.0f).add(look.scale(1.55)).add(0, -0.15, 0);
+        net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.updateChargingCircle(
+                living.getId() + ":hand", handPortalPos, look, el,
+                ElementalMagicCircleType.Mode.AIM_RING, 0.62f);
 
         if (ab == OmniAbility.BOLT_METEOR) {
             BlockHitResult hit = raycastToGround(level, living, 96.0);
-            if (hit == null || hit.getType() != HitResult.Type.BLOCK) {
-                MagicIndicatorClientState.stopFor(living);
-                return;
+            if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
+                BlockPos ground = findGround(level, hit.getBlockPos().above(), 12);
+                if (ground != null) {
+                    double topY = getTopSurfaceY(level, ground);
+                    Vec3 groundCenter = new Vec3(ground.getX() + 0.5, topY + 0.08, ground.getZ() + 0.5);
+                    net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.updateChargingCircle(
+                            living.getId() + ":ground", groundCenter, new Vec3(0, 1, 0),
+                            ElementalMagicCircleType.FIRE, ElementalMagicCircleType.Mode.GROUND_SEAL, 6.4f);
+                }
             }
-
-            BlockPos ground = findGround(level, hit.getBlockPos().above(), 12);
-            if (ground == null) {
-                MagicIndicatorClientState.stopFor(living);
-                return;
-            }
-            double topY = getTopSurfaceY(level, ground);
-            Vec3 groundCenter = new Vec3(ground.getX() + 0.5, topY, ground.getZ() + 0.5);
-
-            MagicIndicatorClientState.Indicator.Builder b = MagicIndicatorClientState.Indicator.builder()
-                    .duration(0)
-                    .distance(METEOR_OUTER_DISTANCE_PLAYER)
-                    .spin(4.0f)
-                    .worldAnchor(groundCenter)
-                    .persistentUntilMeteorImpact(true); // wichtig: nicht vom MagicBoltItem abhängig
-
-            MagicIndicatorClientState.Indicator.Layer mid = new MagicIndicatorClientState.Indicator.Layer(
-                    TEX_ARCANE_MID, METEOR_MID_RADIUS_GROUND, -6f, 0xFFFFFFFF, 0f,
-                    MagicIndicatorClientState.Anchor.WORLD);
-            MagicIndicatorClientState.Indicator.Layer inner = new MagicIndicatorClientState.Indicator.Layer(
-                    TEX_ARCANE_INNER, METEOR_INNER_RADIUS_GROUND, 6f, 0xFFFFFFFF, 0f,
-                    MagicIndicatorClientState.Anchor.WORLD);
-
-            MagicIndicatorClientState.startFor(living, b.addLayer(mid).addLayer(inner).build());
-        } else {
-            MagicIndicatorClientState.stopFor(living);
         }
-        
         MagicIndicatorClientState.spawnChargingParticles(level, living);
     }
 
@@ -252,38 +241,9 @@ public class OmniMagicItem extends Item implements ModRarityCarrier {
     public void releaseUsing(ItemStack stack, Level level, LivingEntity living, int timeLeft) {
         OmniAbility ab = getSelected(stack);
 
-        // Client: Indikatoren verwalten
         if (level.isClientSide) {
-            if (ab == OmniAbility.BOLT_METEOR) {
-                BlockHitResult hit = raycastToGround(level, living, 96.0);
-                if (hit != null && hit.getType() == HitResult.Type.BLOCK) {
-                    BlockPos ground = findGround(level, hit.getBlockPos().above(), 12);
-                    if (ground != null) {
-                        double topY = getTopSurfaceY(level, ground);
-                        Vec3 groundCenter = new Vec3(ground.getX() + 0.5, topY, ground.getZ() + 0.5);
-
-                        // Start für „Boden“-Kreise bis Meteorit einschlägt
-                        MagicIndicatorClientState.stopFor(living);
-                        MagicIndicatorClientState.Indicator.Builder b = MagicIndicatorClientState.Indicator.builder()
-                                .duration(0)
-                                .spin(6f)
-                                .worldAnchor(groundCenter)
-                                .persistentUntilMeteorImpact(true);
-
-                        MagicIndicatorClientState.Indicator.Layer mid = new MagicIndicatorClientState.Indicator.Layer(
-                                TEX_ARCANE_MID, METEOR_MID_RADIUS_GROUND, -6f, 0xFFFFFFFF, 0f,
-                                MagicIndicatorClientState.Anchor.WORLD);
-                        MagicIndicatorClientState.Indicator.Layer inner = new MagicIndicatorClientState.Indicator.Layer(
-                                TEX_ARCANE_INNER, METEOR_INNER_RADIUS_GROUND, 6f, 0xFFFFFFFF, 0f,
-                                MagicIndicatorClientState.Anchor.WORLD);
-
-                        MagicIndicatorClientState.startFor(living, b.addLayer(mid).addLayer(inner).build());
-                    }
-                }
-                return;
-            }
-            // andere Bolts: Anzeige beenden
             MagicIndicatorClientState.stopFor(living);
+            net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.stopChargingCirclesFor(living.getId());
             return;
         }
 
@@ -324,9 +284,20 @@ public class OmniMagicItem extends Item implements ModRarityCarrier {
                 meteor.configure(ground.immutable(), 40.0f, 7);
                 meteor.setMeteorScale(8.0f);
                 meteor.setOwnerId(living.getId());
-                meteor.spawnAtRandomAngle(ground, 90.0);
+                meteor.setLaunchDelayTicks(24);
+                meteor.spawnAtRandomAngle(ground, 78.0);
 
                 level.addFreshEntity(meteor);
+
+                if (level instanceof ServerLevel sl) {
+                    Vec3 groundCenter = new Vec3(ground.getX() + 0.5, ground.getY() + 1.12, ground.getZ() + 0.5);
+                    net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(sl, groundCenter, new Vec3(0, 1, 0),
+                            ElementalMagicCircleType.FIRE, ElementalMagicCircleType.Mode.GROUND_SEAL, 12.0f, 140, 18);
+                    Vec3 skyPos = meteor.position();
+                    net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(sl, skyPos,
+                            groundCenter.subtract(skyPos).normalize(),
+                            ElementalMagicCircleType.FIRE, ElementalMagicCircleType.Mode.SKY_GATE, 30.0f, 110, 22);
+                }
 
                 if (living instanceof Player p) {
                     p.getCooldowns().addCooldown(this, actualCooldown);
@@ -349,6 +320,14 @@ public class OmniMagicItem extends Item implements ModRarityCarrier {
 
             bolt.launchStraight(living, speed);
             level.addFreshEntity(bolt);
+
+            if (level instanceof ServerLevel sl) {
+                Vec3 look = living.getLookAngle().normalize();
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                        sl, living.getEyePosition().add(look.scale(1.5)), look,
+                        ElementalMagicCircleType.forAbility(ab.toBolt()),
+                        ElementalMagicCircleType.Mode.PORTAL_GATE, 0.95f, 20, 6);
+            }
 
             if (living instanceof Player p) {
                 p.getCooldowns().addCooldown(this, actualCooldown);

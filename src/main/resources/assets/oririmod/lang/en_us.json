@@ -1471,5 +1471,8 @@
   "wish.oririmod.attr.luck.bonus": "+2",
   "message.oririmod.wish.granted": "Wish granted (%s): Permanently gained %s (%s)!",
   "message.oririmod.wish.changed": "Wish changed (%s): Replaced %s with %s (%s)!",
-  "message.oririmod.wish.secret_reward": "Dungeon Secret Complete! Received Wish Upon a Star (%s)!"
+  "message.oririmod.wish.secret_reward": "Dungeon Secret Complete! Received Wish Upon a Star (%s)!",
+  "entity.oririmod.light_laser_projectile": "Light Laser",
+  "entity.oririmod.molten_crater_worker": "Molten Cataclysm Crater",
+  "entity.oririmod.paleborn_retribution": "Paleborn Retribution"
 }

@@ -43,19 +43,45 @@ public class GiantSwordEntity extends Entity implements GeoEntity {
     
     private final AnimatableInstanceCache animCache = GeckoLibUtil.createInstanceCache(this);
     
-    // Sync state for animation
+    // Sync state for animation & accurate client AoE indicators
     private static final EntityDataAccessor<Boolean> DATA_IMPACTED = SynchedEntityData.defineId(GiantSwordEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Boolean> DATA_FALLING = SynchedEntityData.defineId(GiantSwordEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_DELAY_TICKS = SynchedEntityData.defineId(GiantSwordEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> DATA_EMBEDDED_TICKS = SynchedEntityData.defineId(GiantSwordEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> DATA_IMPACT_RADIUS = SynchedEntityData.defineId(GiantSwordEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_EXPLOSION_RADIUS = SynchedEntityData.defineId(GiantSwordEntity.class, EntityDataSerializers.FLOAT);
 
     public int clientImpactTicks = 0;
+    private int clientHoverTicks = 0;
     private java.util.Map<net.minecraft.core.BlockPos, net.minecraft.world.level.block.state.BlockState> replacedBlocks = new java.util.HashMap<>();
 
     public GiantSwordEntity(EntityType<?> entityType, Level level) {
         super(entityType, level);
     }
+
+    public void configure(int delayTicks, float fallSpeed, float impactDamage, float explosionDamage,
+                          float impactRadius, float explosionRadius, int embeddedTicks) {
+        this.delayTicks = delayTicks;
+        this.fallSpeed = fallSpeed;
+        this.impactDamage = impactDamage;
+        this.explosionDamage = explosionDamage;
+        this.impactRadius = impactRadius;
+        this.explosionRadius = explosionRadius;
+        this.embeddedTicks = embeddedTicks;
+        this.entityData.set(DATA_DELAY_TICKS, delayTicks);
+        this.entityData.set(DATA_EMBEDDED_TICKS, embeddedTicks);
+        this.entityData.set(DATA_IMPACT_RADIUS, impactRadius);
+        this.entityData.set(DATA_EXPLOSION_RADIUS, explosionRadius);
+    }
     
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_IMPACTED, false);
+        builder.define(DATA_FALLING, false);
+        builder.define(DATA_DELAY_TICKS, 60);
+        builder.define(DATA_EMBEDDED_TICKS, 100);
+        builder.define(DATA_IMPACT_RADIUS, 7.0f);
+        builder.define(DATA_EXPLOSION_RADIUS, 5.0f);
     }
 
     @Override
@@ -85,6 +111,10 @@ public class GiantSwordEntity extends Entity implements GeoEntity {
         }
         impacted = compoundTag.getBoolean("Impacted");
         entityData.set(DATA_IMPACTED, impacted);
+        entityData.set(DATA_DELAY_TICKS, delayTicks);
+        entityData.set(DATA_EMBEDDED_TICKS, embeddedTicks);
+        entityData.set(DATA_IMPACT_RADIUS, impactRadius);
+        entityData.set(DATA_EXPLOSION_RADIUS, explosionRadius);
     }
 
     @Override
@@ -123,29 +153,40 @@ public class GiantSwordEntity extends Entity implements GeoEntity {
         super.tick();
         
         if (this.level().isClientSide) {
-            if (isImpacted()) {
-                clientImpactTicks++;
-            }
-            if (!this.entityData.get(DATA_IMPACTED)) {
-                if (this.getDeltaMovement().y < -0.1) {
+            boolean isImpacted = isImpacted();
+            boolean isFalling = this.entityData.get(DATA_FALLING);
+            int syncedDelay = this.entityData.get(DATA_DELAY_TICKS);
+            int syncedEmbedded = this.entityData.get(DATA_EMBEDDED_TICKS);
+            float syncedImpactRadius = this.entityData.get(DATA_IMPACT_RADIUS);
+            float syncedExplosionRadius = this.entityData.get(DATA_EXPLOSION_RADIUS);
+
+            if (!isImpacted) {
+                clientHoverTicks++;
+                if (isFalling) {
                     // Falling phase: spawn CLOUD particles at anchors (scaled by 1.5x)
                     this.level().addParticle(net.minecraft.core.particles.ParticleTypes.CLOUD, this.getX(), this.getY(), this.getZ() - 0.9375, 0, 0.1, 0);
                     this.level().addParticle(net.minecraft.core.particles.ParticleTypes.CLOUD, this.getX(), this.getY(), this.getZ() + 0.9375, 0, 0.1, 0);
                     this.level().addParticle(net.minecraft.core.particles.ParticleTypes.CLOUD, this.getX(), this.getY() + 4.21875, this.getZ() - 1.5, 0, 0.1, 0);
                     this.level().addParticle(net.minecraft.core.particles.ParticleTypes.CLOUD, this.getX(), this.getY() + 4.21875, this.getZ() + 1.5, 0, 0.1, 0);
-                } else {
-                    // We show an indicator on the ground where it will fall
                     BlockPos groundPos = getGroundPos();
                     if (groundPos != null) {
-                        AoEIndicatorClientState.addCircleIndicator(this.getUUID(), groundPos, impactRadius, delayTicks, 0x88FF0000);
+                        AoEIndicatorClientState.addCircleIndicator(this.getUUID(), groundPos, syncedImpactRadius, 4, 0x88FF0000);
+                    }
+                } else {
+                    BlockPos groundPos = getGroundPos();
+                    if (groundPos != null) {
+                        int remaining = Math.max(4, syncedDelay - clientHoverTicks + 6);
+                        AoEIndicatorClientState.addCircleIndicator(this.getUUID(), groundPos, syncedImpactRadius, remaining, 0x88FF0000);
                     }
                 }
             } else {
-                // If impacted, show explosion indicator for the remaining time
-                int ticksLeft = embeddedTicks - ticksSinceImpact;
+                clientImpactTicks++;
+                int ticksLeft = syncedEmbedded - clientImpactTicks;
                 if (ticksLeft > 0) {
                     BlockPos groundPos = this.blockPosition();
-                    AoEIndicatorClientState.addCircleIndicator(this.getUUID(), groundPos, explosionRadius, embeddedTicks, 0x88FFAA00);
+                    AoEIndicatorClientState.addCircleIndicator(this.getUUID(), groundPos, syncedExplosionRadius, Math.max(2, ticksLeft), 0x88FFAA00);
+                } else {
+                    AoEIndicatorClientState.removeIndicator(this.getUUID());
                 }
             }
         }
@@ -156,11 +197,15 @@ public class GiantSwordEntity extends Entity implements GeoEntity {
                 lifeTicks++;
                 if (lifeTicks > delayTicks) {
                     // Falling
+                    if (!this.entityData.get(DATA_FALLING)) {
+                        this.entityData.set(DATA_FALLING, true);
+                    }
                     this.setDeltaMovement(0, fallSpeed, 0);
                     this.move(net.minecraft.world.entity.MoverType.SELF, this.getDeltaMovement());
                     
                     if (this.onGround() || this.verticalCollision || this.getY() <= this.level().getMinBuildHeight()) {
                         impacted = true;
+                        this.entityData.set(DATA_FALLING, false);
                         this.entityData.set(DATA_IMPACTED, true);
                         this.setDeltaMovement(0, 0, 0);
                         
@@ -184,6 +229,17 @@ public class GiantSwordEntity extends Entity implements GeoEntity {
                             }
                             serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.EXPLOSION_EMITTER, 
                                 this.getX(), groundPos.getY() + 1.0, this.getZ(), 1, 0, 0, 0, 0);
+
+                            // Signature Heavenly Execution impact frame + heavy camera shake + expanding LIGHT shockwave!
+                            net.minecraft.world.phys.Vec3 impactCenter = new net.minecraft.world.phys.Vec3(
+                                    this.getX(), groundPos.getY() + 1.15, this.getZ());
+                            net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                    serverLevel, impactCenter, new net.minecraft.world.phys.Vec3(0, 1, 0),
+                                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.LIGHT,
+                                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.SHOCKWAVE_RING,
+                                    Math.max(7.5f, impactRadius + 1.0f), 18, 4);
+                            net.ganyusbathwater.oririmod.network.NetworkHandler.sendBossImpactEffect(
+                                    serverLevel, impactCenter, 42.0f, 200, 2.8f, 420);
                                 
                             // Ground Rupture
                             for (int x = -1; x <= 1; x++) {
@@ -223,11 +279,22 @@ public class GiantSwordEntity extends Entity implements GeoEntity {
     private void dealDamageAndKnockback(float radius, float damage, Entity owner) {
         AABB boundingBox = this.getBoundingBox().inflate(radius, radius, radius);
         List<LivingEntity> targets = this.level().getEntitiesOfClass(LivingEntity.class, boundingBox, e -> {
-            return e != owner && e.distanceToSqr(this) <= radius * radius && e.isAlive();
+            if (e == owner || !e.isAlive()) return false;
+            if (PatientiaEntity.isNoxusFaction(e)) return false;
+            return e.distanceToSqr(this) <= radius * radius;
         });
         
         for (LivingEntity target : targets) {
-            target.hurt(ModDamageTypes.getTrueDamage(this.level(), owner != null ? owner : this), damage);
+            boolean isNormalMob = !(target instanceof net.minecraft.world.entity.player.Player)
+                    && !(target instanceof IOririBoss);
+            float actualDamage = isNormalMob
+                    ? Math.max(damage, target.getMaxHealth() * 10.0F + 1000.0F)
+                    : damage;
+
+            target.hurt(ModDamageTypes.getTrueDamage(this.level(), owner != null ? owner : this), actualDamage);
+            if (isNormalMob && target.isAlive()) {
+                target.kill();
+            }
             
             // Knockback logic
             double dx = target.getX() - this.getX();
@@ -245,7 +312,8 @@ public class GiantSwordEntity extends Entity implements GeoEntity {
     
     public net.minecraft.core.BlockPos getGroundPos() {
         net.minecraft.core.BlockPos pos = this.blockPosition();
-        while (pos.getY() > this.level().getMinBuildHeight() && !this.level().getBlockState(pos).isSolidRender(this.level(), pos)) {
+        while (pos.getY() > this.level().getMinBuildHeight()
+                && this.level().getBlockState(pos).getCollisionShape(this.level(), pos).isEmpty()) {
             pos = pos.below();
         }
         return pos;
@@ -253,7 +321,9 @@ public class GiantSwordEntity extends Entity implements GeoEntity {
 
     @Override
     public void remove(RemovalReason reason) {
-        if (!this.level().isClientSide) {
+        if (this.level().isClientSide) {
+            AoEIndicatorClientState.removeIndicator(this.getUUID());
+        } else {
             for (java.util.Map.Entry<BlockPos, net.minecraft.world.level.block.state.BlockState> entry : replacedBlocks.entrySet()) {
                 this.level().setBlock(entry.getKey(), entry.getValue(), 3);
             }

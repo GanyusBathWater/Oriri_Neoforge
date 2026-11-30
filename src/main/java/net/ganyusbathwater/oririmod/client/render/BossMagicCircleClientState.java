@@ -1,0 +1,172 @@
+package net.ganyusbathwater.oririmod.client.render;
+
+import net.ganyusbathwater.oririmod.util.ElementalMagicCircleType;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.Iterator;
+import java.util.List;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+
+/**
+ * Client-side state for active 3D self-building elemental magic circles, live weapon charging
+ * circles, and boss camera shake. Zero server entities required.
+ */
+public final class BossMagicCircleClientState {
+
+    public static final class ActiveCircle {
+        public final Vec3 center;
+        public final Vec3 normal;
+        public final ElementalMagicCircleType element;
+        public final ElementalMagicCircleType.Mode mode;
+        public final float radius;
+        public final long startTick;
+        public final int durationTicks;
+        public final int buildTicks;
+
+        public ActiveCircle(Vec3 center, Vec3 normal, ElementalMagicCircleType element,
+                            ElementalMagicCircleType.Mode mode, float radius,
+                            long startTick, int durationTicks, int buildTicks) {
+            this.center = center;
+            this.normal = normal.lengthSqr() > 1e-6 ? normal.normalize() : new Vec3(0, 1, 0);
+            this.element = element;
+            this.mode = mode;
+            this.radius = Math.max(0.4f, radius);
+            this.startTick = startTick;
+            this.durationTicks = Math.max(8, durationTicks);
+            this.buildTicks = Math.max(4, Math.min(buildTicks, durationTicks / 2));
+        }
+    }
+
+    /** Live-updated circle attached to an entity charging a magic weapon (auto-expires if not refreshed). */
+    public static final class ChargingCircle {
+        public Vec3 center;
+        public Vec3 normal;
+        public ElementalMagicCircleType element;
+        public ElementalMagicCircleType.Mode mode;
+        public float radius;
+        public final long startTick;
+        public long lastRefreshTick;
+
+        public ChargingCircle(Vec3 center, Vec3 normal, ElementalMagicCircleType element,
+                              ElementalMagicCircleType.Mode mode, float radius, long gameTime) {
+            this.center = center;
+            this.normal = normal.lengthSqr() > 1e-6 ? normal.normalize() : new Vec3(0, 1, 0);
+            this.element = element;
+            this.mode = mode;
+            this.radius = Math.max(0.35f, radius);
+            this.startTick = gameTime;
+            this.lastRefreshTick = gameTime;
+        }
+    }
+
+    private static final int MAX_ACTIVE_CIRCLES = 220;
+    private static final List<ActiveCircle> ACTIVE = new CopyOnWriteArrayList<>();
+    private static final Map<String, ChargingCircle> CHARGING = new ConcurrentHashMap<>();
+
+    // Subtle distance-attenuated boss camera shake state
+    private static long shakeStartMs = 0L;
+    private static long shakeEndMs   = 0L;
+    private static float shakeStrength = 0.0f;
+
+    private BossMagicCircleClientState() {}
+
+    public static void addCircle(Vec3 center, Vec3 normal, ElementalMagicCircleType element,
+                                 ElementalMagicCircleType.Mode mode, float radius,
+                                 int durationTicks, int buildTicks) {
+        addCircle(center, normal, element, mode, radius, durationTicks, buildTicks, 0);
+    }
+
+    public static void addCircle(Vec3 center, Vec3 normal, ElementalMagicCircleType element,
+                                 ElementalMagicCircleType.Mode mode, float radius,
+                                 int durationTicks, int buildTicks, int delayTicks) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+
+        // Soft cap so extreme spam never impacts FPS
+        while (ACTIVE.size() >= MAX_ACTIVE_CIRCLES) {
+            ACTIVE.remove(0);
+        }
+        long startTick = mc.level.getGameTime() + Math.max(0, delayTicks);
+        ACTIVE.add(new ActiveCircle(center, normal, element, mode, radius,
+                startTick, durationTicks, buildTicks));
+    }
+
+    public static List<ActiveCircle> getActiveCircles() {
+        return ACTIVE;
+    }
+
+    /** Refreshes (or starts) a live charging magic circle keyed by {@code key} (e.g. {@code entityId + ":hand"}). */
+    public static void updateChargingCircle(String key, Vec3 center, Vec3 normal,
+                                            ElementalMagicCircleType element,
+                                            ElementalMagicCircleType.Mode mode, float radius) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null) return;
+        long now = mc.level.getGameTime();
+        CHARGING.compute(key, (k, existing) -> {
+            if (existing == null || existing.element != element || existing.mode != mode || (now - existing.lastRefreshTick) > 4) {
+                return new ChargingCircle(center, normal, element, mode, radius, now);
+            }
+            existing.center = center;
+            existing.normal = normal.lengthSqr() > 1e-6 ? normal.normalize() : new Vec3(0, 1, 0);
+            existing.radius = Math.max(0.35f, radius);
+            existing.lastRefreshTick = now;
+            return existing;
+        });
+    }
+
+    public static void stopChargingCirclesFor(int entityId) {
+        String prefix = entityId + ":";
+        CHARGING.keySet().removeIf(k -> k.startsWith(prefix));
+    }
+
+    public static java.util.Collection<ChargingCircle> getChargingCircles() {
+        return CHARGING.values();
+    }
+
+    public static void cleanExpired(long currentGameTime) {
+        if (!ACTIVE.isEmpty()) {
+            Iterator<ActiveCircle> it = ACTIVE.iterator();
+            while (it.hasNext()) {
+                ActiveCircle c = it.next();
+                if (currentGameTime - c.startTick >= c.durationTicks) {
+                    ACTIVE.remove(c);
+                }
+            }
+        }
+        if (!CHARGING.isEmpty()) {
+            CHARGING.entrySet().removeIf(e -> (currentGameTime - e.getValue().lastRefreshTick) > 3);
+        }
+    }
+
+    public static void clearAll() {
+        ACTIVE.clear();
+        CHARGING.clear();
+        shakeEndMs = 0L;
+        shakeStrength = 0.0f;
+    }
+
+    // ── Camera Shake ──────────────────────────────────────────────────────────
+
+    public static void triggerCameraShake(float strengthDegrees, long durationMs) {
+        long now = System.currentTimeMillis();
+        long newEnd = now + Math.max(60L, durationMs);
+        if (strengthDegrees >= shakeStrength || now >= shakeEndMs) {
+            shakeStrength = Math.min(4.5f, Math.max(0.0f, strengthDegrees));
+            shakeStartMs = now;
+            shakeEndMs = newEnd;
+        } else {
+            shakeEndMs = Math.max(shakeEndMs, newEnd);
+        }
+    }
+
+    public static float getCurrentShakeAmplitude() {
+        long now = System.currentTimeMillis();
+        if (now >= shakeEndMs || shakeStrength <= 0.001f) return 0.0f;
+        float progress = (float) (now - shakeStartMs) / Math.max(1.0f, (float) (shakeEndMs - shakeStartMs));
+        float decay = Math.max(0.0f, 1.0f - progress);
+        return shakeStrength * decay * decay;
+    }
+}

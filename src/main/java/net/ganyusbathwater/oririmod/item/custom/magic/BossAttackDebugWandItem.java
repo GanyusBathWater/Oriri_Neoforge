@@ -9,6 +9,7 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.UseAnim;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -23,8 +24,8 @@ public class BossAttackDebugWandItem extends Item {
     public enum BossAttackType {
         SWORD_PROJECTILE, SWORD_CIRCLE, METEOR_SHOWER, LASERBEAM_NORMAL, LASERBEAM_CYLINDER, LASERBEAM_CIRCLE,
         LASERBEAM_GROUND, LASERBEAM_STARBURST, INSTA_DEATH, ROOT_ATTACK, GROUND_SLAM,
-        WAVE_CIRCULAR, WAVE_CONE, WAVE_PLAIN, ILLAGER_SPECIAL, EYE_OF_THE_STORM, LASERBEAM_GRID, HEAVENLY_EXECUTION,
-        GIANT_SWORD_SLICE_GRID, GIANT_SWORD_SLICE_CIRCLE;
+        WAVE_CIRCULAR, WAVE_CONE, WAVE_PLAIN, WAVE_VORTEX, ILLAGER_SPECIAL, EYE_OF_THE_STORM, LASERBEAM_GRID, HEAVENLY_EXECUTION,
+        GIANT_SWORD_SLICE_GRID, GIANT_SWORD_SLICE_CIRCLE, PALEBORN_RETRIBUTION;
     }
 
     private static final String NBT_SELECTED = "ActiveAttack";
@@ -32,6 +33,49 @@ public class BossAttackDebugWandItem extends Item {
 
     public BossAttackDebugWandItem(Properties properties) {
         super(properties);
+    }
+
+    @Override
+    public int getUseDuration(ItemStack stack, LivingEntity entity) {
+        return getSelected(stack) == BossAttackType.WAVE_VORTEX ? 72000 : 0;
+    }
+
+    @Override
+    public UseAnim getUseAnimation(ItemStack stack) {
+        return getSelected(stack) == BossAttackType.WAVE_VORTEX ? UseAnim.BOW : UseAnim.NONE;
+    }
+
+    @Override
+    public void onUseTick(Level level, LivingEntity livingEntity, ItemStack stack, int remainingUseDuration) {
+        if (level.isClientSide || !(level instanceof net.minecraft.server.level.ServerLevel serverLevel)) {
+            return;
+        }
+        if (getSelected(stack) != BossAttackType.WAVE_VORTEX) {
+            return;
+        }
+
+        int usedTicks = getUseDuration(stack, livingEntity) - remainingUseDuration;
+        if (usedTicks < 0) {
+            return;
+        }
+
+        UUID targetId = getTargetUUID(stack);
+        Entity target = targetId != null ? serverLevel.getEntity(targetId) : null;
+        Vec3 origin = (target != null && target.isAlive()) ? target.position() : livingEntity.position();
+
+        boolean isGodsTrial = net.ganyusbathwater.oririmod.world.GodsTrialData.get(serverLevel).isActive();
+
+        if (usedTicks % 40 == 0) {
+            net.ganyusbathwater.oririmod.util.MagicWaveUtil.spawnVortexGroundCircle(
+                    serverLevel, origin, 0xFF_4FC3F7, 45);
+        }
+
+        // Emit from 2 opposite points every single tick with a tight angular step so the spiral arms stay continuous outward
+        float angleStepDeg = isGodsTrial ? 3.8f : 3.2f;
+        int color = ((usedTicks / 6) % 2 == 0) ? 0xFF_4FC3F7 : 0xFF_B3E5FC;
+        net.ganyusbathwater.oririmod.util.MagicWaveUtil.spawnVortexPulse(
+                serverLevel, origin, usedTicks, 2, angleStepDeg,
+                color, 5.5f, 0.13f, livingEntity.getId(), false, 1);
     }
 
     @Override
@@ -45,8 +89,20 @@ public class BossAttackDebugWandItem extends Item {
             return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
         }
 
+        BossAttackType current = getSelected(stack);
+
+        // Holdable attack: keep channeling Blizza's slow wave vortex for as long as right-click is held
+        if (current == BossAttackType.WAVE_VORTEX) {
+            player.startUsingItem(hand);
+            if (!level.isClientSide) {
+                player.displayClientMessage(Component
+                        .literal("Channeling " + prettyName(current) + " (hold right-click)")
+                        .withStyle(net.minecraft.ChatFormatting.AQUA), true);
+            }
+            return InteractionResultHolder.consume(stack);
+        }
+
         if (!level.isClientSide) {
-            BossAttackType current = getSelected(stack);
             UUID targetId = getTargetUUID(stack);
 
             Entity target = null;
@@ -70,7 +126,6 @@ public class BossAttackDebugWandItem extends Item {
                                     : (targetPos != null ? targetPos.toShortString() : "nowhere")))
                     .withStyle(net.minecraft.ChatFormatting.GREEN), true);
 
-            // TODO: Actually spawn the attacks here later
             if (current == BossAttackType.SWORD_PROJECTILE
                     && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
                 net.ganyusbathwater.oririmod.entity.SwordProjectileEntity sword = new net.ganyusbathwater.oririmod.entity.SwordProjectileEntity(
@@ -95,6 +150,11 @@ public class BossAttackDebugWandItem extends Item {
                     sword.setTargetId(targetId);
                 }
                 serverLevel.addFreshEntity(sword);
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                        serverLevel, sword.position().add(0, 1.0, 0), new Vec3(0, -1, 0),
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.LIGHT,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
+                        1.45f, 48, 12);
             } else if (current == BossAttackType.SWORD_CIRCLE
                     && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
                 net.ganyusbathwater.oririmod.entity.SwordCircleEntity circle = new net.ganyusbathwater.oririmod.entity.SwordCircleEntity(
@@ -106,6 +166,13 @@ public class BossAttackDebugWandItem extends Item {
                 }
                 circle.setPos(player.getX(), player.getY() + 3.0, player.getZ());
                 serverLevel.addFreshEntity(circle);
+                Vec3 lookDir = player.getLookAngle().multiply(1, 0, 1).normalize();
+                if (lookDir.lengthSqr() < 1e-4) lookDir = new Vec3(0, 0, 1);
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                        serverLevel, player.position().add(0, 2.5, 0).subtract(lookDir.scale(0.8)), lookDir,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.LIGHT,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
+                        2.5f, 60, 14);
             } else if (current == BossAttackType.METEOR_SHOWER
                     && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
                 BlockPos meteorTarget = targetPos != null ? targetPos : player.blockPosition();
@@ -151,15 +218,15 @@ public class BossAttackDebugWandItem extends Item {
                 int duration = 300; // 15 seconds perfectly
                 float spinSpeedDeg = 720.0f / 300.0f; // 2 full rotations mathematically guaranteed!
                 int laserColor = 0xFF_880000; // Bloody red
-                
+
                 for (int i = 0; i < numBeams; i++) {
                     float startYaw = player.getRandom().nextFloat() * ((float) Math.PI * 2);
-                    // Native spherical constraints: 
+                    // Native spherical constraints:
                     // Range of exactly -70.0 to +70.0 mathematically guarantees the 40° empty gap zones!
                     float pitchDeg = -70.0f + (player.getRandom().nextFloat() * 140.0f);
                     float staticPitch = (float) Math.toRadians(pitchDeg);
                     boolean isSilent = (i > 0);
-                    
+
                     net.ganyusbathwater.oririmod.util.LaserBeamUtil.orbitSphere(
                             serverLevel, center, 100.0f, staticPitch, spinSpeedDeg, laserColor, duration, startYaw, isSilent);
                 }
@@ -170,10 +237,15 @@ public class BossAttackDebugWandItem extends Item {
                 clock.setPos(player.getX(), player.getY() + 3.0, player.getZ());
                 clock.setOwnerId(player.getId());
                 serverLevel.addFreshEntity(clock);
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                        serverLevel, player.position().add(0, 0.12, 0), new Vec3(0, 1, 0),
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.DARKNESS,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                        4.0f, 120, 16);
             } else if (current == BossAttackType.WAVE_CIRCULAR || current == BossAttackType.WAVE_CONE || current == BossAttackType.WAVE_PLAIN) {
                 if (level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
                     Vec3 origin = target != null ? target.position() : player.position();
-                    
+
                     // Generate a vibrant random color! (Bounding RGB above 100 to prevent ultra-dark invisible waves)
                     int r = 100 + level.random.nextInt(156);
                     int g = 100 + level.random.nextInt(156);
@@ -207,6 +279,16 @@ public class BossAttackDebugWandItem extends Item {
                 );
                 storm.setPos(origin);
                 serverLevel.addFreshEntity(storm);
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                        serverLevel, origin.add(0, 0.12, 0), new Vec3(0, 1, 0),
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.WATER,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                        4.4f, 260, 16);
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                        serverLevel, origin.add(0, 12.0, 0), new Vec3(0, -1, 0),
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.WATER,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.SKY_GATE,
+                        6.5f, 260, 18);
             } else if (current == BossAttackType.LASERBEAM_GRID
                     && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
                 Vec3 center = target != null ? target.position().add(0, 0.5, 0) : player.position().add(0, 0.5, 0);
@@ -224,7 +306,7 @@ public class BossAttackDebugWandItem extends Item {
                 // Spawns 15 Blocks in the sky above the target
                 sword.setPos(targetPosFinal.getX() + 0.5, targetPosFinal.getY() + 15.0, targetPosFinal.getZ() + 0.5);
                 sword.ownerId = player.getUUID();
-                
+
                 // Set default configs (dynamic behavior)
                 sword.delayTicks = 60; // 3 seconds
                 sword.fallSpeed = -3.5f;
@@ -233,96 +315,134 @@ public class BossAttackDebugWandItem extends Item {
                 sword.impactRadius = 7.0f;
                 sword.explosionRadius = 5.0f;
                 sword.embeddedTicks = 80; // 4 seconds
-                
+
                 serverLevel.addFreshEntity(sword);
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                        serverLevel, new Vec3(targetPosFinal.getX() + 0.5, targetPosFinal.getY() + 15.6, targetPosFinal.getZ() + 0.5),
+                        new Vec3(0, -1, 0),
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.LIGHT,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.SKY_GATE,
+                        6.5f, 84, 18);
             } else if (current == BossAttackType.GIANT_SWORD_SLICE_GRID && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
                 BlockPos centerPos = targetPos != null ? targetPos : player.blockPosition();
                 double radius = 20.0;
-                double gap = 4.0; // 3 block gap + 1 block sword width = 4 block step
+                double gap = 4.0;
                 double yLevel = centerPos.getY();
-                
-                int gridInterval = 60;
-                if (net.ganyusbathwater.oririmod.world.GodsTrialData.get(serverLevel).isActive()) {
-                    gridInterval = 20;
-                } else if (serverLevel.getDifficulty() == net.minecraft.world.Difficulty.HARD) {
-                    gridInterval = 40;
-                }
-                
-                // 4 Rows. North, East, South, West.
-                // Row 1: South to North. (Z is +20, moving to -Z). initialDelay = 0.
+
+                boolean isGodsTrial = net.ganyusbathwater.oririmod.world.GodsTrialData.get(serverLevel).isActive();
+                boolean isHard = serverLevel.getDifficulty() == net.minecraft.world.Difficulty.HARD;
+                int chargeDelay = isGodsTrial ? 22 : 28;
+                int gridInterval = isGodsTrial ? 16 : (isHard ? 20 : 24);
+                float sliceSpeed = 3.0f;
+
+                // Row 1: South to North
                 for (double x = -radius; x <= radius; x += gap) {
-                    net.ganyusbathwater.oririmod.entity.custom.GiantSwordSliceEntity sword = new net.ganyusbathwater.oririmod.entity.custom.GiantSwordSliceEntity(net.ganyusbathwater.oririmod.entity.ModEntities.GIANT_SWORD_SLICE.get(), serverLevel);
-                    sword.setPos(centerPos.getX() + x + 0.5, yLevel, centerPos.getZ() + radius + 0.5);
-                    sword.ownerId = player.getUUID();
-                    sword.initialDelay = 0;
-                    sword.setDirection(new net.minecraft.world.phys.Vec3(0, 0, -1));
-                    serverLevel.addFreshEntity(sword);
+                    spawnDebugSlice(serverLevel, player, centerPos.getX() + x + 0.5, yLevel, centerPos.getZ() + radius + 0.5,
+                            0, chargeDelay, sliceSpeed, 42.0f, new Vec3(0, 0, -1));
                 }
-                
-                // Row 2: West to East. (X is -20, moving to +X).
+                // Row 2: West to East
                 for (double z = -radius; z <= radius; z += gap) {
-                    net.ganyusbathwater.oririmod.entity.custom.GiantSwordSliceEntity sword = new net.ganyusbathwater.oririmod.entity.custom.GiantSwordSliceEntity(net.ganyusbathwater.oririmod.entity.ModEntities.GIANT_SWORD_SLICE.get(), serverLevel);
-                    sword.setPos(centerPos.getX() - radius + 0.5, yLevel, centerPos.getZ() + z + 0.5);
-                    sword.ownerId = player.getUUID();
-                    sword.initialDelay = gridInterval;
-                    sword.setDirection(new net.minecraft.world.phys.Vec3(1, 0, 0));
-                    serverLevel.addFreshEntity(sword);
+                    spawnDebugSlice(serverLevel, player, centerPos.getX() - radius + 0.5, yLevel, centerPos.getZ() + z + 0.5,
+                            gridInterval, chargeDelay, sliceSpeed, 42.0f, new Vec3(1, 0, 0));
                 }
-                
-                // Row 3: North to South. (Z is -20, moving to +Z).
+                // Row 3: North to South
                 for (double x = -radius; x <= radius; x += gap) {
-                    net.ganyusbathwater.oririmod.entity.custom.GiantSwordSliceEntity sword = new net.ganyusbathwater.oririmod.entity.custom.GiantSwordSliceEntity(net.ganyusbathwater.oririmod.entity.ModEntities.GIANT_SWORD_SLICE.get(), serverLevel);
-                    sword.setPos(centerPos.getX() + x + 0.5, yLevel, centerPos.getZ() - radius + 0.5);
-                    sword.ownerId = player.getUUID();
-                    sword.initialDelay = gridInterval * 2;
-                    sword.setDirection(new net.minecraft.world.phys.Vec3(0, 0, 1));
-                    serverLevel.addFreshEntity(sword);
+                    spawnDebugSlice(serverLevel, player, centerPos.getX() + x + 0.5, yLevel, centerPos.getZ() - radius + 0.5,
+                            gridInterval * 2, chargeDelay, sliceSpeed, 42.0f, new Vec3(0, 0, 1));
                 }
-                
-                // Row 4: East to West. (X is +20, moving to -X).
+                // Row 4: East to West
                 for (double z = -radius; z <= radius; z += gap) {
-                    net.ganyusbathwater.oririmod.entity.custom.GiantSwordSliceEntity sword = new net.ganyusbathwater.oririmod.entity.custom.GiantSwordSliceEntity(net.ganyusbathwater.oririmod.entity.ModEntities.GIANT_SWORD_SLICE.get(), serverLevel);
-                    sword.setPos(centerPos.getX() + radius + 0.5, yLevel, centerPos.getZ() + z + 0.5);
-                    sword.ownerId = player.getUUID();
-                    sword.initialDelay = gridInterval * 3;
-                    sword.setDirection(new net.minecraft.world.phys.Vec3(-1, 0, 0));
-                    serverLevel.addFreshEntity(sword);
+                    spawnDebugSlice(serverLevel, player, centerPos.getX() + radius + 0.5, yLevel, centerPos.getZ() + z + 0.5,
+                            gridInterval * 3, chargeDelay, sliceSpeed, 42.0f, new Vec3(-1, 0, 0));
+                }
+
+                // Staggered Sword Projectiles hitting empty safe cells between grid lines
+                int cellWaves = isGodsTrial ? 5 : 4;
+                for (int w = 0; w < cellWaves; w++) {
+                    int hover = 24 + w * 18;
+                    for (int s = 0; s < 2; s++) {
+                        int cellX = serverLevel.random.nextInt(5) - 2; // -2 .. +2
+                        int cellZ = serverLevel.random.nextInt(5) - 2;
+                        double wx = centerPos.getX() + cellX * 4.0 + 2.5;
+                        double wz = centerPos.getZ() + cellZ * 4.0 + 2.5;
+                        net.ganyusbathwater.oririmod.entity.SwordProjectileEntity proj =
+                                new net.ganyusbathwater.oririmod.entity.SwordProjectileEntity(serverLevel, player);
+                        proj.setPos(wx, yLevel + 10.5, wz);
+                        proj.setFixedTargetPos(BlockPos.containing(wx, yLevel - 0.5, wz), hover);
+                        serverLevel.addFreshEntity(proj);
+                    }
                 }
             } else if (current == BossAttackType.GIANT_SWORD_SLICE_CIRCLE && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
                 BlockPos centerPos = targetPos != null ? targetPos : player.blockPosition();
-                double radius = 20.0;
+                double radius = 18.0;
                 double yLevel = centerPos.getY();
-                
-                // 30 Swords, rate depends on difficulty.
-                int swordsPerWave = 2;
-                if (net.ganyusbathwater.oririmod.world.GodsTrialData.get(serverLevel).isActive()) {
-                    swordsPerWave = 4;
-                } else if (serverLevel.getDifficulty() == net.minecraft.world.Difficulty.HARD) {
-                    swordsPerWave = 3;
-                }
-                
-                for (int i = 0; i < 15; i++) {
-                    int delay = i * 20; // 0, 20, 40...
-                    
-                    for (int j = 0; j < swordsPerWave; j++) {
-                        double angle = level.random.nextDouble() * 2 * Math.PI;
+
+                boolean isGodsTrial = net.ganyusbathwater.oririmod.world.GodsTrialData.get(serverLevel).isActive();
+                boolean isHard = serverLevel.getDifficulty() == net.minecraft.world.Difficulty.HARD;
+                int diameters = (isGodsTrial || isHard) ? 4 : 3;
+                int waves = isGodsTrial ? 5 : 4;
+                int chargeDelay = isGodsTrial ? 22 : 28;
+                int waveInterval = isGodsTrial ? 28 : 34;
+                float sliceSpeed = 3.0f;
+                double halfStepAngle = Math.PI / (diameters * 2.0);
+
+                for (int wave = 0; wave < waves; wave++) {
+                    double waveOffset = wave * halfStepAngle;
+                    for (int d = 0; d < diameters; d++) {
+                        double angle = (Math.PI * d) / diameters + waveOffset;
                         double spawnX = centerPos.getX() + 0.5 + Math.cos(angle) * radius;
                         double spawnZ = centerPos.getZ() + 0.5 + Math.sin(angle) * radius;
-                        
-                        net.ganyusbathwater.oririmod.entity.custom.GiantSwordSliceEntity sword = new net.ganyusbathwater.oririmod.entity.custom.GiantSwordSliceEntity(net.ganyusbathwater.oririmod.entity.ModEntities.GIANT_SWORD_SLICE.get(), serverLevel);
-                        sword.setPos(spawnX, yLevel, spawnZ);
-                        sword.ownerId = player.getUUID();
-                        sword.initialDelay = delay;
-                        
-                        net.minecraft.world.phys.Vec3 dir = new net.minecraft.world.phys.Vec3(centerPos.getX() + 0.5 - spawnX, 0, centerPos.getZ() + 0.5 - spawnZ);
-                        sword.setDirection(dir);
-                        serverLevel.addFreshEntity(sword);
+                        Vec3 dir = new Vec3(-Math.cos(angle), 0, -Math.sin(angle));
+                        spawnDebugSlice(serverLevel, player, spawnX, yLevel, spawnZ,
+                                wave * waveInterval, chargeDelay, sliceSpeed, (float) (radius * 2.0), dir);
+                        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                serverLevel, new Vec3(spawnX, yLevel + 1.6, spawnZ), dir,
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.LIGHT,
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
+                                2.0f, chargeDelay + 14, 10, wave * waveInterval);
                     }
+                }
+            } else if (current == BossAttackType.PALEBORN_RETRIBUTION
+                    && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                BlockPos groundCenter = targetPos;
+                if (groundCenter == null) {
+                    Vec3 eye = player.getEyePosition();
+                    Vec3 end = eye.add(player.getLookAngle().scale(140.0));
+                    BlockHitResult longHit = serverLevel.clip(new ClipContext(
+                            eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+                    if (longHit.getType() == HitResult.Type.BLOCK) {
+                        groundCenter = longHit.getBlockPos();
+                    } else {
+                        groundCenter = player.blockPosition();
+                        while (groundCenter.getY() > serverLevel.getMinBuildHeight() + 1
+                                && serverLevel.getBlockState(groundCenter).isAir()) {
+                            groundCenter = groundCenter.below();
+                        }
+                    }
+                }
+                net.ganyusbathwater.oririmod.entity.custom.PalebornRetributionEntity retribution =
+                        net.ganyusbathwater.oririmod.entity.ModEntities.PALEBORN_RETRIBUTION.get().create(serverLevel);
+                if (retribution != null) {
+                    retribution.configure(groundCenter, player.getId(), serverLevel.random.nextInt());
+                    serverLevel.addFreshEntity(retribution);
                 }
             }
         }
 
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
+    private static void spawnDebugSlice(net.minecraft.server.level.ServerLevel serverLevel, Player player,
+                                        double x, double y, double z, int delay, int chargeDelay,
+                                        float speed, float travelDist, Vec3 dir) {
+        net.ganyusbathwater.oririmod.entity.custom.GiantSwordSliceEntity sword =
+                new net.ganyusbathwater.oririmod.entity.custom.GiantSwordSliceEntity(
+                        net.ganyusbathwater.oririmod.entity.ModEntities.GIANT_SWORD_SLICE.get(), serverLevel);
+        sword.setPos(x, y, z);
+        sword.ownerId = player.getUUID();
+        sword.configureSlice(delay, chargeDelay, speed, travelDist);
+        sword.setDirection(dir);
+        serverLevel.addFreshEntity(sword);
     }
 
     @Override
@@ -418,12 +538,14 @@ public class BossAttackDebugWandItem extends Item {
             case WAVE_CIRCULAR -> "Wave: Circular";
             case WAVE_CONE -> "Wave: Cone";
             case WAVE_PLAIN -> "Wave: Plain";
+            case WAVE_VORTEX -> "Wave: Vortex (Hold)";
             case ILLAGER_SPECIAL -> "Illager Special";
             case EYE_OF_THE_STORM -> "Eye of the Storm";
             case LASERBEAM_GRID -> "Laserbeam Grid";
             case HEAVENLY_EXECUTION -> "Heavenly Execution";
             case GIANT_SWORD_SLICE_GRID -> "Giant Sword Slice: Grid";
             case GIANT_SWORD_SLICE_CIRCLE -> "Giant Sword Slice: Circle";
+            case PALEBORN_RETRIBUTION -> "Paleborn Retribution";
         };
     }
 }

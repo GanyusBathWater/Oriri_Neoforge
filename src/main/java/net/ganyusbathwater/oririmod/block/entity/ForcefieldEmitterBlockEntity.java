@@ -118,6 +118,35 @@ public class ForcefieldEmitterBlockEntity extends BlockEntity implements GeoBloc
         return false;
     }
 
+    /**
+     * Returns true if any active Protective Forcefield Emitter's 32-block shield overlaps
+     * the explosion sphere of radius {@code explosionRadius} around {@code explosionCenter}.
+     */
+    public static boolean isProtectionOverlappingArea(Level level, BlockPos explosionCenter, double explosionRadius) {
+        Set<BlockPos> set = PROTECTION_EMITTERS.get(level);
+        if (set == null || set.isEmpty()) return false;
+        double combined = 32.0 + Math.max(0.0, explosionRadius);
+        double combinedSq = combined * combined;
+        for (BlockPos pos : set) {
+            if (pos.distSqr(explosionCenter) <= combinedSq) return true;
+        }
+        return false;
+    }
+
+    /**
+     * Unified block-destruction permission check for boss/cataclysm explosions:
+     * requires non-dungeon dimension, {@code mobGriefing == true}, and no overlapping Protective Emitter.
+     */
+    public static boolean canDestroyBlocksInArea(Level level, BlockPos explosionCenter, double explosionRadius) {
+        if (level.dimension().location().getPath().startsWith("dungeon_")) {
+            return false;
+        }
+        if (!level.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING)) {
+            return false;
+        }
+        return !isProtectionOverlappingArea(level, explosionCenter, explosionRadius);
+    }
+
     @Override
     protected void saveAdditional(CompoundTag tag, net.minecraft.core.HolderLookup.Provider registries) {
         super.saveAdditional(tag, registries);

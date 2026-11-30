@@ -124,6 +124,14 @@ public class LoadedBlazeEntity extends Blaze {
                         ++this.attackStep;
                         if (this.attackStep == 1) {
                             this.attackTime = 60;
+                            if (this.blaze.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                                Vec3 dir = new Vec3(dx, dy, dz).normalize();
+                                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                        sl, new Vec3(this.blaze.getX(), this.blaze.getY(0.5D) + 0.5D, this.blaze.getZ()).add(dir.scale(0.85)), dir,
+                                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.FIRE,
+                                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
+                                        1.05f, 45, 12);
+                            }
                         } else if (this.attackStep <= 4) {
                             this.attackTime = 6;
                         } else {
@@ -145,6 +153,15 @@ public class LoadedBlazeEntity extends Blaze {
                                 AetherChargeEntity charge = new AetherChargeEntity(this.blaze.level(), this.blaze, aim.x, aim.y, aim.z);
                                 charge.setPos(charge.getX(), this.blaze.getY(0.5D) + 0.5D, charge.getZ());
                                 this.blaze.level().addFreshEntity(charge);
+
+                                if (this.blaze.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                                    Vec3 dir = aim.normalize();
+                                    net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                            sl, new Vec3(charge.getX(), charge.getY(), charge.getZ()).add(dir.scale(0.6)), dir,
+                                            net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.FIRE,
+                                            net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
+                                            0.85f, 16, 5);
+                                }
                             }
                         }
                     }

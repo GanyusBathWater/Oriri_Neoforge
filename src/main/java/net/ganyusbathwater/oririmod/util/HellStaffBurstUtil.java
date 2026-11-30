@@ -66,5 +66,11 @@ public final class HellStaffBurstUtil {
         }
         bolt.launchStraight(owner, 2.2F);
         level.addFreshEntity(bolt);
+
+        var look = owner.getLookAngle().normalize();
+        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                level, owner.getEyePosition().add(look.scale(1.5)), look,
+                ElementalMagicCircleType.FIRE, ElementalMagicCircleType.Mode.PORTAL_GATE,
+                0.95f, 18, 5);
     }
 }

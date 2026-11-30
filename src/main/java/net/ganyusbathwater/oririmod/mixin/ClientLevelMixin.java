@@ -21,6 +21,11 @@ public abstract class ClientLevelMixin {
         float original = cir.getReturnValueF();
         Minecraft mc = Minecraft.getInstance();
         if (mc.level != null) {
+            float palebornEclipse = net.ganyusbathwater.oririmod.events.disaster.ClientDisasterState.getPalebornSkyProgress();
+            if (palebornEclipse > 0.01F) {
+                cir.setReturnValue(net.minecraft.util.Mth.lerp(palebornEclipse, original, 0.22F));
+                return;
+            }
             if (net.ganyusbathwater.oririmod.events.disaster.ClientDisasterState.isDisasterActive()) {
                 cir.setReturnValue(Math.min(original + 0.35F, 0.65F));
                 return;

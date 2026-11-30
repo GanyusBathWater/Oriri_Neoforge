@@ -191,9 +191,10 @@ public final class ModEntities {
                                                         .<net.ganyusbathwater.oririmod.entity.MagicWaveEntity>of(
                                                                         net.ganyusbathwater.oririmod.entity.MagicWaveEntity::new,
                                                                         MobCategory.MISC)
-                                                        .sized(1.5f, 0.5f)
-                                                        .clientTrackingRange(192)
-                                                        .updateInterval(1)
+                                                        .sized(0.18f, 0.35f)
+                                                        .clientTrackingRange(6)
+                                                        .updateInterval(10)
+                                                        .setShouldReceiveVelocityUpdates(false)
                                                         .build(ResourceLocation
                                                                         .fromNamespaceAndPath(OririMod.MOD_ID,
                                                                                         "magic_wave")
@@ -626,6 +627,47 @@ public final class ModEntities {
                                                         .build(ResourceLocation
                                                                         .fromNamespaceAndPath(OririMod.MOD_ID,
                                                                                         "disaster_tornado")
+                                                                        .toString()));
+
+        public static final DeferredHolder<EntityType<?>, EntityType<LightLaserProjectileEntity>> LIGHT_LASER_PROJECTILE = ENTITIES
+                        .register("light_laser_projectile",
+                                        () -> EntityType.Builder
+                                                        .<LightLaserProjectileEntity>of(LightLaserProjectileEntity::new, MobCategory.MISC)
+                                                        .sized(0.35F, 0.35F)
+                                                        .clientTrackingRange(128)
+                                                        .updateInterval(10)
+                                                        .setShouldReceiveVelocityUpdates(false)
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "light_laser_projectile")
+                                                                        .toString()));
+
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.MoltenCraterWorkerEntity>> MOLTEN_CRATER_WORKER = ENTITIES
+                        .register("molten_crater_worker",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.MoltenCraterWorkerEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.MoltenCraterWorkerEntity::new,
+                                                                        MobCategory.MISC)
+                                                        .sized(1.0F, 1.0F)
+                                                        .clientTrackingRange(160)
+                                                        .updateInterval(20)
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "molten_crater_worker")
+                                                                        .toString()));
+
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.PalebornRetributionEntity>> PALEBORN_RETRIBUTION = ENTITIES
+                        .register("paleborn_retribution",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.PalebornRetributionEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.PalebornRetributionEntity::new,
+                                                                        MobCategory.MISC)
+                                                        .sized(1.0F, 1.0F)
+                                                        .clientTrackingRange(192)
+                                                        .updateInterval(20)
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "paleborn_retribution")
                                                                         .toString()));
 
         public static void register(IEventBus modBus) {

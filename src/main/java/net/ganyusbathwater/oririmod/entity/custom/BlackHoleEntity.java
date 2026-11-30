@@ -219,7 +219,30 @@ public class BlackHoleEntity extends Entity implements GeoEntity {    // --- COM
                 }
             }
         } else {
+            if (age == 1 && this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                float rad = Math.max(2.5f, this.getMaxRadius() * 1.4f);
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                        sl, this.position().add(0, 0.6, 0), new Vec3(0, 1, 0),
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.DARKNESS,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                        rad, maxLife, 16);
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                        sl, this.position().add(0, 0.7, 0), new Vec3(0, 1, 0),
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.DARKNESS,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.SHOCKWAVE_RING,
+                        rad * 1.35f, 16, 4);
+            }
             if (age >= maxLife) {
+                if (this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                    float rad = Math.max(4.5f, this.getMaxRadius() * 2.0f);
+                    net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                            sl, this.position().add(0, 0.6, 0), new Vec3(0, 1, 0),
+                            net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.DARKNESS,
+                            net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.SHOCKWAVE_RING,
+                            rad, 18, 4);
+                    net.ganyusbathwater.oririmod.network.NetworkHandler.sendBossImpactEffect(
+                            sl, this.position(), 32.0f, 150, 2.2f, 340);
+                }
                 this.level().explode(this, this.getX(), this.getY(), this.getZ(), this.getMaxRadius() * 0.8f, Level.ExplosionInteraction.TNT);
                 this.discard();
                 return;

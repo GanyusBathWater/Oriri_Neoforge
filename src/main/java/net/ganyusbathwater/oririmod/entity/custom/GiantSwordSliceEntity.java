@@ -29,9 +29,10 @@ import java.util.UUID;
 public class GiantSwordSliceEntity extends Entity implements GeoEntity {
 
     public int initialDelay = 0;
-    public int chargeDelay = 40; // 2 seconds
-    public float sliceSpeed = 2.5f; // Blocks per tick (Increased from 2.0)
-    public float damage = 16.0f; // 8 hearts (reduced by 2 hearts)
+    public int chargeDelay = 28; // 1.4s snappy telegraph
+    public float sliceSpeed = 3.0f; // Blocks per tick
+    public float travelDistance = 42.0f;
+    public float damage = 8.0f; // 4 hearts true damage
     public UUID ownerId;
     
     private int lifeTicks = 0;
@@ -42,16 +43,32 @@ public class GiantSwordSliceEntity extends Entity implements GeoEntity {
     
     private static final EntityDataAccessor<Boolean> DATA_ACTIVE = SynchedEntityData.defineId(GiantSwordSliceEntity.class, EntityDataSerializers.BOOLEAN);
     private static final EntityDataAccessor<Boolean> DATA_SLICING = SynchedEntityData.defineId(GiantSwordSliceEntity.class, EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<Integer> DATA_CHARGE_DELAY = SynchedEntityData.defineId(GiantSwordSliceEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> DATA_TRAVEL_DIST = SynchedEntityData.defineId(GiantSwordSliceEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Float> DATA_SLICE_SPEED = SynchedEntityData.defineId(GiantSwordSliceEntity.class, EntityDataSerializers.FLOAT);
 
     public GiantSwordSliceEntity(EntityType<?> entityType, Level level) {
         super(entityType, level);
         this.noPhysics = true; // Bypasses standard block collision
     }
 
+    public void configureSlice(int initialDelay, int chargeDelay, float sliceSpeed, float travelDistance) {
+        this.initialDelay = initialDelay;
+        this.chargeDelay = chargeDelay;
+        this.sliceSpeed = sliceSpeed;
+        this.travelDistance = travelDistance;
+        this.entityData.set(DATA_CHARGE_DELAY, chargeDelay);
+        this.entityData.set(DATA_TRAVEL_DIST, travelDistance);
+        this.entityData.set(DATA_SLICE_SPEED, sliceSpeed);
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         builder.define(DATA_ACTIVE, false);
         builder.define(DATA_SLICING, false);
+        builder.define(DATA_CHARGE_DELAY, 28);
+        builder.define(DATA_TRAVEL_DIST, 42.0f);
+        builder.define(DATA_SLICE_SPEED, 3.0f);
     }
 
     @Override
@@ -97,21 +114,25 @@ public class GiantSwordSliceEntity extends Entity implements GeoEntity {
                 clientIndicatorAdded = true;
                 net.minecraft.world.phys.Vec3 start = this.position();
                 net.minecraft.world.phys.Vec3 forward = net.minecraft.world.phys.Vec3.directionFromRotation(0, this.getYRot());
-                // The sword travels at sliceSpeed (2.0) for ~60 ticks, so 120 blocks length
-                net.minecraft.world.phys.Vec3 end = start.add(forward.scale(120.0));
-                
-                // Add a red line indicator representing the path of the slice
-                // Width reduced to 0.5 to match the newly tightened 1-block hitbox
+                float syncedDist = this.entityData.get(DATA_TRAVEL_DIST);
+                float syncedSpeed = Math.max(0.5f, this.entityData.get(DATA_SLICE_SPEED));
+                int syncedCharge = this.entityData.get(DATA_CHARGE_DELAY);
+                int transitTicks = (int) Math.ceil(syncedDist / syncedSpeed) + 2;
+
+                net.minecraft.world.phys.Vec3 end = start.add(forward.scale(syncedDist));
                 net.ganyusbathwater.oririmod.client.render.AoEIndicatorClientState.addLineIndicator(
-                        this.getUUID(), start, end, 0.5f, chargeDelay, 0x88FF0000
+                        this.getUUID(), start, end, 0.5f, syncedCharge + transitTicks, 0x88FF0000
                 );
             }
         }
         
         if (!this.level().isClientSide) {
             if (lifeTicks >= initialDelay && !isActive()) {
+                this.entityData.set(DATA_CHARGE_DELAY, chargeDelay);
+                this.entityData.set(DATA_TRAVEL_DIST, travelDistance);
+                this.entityData.set(DATA_SLICE_SPEED, sliceSpeed);
                 this.entityData.set(DATA_ACTIVE, true);
-                this.playSound(net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP, 2.0f, 0.5f);
+                this.playSound(net.minecraft.sounds.SoundEvents.PLAYER_ATTACK_SWEEP, 2.0f, 0.55f);
             }
             
             if (lifeTicks >= initialDelay + chargeDelay && !isSlicing()) {
@@ -124,11 +145,12 @@ public class GiantSwordSliceEntity extends Entity implements GeoEntity {
                 
                 // Sweep collision
                 AABB currentBox = this.getBoundingBox();
-                // Removed the massive inflate(1.0) to keep the hitbox strictly to the sword's 1-block width.
-                // We leave a tiny 0.1 inflation just to prevent clipping bugs at high speeds.
                 AABB sweepBox = currentBox.expandTowards(movement).inflate(0.1);
                 
-                List<LivingEntity> targets = this.level().getEntitiesOfClass(LivingEntity.class, sweepBox, e -> e.isAlive() && (ownerId == null || !e.getUUID().equals(ownerId)));
+                List<LivingEntity> targets = this.level().getEntitiesOfClass(LivingEntity.class, sweepBox,
+                        e -> e.isAlive()
+                                && (ownerId == null || !e.getUUID().equals(ownerId))
+                                && !PatientiaEntity.isNoxusFaction(e));
                 for (LivingEntity t : targets) {
                     if (!hitEntities.contains(t.getId())) {
                         t.hurt(ModDamageTypes.getTrueDamage(this.level(), getOwner()), damage);
@@ -139,12 +161,8 @@ public class GiantSwordSliceEntity extends Entity implements GeoEntity {
                 this.move(net.minecraft.world.entity.MoverType.SELF, movement);
                 
                 if (this.level() instanceof ServerLevel sl) {
-                    // Reduced from 5 particles with large spread down to 1 particle with tiny spread
-                    // Vanilla End Rod particles have hardcoded lifespans, so reducing density is the only way 
-                    // to prevent them from blinding the player without creating a custom particle.
                     sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY() + 1.0, this.getZ(), 1, 0.1, 0.1, 0.1, 0.0);
                     
-                    // Rip up the ground as it moves by scanning downwards to find the actual floor
                     net.minecraft.world.level.block.state.BlockState groundState = net.minecraft.world.level.block.Blocks.AIR.defaultBlockState();
                     double groundY = this.getY();
                     for (int yOffset = 0; yOffset <= 3; yOffset++) {
@@ -158,18 +176,26 @@ public class GiantSwordSliceEntity extends Entity implements GeoEntity {
                     }
                     
                     if (!groundState.isAir()) {
-                        // Increased from 5 to 15 particles, slightly higher speed to ensure they fly up visibly
                         sl.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, groundState), 
                             this.getX(), groundY, this.getZ(), 15, 0.3, 0.2, 0.3, 0.2);
                     }
                 }
                 
-                // Discard after moving for ~60 ticks (way past arena)
-                if (lifeTicks > initialDelay + chargeDelay + 60) {
+                // Discard cleanly right after finishing its travel distance
+                int transitTicks = (int) Math.ceil(travelDistance / Math.max(0.5f, sliceSpeed)) + 2;
+                if (lifeTicks > initialDelay + chargeDelay + transitTicks) {
                     this.discard();
                 }
             }
         }
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (this.level().isClientSide) {
+            net.ganyusbathwater.oririmod.client.render.AoEIndicatorClientState.removeIndicator(this.getUUID());
+        }
+        super.remove(reason);
     }
 
     private Entity getOwner() {

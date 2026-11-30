@@ -12,7 +12,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import org.joml.Matrix4f;
 
-public class CraterWorkerRenderer extends EntityRenderer<CraterWorkerEntity> {
+public class CraterWorkerRenderer<T extends CraterWorkerEntity> extends EntityRenderer<T> {
     private static final ResourceLocation TEXTURE_BASE = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "textures/entity/explosion_mushroom.png");
     private static final ResourceLocation TEXTURE_GLOW = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "textures/entity/explosion_mushroom_glow.png");
     private static final ResourceLocation TEXTURE_SMOKE = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "textures/entity/explosion_smoke.png");
@@ -26,7 +26,7 @@ public class CraterWorkerRenderer extends EntityRenderer<CraterWorkerEntity> {
     }
 
     @Override
-    public void render(CraterWorkerEntity entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
+    public void render(T entity, float entityYaw, float partialTick, PoseStack poseStack, MultiBufferSource buffer, int packedLight) {
         int carveTicks = entity.getMaxTicks();
         int lifeTime = carveTicks + 100;
         float currentTick = entity.tickCount + partialTick;
@@ -168,7 +168,7 @@ public class CraterWorkerRenderer extends EntityRenderer<CraterWorkerEntity> {
     }
 
     @Override
-    public ResourceLocation getTextureLocation(CraterWorkerEntity entity) {
+    public ResourceLocation getTextureLocation(T entity) {
         return TEXTURE_BASE;
     }
 }

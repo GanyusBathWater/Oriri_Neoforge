@@ -71,6 +71,10 @@ public final class RootAttackUtil {
     }
 
     public static void unleash(ServerLevel level, BlockPos target, int ownerId) {
+        unleash(level, target, ownerId, true);
+    }
+
+    public static void unleash(ServerLevel level, BlockPos target, int ownerId, boolean spawnCircle) {
         // Find local ground (snap through non-solid blocks like tall grass)
         BlockPos groundPos = target;
         while (groundPos.getY() > level.getMinBuildHeight() && level.getBlockState(groundPos.below()).getCollisionShape(level, groundPos.below()).isEmpty()) {
@@ -80,9 +84,16 @@ public final class RootAttackUtil {
             groundPos = groundPos.above();
         }
 
-        // Show AoE Indicator (radius 2, lifetime 60 ticks, Green color)
+        // Show AoE Indicator (radius 2, lifetime 60 ticks, Green color) + optional self-building NATURE seal
         PacketDistributor.sendToAllPlayers(new SpawnAoEIndicatorPayload(
                 new SpawnAoEIndicatorPacket(groundPos, RADIUS, DELAY_TICKS, 0x8800FF00)));
+        if (spawnCircle) {
+            net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                    level, new net.minecraft.world.phys.Vec3(groundPos.getX() + 0.5, groundPos.getY() + 0.08, groundPos.getZ() + 0.5),
+                    new net.minecraft.world.phys.Vec3(0, 1, 0),
+                    ElementalMagicCircleType.NATURE, ElementalMagicCircleType.Mode.GROUND_SEAL,
+                    RADIUS + 0.25f, DELAY_TICKS + 8, 12);
+        }
 
         synchronized (PENDING_ROOTS) {
             PENDING_ROOTS.add(new PendingRoot(level, groundPos, ownerId, currentTick + DELAY_TICKS));

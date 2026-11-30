@@ -252,7 +252,19 @@ public class NoxusCultistEntity extends Monster implements GeoEntity {
                     // Lock movement and wait for animation (20 ticks)
                     this.mob.getNavigation().stop();
                     this.mob.getLookControl().setLookAt(target, 30.0F, 30.0F);
-                    
+
+                    // Telegraph: etch the cultist's elemental portal open 14 ticks BEFORE firing!
+                    if (this.mob.attackTick == 6 && this.mob.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                        Vec3 forward = Vec3.directionFromRotation(0, this.mob.yBodyRot).normalize();
+                        Vec3 portalPos = this.mob.position().add(forward.x * 1.0, 1.1875, forward.z * 1.0);
+                        Vec3 dir = target.getEyePosition().subtract(0, 0.5, 0).subtract(portalPos).normalize();
+                        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                sl, portalPos, dir,
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.fromCombatElement(this.mob.getElement()),
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
+                                0.90f, 24, 10);
+                    }
+
                     if (this.mob.attackTick >= 20) {
                         // Fire projectile!
                         fireProjectile(target);

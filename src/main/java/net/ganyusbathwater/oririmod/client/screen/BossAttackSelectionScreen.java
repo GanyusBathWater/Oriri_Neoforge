@@ -41,7 +41,10 @@ public class BossAttackSelectionScreen extends Screen {
         int gapY = 5;
 
         BossAttackDebugWandItem.BossAttackType[] types = BossAttackDebugWandItem.BossAttackType.values();
-        int columns = 2;
+        int columns = types.length > 20 ? 3 : 2;
+        if (columns == 3) {
+            buttonWidth = 140;
+        }
         int rows = (int) Math.ceil(types.length / (double) columns);
 
         int gridW = buttonWidth * columns + gapX * (columns - 1);

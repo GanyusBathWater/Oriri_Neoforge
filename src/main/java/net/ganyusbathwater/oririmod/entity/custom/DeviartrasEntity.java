@@ -220,6 +220,22 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
             // ── Phase 2 trigger ───────────────────────────────────────────────
             if (!isDefeated && !isPhase2 && this.getHealth() <= 300.0f) {
                 isPhase2 = true;
+                if (this.level() instanceof ServerLevel sl) {
+                    net.minecraft.world.phys.Vec3 pos = this.position().add(0, 0.12, 0);
+                    NetworkHandler.sendElementalCircle(
+                            sl, pos, new net.minecraft.world.phys.Vec3(0, 1, 0),
+                            net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                            net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.SHOCKWAVE_RING,
+                            7.2f, 18, 4);
+                    NetworkHandler.sendElementalCircle(
+                            sl, pos, new net.minecraft.world.phys.Vec3(0, 1, 0),
+                            net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                            net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                            3.6f, 60, 14);
+                    NetworkHandler.sendBossImpactEffect(sl, this.position(), 36.0f, 150, 2.0f, 340);
+                    sl.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
+                            this.getX(), this.getY() + 1.2, this.getZ(), 24, 1.5, 0.8, 1.5, 0.1);
+                }
             }
 
             // ── Natures Apostle Triggers ──────────────────────────────────────
@@ -230,6 +246,12 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
                     this.setInvisible(true);
                     if (this.level() instanceof ServerLevel sl) {
                         sl.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, this.getX(), this.getY(), this.getZ(), 20, 0.5, 0.5, 0.5, 0.05);
+                        NetworkHandler.sendElementalCircle(
+                                sl, this.position().add(0, 0.12, 0), new net.minecraft.world.phys.Vec3(0, 1, 0),
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                                3.8f, 80, 14);
+                        NetworkHandler.sendBossImpactEffect(sl, this.position(), 32.0f, 110, 1.4f, 260);
                     }
                 } else if (!naturesApostle25Triggered && this.getHealth() <= 150.0f) {
                     naturesApostle25Triggered = true;
@@ -237,6 +259,12 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
                     this.setInvisible(true);
                     if (this.level() instanceof ServerLevel sl) {
                         sl.sendParticles(net.minecraft.core.particles.ParticleTypes.POOF, this.getX(), this.getY(), this.getZ(), 20, 0.5, 0.5, 0.5, 0.05);
+                        NetworkHandler.sendElementalCircle(
+                                sl, this.position().add(0, 0.12, 0), new net.minecraft.world.phys.Vec3(0, 1, 0),
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                                3.8f, 80, 14);
+                        NetworkHandler.sendBossImpactEffect(sl, this.position(), 32.0f, 110, 1.4f, 260);
                     }
                 }
             }
@@ -254,7 +282,8 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
                         0,
                         (int)(Math.sin(angle) * radius)
                     );
-                    net.ganyusbathwater.oririmod.util.RootAttackUtil.unleash(sl, targetPos, this.getId());
+                    boolean showNatureCircle = (naturesApostleTimer % 4 == 0);
+                    net.ganyusbathwater.oririmod.util.RootAttackUtil.unleash(sl, targetPos, this.getId(), showNatureCircle);
                 }
 
                 this.setDeltaMovement(0, this.getDeltaMovement().y, 0);
@@ -592,6 +621,12 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
             fairy.setOwner(this);
             fairy.getPersistentData().putBoolean("IsNoxusMob", true);
             serverLevel.addFreshEntity(fairy);
+            NetworkHandler.sendElementalCircle(
+                    serverLevel, new net.minecraft.world.phys.Vec3(fairy.getX(), this.getY() + 0.08, fairy.getZ()),
+                    new net.minecraft.world.phys.Vec3(0, 1, 0),
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                    1.35f, 34, 10);
         }
     }
 
@@ -629,6 +664,16 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
             turret.setPos(candidate.getX() + 0.5, candidate.getY(), candidate.getZ() + 0.5);
             turret.getPersistentData().putBoolean("IsNoxusMob", true);
             serverLevel.addFreshEntity(turret);
+
+            NetworkHandler.sendElementalCircle(
+                    serverLevel,
+                    new net.minecraft.world.phys.Vec3(candidate.getX() + 0.5, candidate.getY() + 0.08, candidate.getZ() + 0.5),
+                    new net.minecraft.world.phys.Vec3(0, 1, 0),
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                    1.9f, 48, 12);
+            serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.HAPPY_VILLAGER,
+                    candidate.getX() + 0.5, candidate.getY() + 0.5, candidate.getZ() + 0.5, 10, 0.6, 0.4, 0.6, 0.05);
         }
     }
 
@@ -659,6 +704,16 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
             eye.setPos(candidate.getX() + 0.5, candidate.getY(), candidate.getZ() + 0.5);
             eye.getPersistentData().putBoolean("IsNoxusMob", true);
             serverLevel.addFreshEntity(eye);
+
+            NetworkHandler.sendElementalCircle(
+                    serverLevel,
+                    new net.minecraft.world.phys.Vec3(candidate.getX() + 0.5, candidate.getY() + 0.08, candidate.getZ() + 0.5),
+                    new net.minecraft.world.phys.Vec3(0, 1, 0),
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                    1.75f, 45, 12);
+            serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.SPORE_BLOSSOM_AIR,
+                    candidate.getX() + 0.5, candidate.getY() + 0.8, candidate.getZ() + 0.5, 12, 0.5, 0.5, 0.5, 0.02);
         }
     }
 

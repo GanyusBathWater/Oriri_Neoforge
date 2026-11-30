@@ -17,7 +17,7 @@ import static net.ganyusbathwater.oririmod.client.screen.DungeonGuiStyle.*;
 public class VisualDebugSelectionScreen extends Screen {
 
     private static final int PANEL_W = 248;
-    private static final int PANEL_H = 156;
+    private static final int PANEL_H = 182;
 
     private SanctuaryButton lunarSkyboxButton;
 
@@ -66,6 +66,34 @@ public class VisualDebugSelectionScreen extends Screen {
                     Minecraft mc = Minecraft.getInstance();
                     if (mc.player != null) {
                         TimestopState.triggerTimestop(10000, mc.player.position());
+                    }
+                    this.onClose();
+                }
+        ));
+
+        this.addRenderableWidget(new SanctuaryButton(
+                btnX, startY + 78, btnW, 20,
+                Component.literal("Preview All 6 Elemental Circles"),
+                ButtonTone.EMERALD,
+                () -> {
+                    Minecraft mc = Minecraft.getInstance();
+                    if (mc.player != null) {
+                        var playerPos = mc.player.position();
+                        var elements = net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.values();
+                        for (int i = 0; i < elements.length; i++) {
+                            double angle = (Math.PI * 2.0 * i) / elements.length;
+                            var offset = new net.minecraft.world.phys.Vec3(Math.cos(angle) * 5.2, 0.0, Math.sin(angle) * 5.2);
+                            var inward = offset.scale(-1.0).normalize();
+                            // Vertical 3D Portal Gate + Ground Seal pair for each of the 6 elements
+                            net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.addCircle(
+                                    playerPos.add(offset).add(0, 2.0, 0), inward, elements[i],
+                                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
+                                    1.65f, 160, 24);
+                            net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.addCircle(
+                                    playerPos.add(offset).add(0, 0.12, 0), new net.minecraft.world.phys.Vec3(0, 1, 0), elements[i],
+                                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                                    1.65f, 160, 24);
+                        }
                     }
                     this.onClose();
                 }

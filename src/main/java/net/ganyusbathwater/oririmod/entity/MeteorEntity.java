@@ -33,16 +33,32 @@ public class MeteorEntity extends Projectile {
     /** Whether the impact triggers the black &amp; white anime impact frame (only relevant with VISUAL_OVERHAUL). */
     private static final EntityDataAccessor<Boolean> IMPACT_FLASH = SynchedEntityData.defineId(MeteorEntity.class,
             EntityDataSerializers.BOOLEAN);
+    /** Optional hover delay in ticks so a gigantic sky magic circle can etch open before the meteor plunges. */
+    private static final EntityDataAccessor<Integer> LAUNCH_DELAY_TICKS = SynchedEntityData.defineId(MeteorEntity.class,
+            EntityDataSerializers.INT);
 
     private BlockPos impactPos = BlockPos.ZERO;
     private float explosionPower = 4.0f;
     private int fireRadius = 3;
     private int maxLife = 20 * 10; // 10s Failsafe
     private boolean destroysBlocks = true;
+    private int upwardGraceTicks = 0;
 
     public MeteorEntity(EntityType<? extends MeteorEntity> type, Level level) {
         super(type, level);
         this.noPhysics = false;
+    }
+
+    /**
+     * Launches this meteor upward along a ballistic arc (e.g. secondary debris erupting out of
+     * Paleborn Retribution's super-crater into the sky before raining back down).
+     */
+    public void launchBallisticEjecta(Vec3 initialVelocity, int graceTicks) {
+        this.impactPos = BlockPos.ZERO;
+        this.entityData.set(SYNCED_IMPACT_POS, BlockPos.ZERO);
+        this.upwardGraceTicks = Math.max(8, graceTicks);
+        this.maxLife = 240;
+        this.setDeltaMovement(initialVelocity);
     }
 
     public void configure(BlockPos impactPos, float explosionPower, int fireRadius) {
@@ -140,6 +156,14 @@ public class MeteorEntity extends Projectile {
         return this.entityData.get(IMPACT_FLASH);
     }
 
+    public void setLaunchDelayTicks(int ticks) {
+        this.entityData.set(LAUNCH_DELAY_TICKS, Math.max(0, ticks));
+    }
+
+    public int getLaunchDelayTicks() {
+        return this.entityData.get(LAUNCH_DELAY_TICKS);
+    }
+
     @Override
     protected void defineSynchedData(SynchedEntityData.Builder builder) {
         // 1.21+: Synched‑Daten über den Builder registrieren
@@ -150,6 +174,7 @@ public class MeteorEntity extends Projectile {
         builder.define(VISUAL_OVERHAUL, true);
         builder.define(SYNCED_IMPACT_POS, BlockPos.ZERO);
         builder.define(IMPACT_FLASH, true);
+        builder.define(LAUNCH_DELAY_TICKS, 0);
     }
 
     @Override
@@ -197,6 +222,11 @@ public class MeteorEntity extends Projectile {
     @Override
     public void tick() {
         super.tick();
+        if (this.tickCount < getLaunchDelayTicks()) {
+            // Hover at the sky gate while the gigantic burning circle etches itself across the heavens
+            this.setDeltaMovement(Vec3.ZERO);
+            return;
+        }
         Vec3 vel = getDeltaMovement();
         BlockPos targetBlock = getImpactPos();
 
@@ -222,24 +252,28 @@ public class MeteorEntity extends Projectile {
             }
         }
 
-        // Pre-emptively smash through soft blocks in our full movement path for this tick.
-        // This MUST run on both client and server, otherwise the client will predict a collision,
-        // stop the meteor visually (losing velocity), and cause stuttering.
-        if (!level().dimension().location().getPath().startsWith("dungeon_")) {
+        boolean canBreakHere = this.destroysBlocks
+                && net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity
+                        .canDestroyBlocksInArea(level(), this.blockPosition(), explosionPower);
+
+        if (canBreakHere) {
             net.minecraft.world.phys.AABB box = this.getBoundingBox().expandTowards(vel);
             for (BlockPos pos : BlockPos.betweenClosed(
                     net.minecraft.util.Mth.floor(box.minX), net.minecraft.util.Mth.floor(box.minY), net.minecraft.util.Mth.floor(box.minZ),
                     net.minecraft.util.Mth.floor(box.maxX), net.minecraft.util.Mth.floor(box.maxY), net.minecraft.util.Mth.floor(box.maxZ))) {
                 net.minecraft.world.level.block.state.BlockState state = level().getBlockState(pos);
                 if (!state.isAir() && state.getBlock().getExplosionResistance() < 3.0f) {
-                    // Client only spawns particles, server actually breaks it and drops items.
-                    // But setting it to air on the client prevents the move() collision engine from stopping the meteor.
                     level().destroyBlock(pos, !level().isClientSide, this);
                 }
             }
         }
 
-        move(MoverType.SELF, vel);
+        if (this.tickCount < upwardGraceTicks) {
+            // Pure airborne upward eruption phase (do not snag on crater walls on launch)
+            this.setPos(this.getX() + vel.x, this.getY() + vel.y, this.getZ() + vel.z);
+        } else {
+            move(MoverType.SELF, vel);
+        }
 
         if (level() instanceof ServerLevel server) {
             server.sendParticles(ParticleTypes.FLAME, getX(), getY(), getZ(), 6, 0.25, 0.25, 0.25, 0.02);
@@ -262,7 +296,8 @@ public class MeteorEntity extends Projectile {
                 this.getY() <= targetBlock.getY() + 1.5 ||
                 this.position().distanceToSqr(Vec3.atCenterOf(targetBlock)) <= Math.max(16.0, vel.lengthSqr() * 1.5)
         );
-        boolean anyCollision = this.verticalCollision || this.horizontalCollision || onGround() || isAnyBlockSolidBelow();
+        boolean inLaunchGrace = this.tickCount < upwardGraceTicks || (targetBlock.equals(BlockPos.ZERO) && vel.y > 0.05);
+        boolean anyCollision = !inLaunchGrace && (this.verticalCollision || this.horizontalCollision || onGround() || isAnyBlockSolidBelow());
 
         if (!level().isClientSide) {
             if (reachedTarget || anyCollision) {
@@ -270,7 +305,7 @@ public class MeteorEntity extends Projectile {
                 return;
             }
             // Surface failsafe: if falling downward and near ground surface, detonate
-            if (this.tickCount > 25 && vel.y < 0) {
+            if (!inLaunchGrace && this.tickCount > Math.max(25, upwardGraceTicks + 5) && vel.y < 0) {
                 int groundY = level().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, (int) Math.floor(getX()), (int) Math.floor(getZ()));
                 if (getY() <= groundY + 1.5) {
                     doImpact();
@@ -302,7 +337,11 @@ public class MeteorEntity extends Projectile {
         // This tells the clients to spawn the massive shockwave locally, bypassing server particle distance limits.
         level().broadcastEntityEvent(this, (byte) 100);
 
-        if (this.destroysBlocks && !level().dimension().location().getPath().startsWith("dungeon_")) {
+        boolean canCarve = this.destroysBlocks
+                && net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity
+                        .canDestroyBlocksInArea(server, this.blockPosition(), explosionPower);
+
+        if (canCarve) {
             net.ganyusbathwater.oririmod.entity.custom.CraterWorkerEntity crater = new net.ganyusbathwater.oririmod.entity.custom.CraterWorkerEntity(net.ganyusbathwater.oririmod.entity.ModEntities.CRATER_WORKER.get(), level());
             crater.setPos(getX(), getY(), getZ());
             int durationTicks = Math.max(10, Math.min(40, (int) explosionPower));
@@ -313,7 +352,9 @@ public class MeteorEntity extends Projectile {
         // We ALWAYS trigger a vanilla blockless explosion to apply entity damage and knockback.
         float damagePower = Math.max(6.0f, explosionPower * 0.5f);
         server.explode(this, getX(), getY(), getZ(), damagePower, ExplosionInteraction.NONE);
-        igniteAround(server, this.blockPosition(), fireRadius);
+        if (canCarve) {
+            igniteAround(server, this.blockPosition(), fireRadius);
+        }
 
         discard();
     }

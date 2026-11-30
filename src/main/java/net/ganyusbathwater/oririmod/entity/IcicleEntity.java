@@ -30,9 +30,17 @@ public class IcicleEntity extends Projectile {
 
     private BlockPos impactPos = BlockPos.ZERO;
     private int maxLife = 20 * 10; // 10s failsafe
-    private static final float DAMAGE = 16.0f; // 8 hearts (issue #13)
+    private float damage = 12.0f;
+    private int coldAuraStacks = 0;
+    private boolean noxusOwned = false;
+    private boolean showGroundIndicator = false;
     private static final float IMPACT_RADIUS = 1.5f;
-    private static final int FREEZE_TICKS = 300; // enough to trigger full freeze effect
+    private static final int FREEZE_TICKS = 220;
+
+    private static final EntityDataAccessor<Boolean> SHOW_INDICATOR = SynchedEntityData.defineId(IcicleEntity.class,
+            EntityDataSerializers.BOOLEAN);
+    private static final EntityDataAccessor<BlockPos> SYNCED_IMPACT_POS = SynchedEntityData.defineId(IcicleEntity.class,
+            EntityDataSerializers.BLOCK_POS);
 
     public IcicleEntity(EntityType<? extends IcicleEntity> type, Level level) {
         super(type, level);
@@ -41,6 +49,24 @@ public class IcicleEntity extends Projectile {
 
     public void configure(BlockPos impactPos) {
         this.impactPos = impactPos.immutable();
+        this.entityData.set(SYNCED_IMPACT_POS, this.impactPos);
+    }
+
+    public void setDamage(float damage) {
+        this.damage = damage;
+    }
+
+    public void setColdAuraStacks(int stacks) {
+        this.coldAuraStacks = stacks;
+    }
+
+    public void setNoxusOwned(boolean noxusOwned) {
+        this.noxusOwned = noxusOwned;
+    }
+
+    public void setShowGroundIndicator(boolean show) {
+        this.showGroundIndicator = show;
+        this.entityData.set(SHOW_INDICATOR, show);
     }
 
     public void setOwnerId(int id) {
@@ -72,12 +98,21 @@ public class IcicleEntity extends Projectile {
         builder.define(OWNER_ID, 0);
         builder.define(FLOATING_TICKS, 30);
         builder.define(FAST_FALL, false);
+        builder.define(SHOW_INDICATOR, false);
+        builder.define(SYNCED_IMPACT_POS, BlockPos.ZERO);
     }
 
     @Override
     protected void readAdditionalSaveData(CompoundTag tag) {
         this.impactPos = BlockPos.of(tag.getLong("ImpactPos"));
+        this.entityData.set(SYNCED_IMPACT_POS, this.impactPos);
         this.maxLife = tag.getInt("MaxLife");
+        if (tag.contains("Damage")) {
+            this.damage = tag.getFloat("Damage");
+        }
+        this.coldAuraStacks = tag.getInt("ColdAuraStacks");
+        this.noxusOwned = tag.getBoolean("NoxusOwned");
+        this.setShowGroundIndicator(tag.getBoolean("ShowIndicator"));
         if (tag.contains("OwnerId")) {
             this.setOwnerId(tag.getInt("OwnerId"));
         }
@@ -93,6 +128,10 @@ public class IcicleEntity extends Projectile {
     protected void addAdditionalSaveData(CompoundTag tag) {
         tag.putLong("ImpactPos", this.impactPos.asLong());
         tag.putInt("MaxLife", this.maxLife);
+        tag.putFloat("Damage", this.damage);
+        tag.putInt("ColdAuraStacks", this.coldAuraStacks);
+        tag.putBoolean("NoxusOwned", this.noxusOwned);
+        tag.putBoolean("ShowIndicator", this.showGroundIndicator);
         tag.putInt("OwnerId", this.getOwnerId());
         tag.putInt("FloatingTicks", this.getFloatingTicks());
         tag.putBoolean("FastFall", this.isFastFall());
@@ -131,8 +170,19 @@ public class IcicleEntity extends Projectile {
 
         move(MoverType.SELF, vel);
 
-        // Spawn ice particles (Client-Side)
+        // Spawn ice particles & ground AoE indicator (Client-Side)
         if (level().isClientSide) {
+            if (this.entityData.get(SHOW_INDICATOR) && this.tickCount <= floatTicks + 12) {
+                if (this.tickCount == 1 || this.tickCount == floatTicks) {
+                    BlockPos ground = findGroundBelowClient(BlockPos.containing(this.getX(), this.getY(), this.getZ()));
+                    if (ground != null) {
+                        int remaining = Math.max(4, (floatTicks - this.tickCount) + 14);
+                        net.ganyusbathwater.oririmod.client.render.AoEIndicatorClientState.addCircleIndicator(
+                                this.getUUID(), ground, 1.35f, remaining, 0x784FC3F7);
+                    }
+                }
+            }
+
             // Snowflakes all the time
             for (int i = 0; i < 2; i++) {
                 level().addParticle(ParticleTypes.SNOWFLAKE,
@@ -153,16 +203,37 @@ public class IcicleEntity extends Projectile {
             }
         }
 
-        boolean hitY = this.getY() <= impactPos.getY() + 1.0;
-        boolean collide = this.verticalCollision || this.horizontalCollision || isBlockSolidBelow();
+        boolean hitY = this.getY() <= impactPos.getY() + 0.5;
+        boolean collide = this.tickCount >= floatTicks && (this.verticalCollision || this.horizontalCollision || isBlockSolidBelow());
         if (!level().isClientSide && (hitY || collide)) {
             doImpact();
         }
     }
 
+    private BlockPos findGroundBelowClient(BlockPos start) {
+        BlockPos cur = start;
+        int minY = Math.max(level().getMinBuildHeight(), start.getY() - 24);
+        while (cur.getY() > minY) {
+            if (!level().getBlockState(cur).getCollisionShape(level(), cur).isEmpty()) {
+                return cur;
+            }
+            cur = cur.below();
+        }
+        BlockPos synced = this.entityData.get(SYNCED_IMPACT_POS);
+        return !synced.equals(BlockPos.ZERO) ? synced : null;
+    }
+
     private boolean isBlockSolidBelow() {
         BlockPos below = this.blockPosition().below();
-        return !level().getBlockState(below).isAir();
+        return !level().getBlockState(below).getCollisionShape(level(), below).isEmpty();
+    }
+
+    @Override
+    public void remove(RemovalReason reason) {
+        if (this.level().isClientSide) {
+            net.ganyusbathwater.oririmod.client.render.AoEIndicatorClientState.removeIndicator(this.getUUID());
+        }
+        super.remove(reason);
     }
 
     private void doImpact() {
@@ -174,32 +245,35 @@ public class IcicleEntity extends Projectile {
                 getX(), getY(), getZ(),
                 SoundEvents.GLASS_BREAK,
                 SoundSource.BLOCKS,
-                1.5f,
-                0.8f + server.random.nextFloat() * 0.4f);
+                1.2f,
+                0.85f + server.random.nextFloat() * 0.35f);
 
         // Particles
-        server.sendParticles(ParticleTypes.ITEM_SNOWBALL, getX(), getY(), getZ(), 20, 0.8, 0.3, 0.8, 0.05);
-        server.sendParticles(ParticleTypes.SNOWFLAKE, getX(), getY(), getZ(), 15, 1.0, 0.5, 1.0, 0.03);
+        server.sendParticles(ParticleTypes.ITEM_SNOWBALL, getX(), getY(), getZ(), 16, 0.7, 0.3, 0.7, 0.05);
+        server.sendParticles(ParticleTypes.SNOWFLAKE, getX(), getY(), getZ(), 12, 0.9, 0.4, 0.9, 0.03);
 
         // Damage and freeze entities in radius
         AABB area = new AABB(
                 getX() - IMPACT_RADIUS, getY() - 1.0, getZ() - IMPACT_RADIUS,
                 getX() + IMPACT_RADIUS, getY() + 2.0, getZ() + IMPACT_RADIUS);
         List<Entity> entities = level().getEntities(this, area);
+        Entity owner = server.getEntity(getOwnerId());
+        boolean isOwnerNoxus = this.noxusOwned
+                || net.ganyusbathwater.oririmod.entity.custom.PatientiaEntity.isNoxusFaction(owner);
+
         for (Entity e : entities) {
             if (e instanceof LivingEntity living) {
                 if (living.getId() == getOwnerId()) continue;
-                
-                Entity owner = server.getEntity(getOwnerId());
-                boolean isOwnerNoxus = owner != null && (owner.getType().is(net.ganyusbathwater.oririmod.entity.custom.NoxusKnightEntity.NOXUS_MOBS) || owner.getPersistentData().getBoolean("IsNoxusMob"));
-                if (isOwnerNoxus && (living.getType().is(net.ganyusbathwater.oririmod.entity.custom.NoxusKnightEntity.NOXUS_MOBS) || living.getPersistentData().getBoolean("IsNoxusMob"))) {
+                if (isOwnerNoxus && net.ganyusbathwater.oririmod.entity.custom.PatientiaEntity.isNoxusFaction(living)) {
                     continue;
                 }
 
-                // Deal 10 hearts of damage
-                living.hurt(level().damageSources().freeze(), DAMAGE);
-                // Apply freezing
+                living.hurt(level().damageSources().freeze(), damage);
                 living.setTicksFrozen(Math.max(living.getTicksFrozen(), FREEZE_TICKS));
+
+                if (coldAuraStacks > 0) {
+                    net.ganyusbathwater.oririmod.entity.custom.BlizzaEntity.applyColdAura(living, coldAuraStacks);
+                }
             }
         }
 

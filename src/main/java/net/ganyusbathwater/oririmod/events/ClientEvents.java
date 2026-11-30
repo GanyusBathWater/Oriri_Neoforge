@@ -565,6 +565,17 @@ public class ClientEvents {
     }
 
     @SubscribeEvent
+    public static void onComputeCameraAngles(net.neoforged.neoforge.client.event.ViewportEvent.ComputeCameraAngles event) {
+        float amp = net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.getCurrentShakeAmplitude();
+        if (amp > 0.001f) {
+            double t = (System.currentTimeMillis() % 10000L) * 0.065;
+            event.setYaw(event.getYaw() + (float) (Math.sin(t * 1.7) * amp));
+            event.setPitch(event.getPitch() + (float) (Math.cos(t * 2.3) * amp * 0.85));
+            event.setRoll(event.getRoll() + (float) (Math.sin(t * 2.9) * amp * 1.15));
+        }
+    }
+
+    @SubscribeEvent
     public static void onRegisterIClientItemExtensions(
             net.neoforged.neoforge.client.extensions.common.RegisterClientExtensionsEvent event) {
         event.registerItem(new net.neoforged.neoforge.client.extensions.common.IClientItemExtensions() {

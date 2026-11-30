@@ -20,9 +20,17 @@ public class ElementalChoirItemModel extends DefaultedItemGeoModel<ElementalChoi
     }
 
     @Override
-    public void setCustomAnimations(ElementalChoirItem animatable, long instanceId, AnimationState<ElementalChoirItem> animationState) {
-        super.setCustomAnimations(animatable, instanceId, animationState);
+    public void handleAnimations(ElementalChoirItem animatable, long instanceId,
+                                 AnimationState<ElementalChoirItem> animationState, float partialTick) {
+        // Ensure baked model bones are registered, then always run procedural animations
+        // without GeckoLib's same-tick early-return gate (fixes multiplayer pose bleeding,
+        // multi-pass/shadow-pass skips, and tick-freeze stalls).
+        this.getBakedModel(this.getModelResource(animatable));
+        this.setCustomAnimations(animatable, instanceId, animationState);
+    }
 
+    @Override
+    public void setCustomAnimations(ElementalChoirItem animatable, long instanceId, AnimationState<ElementalChoirItem> animationState) {
         Player player = ElementalChoirItemRenderer.currentRenderEntity;
         ElementalChoirAnimationController.applyAnimation(
                 player,

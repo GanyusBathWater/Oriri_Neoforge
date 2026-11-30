@@ -100,5 +100,12 @@ public class ModEntityClient {
                                 pContext -> new net.ganyusbathwater.oririmod.client.render.ModBoatRenderer(pContext, false));
                 event.registerEntityRenderer(ModEntities.MOD_CHEST_BOAT.get(),
                                 pContext -> new net.ganyusbathwater.oririmod.client.render.ModBoatRenderer(pContext, true));
+
+                event.registerEntityRenderer(ModEntities.LIGHT_LASER_PROJECTILE.get(),
+                                net.ganyusbathwater.oririmod.client.render.LightLaserProjectileRenderer::new);
+                event.registerEntityRenderer(ModEntities.MOLTEN_CRATER_WORKER.get(),
+                                net.ganyusbathwater.oririmod.entity.client.CraterWorkerRenderer::new);
+                event.registerEntityRenderer(ModEntities.PALEBORN_RETRIBUTION.get(),
+                                net.ganyusbathwater.oririmod.client.render.PalebornRetributionRenderer::new);
         }
 }

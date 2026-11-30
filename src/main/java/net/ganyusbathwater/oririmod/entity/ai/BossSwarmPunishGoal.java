@@ -46,9 +46,9 @@ public class BossSwarmPunishGoal extends Goal {
         cooldown = 100; // 5-second cooldown for the AoE Swarm blast
         
         if (mob.level() instanceof ServerLevel sl) {
-            // Massive Swarm Punish AoE
+            // Massive Swarm Punish AoE (never harms Noxus faction mobs)
             List<LivingEntity> targets = sl.getEntitiesOfClass(LivingEntity.class, mob.getBoundingBox().inflate(12.0),
-                e -> e != mob && !e.getPersistentData().getBoolean("IsNoxusMob"));
+                e -> e != mob && !net.ganyusbathwater.oririmod.entity.custom.PatientiaEntity.isNoxusFaction(e));
             
             for (LivingEntity e : targets) {
                 // If it's a summon, obliterate it (stacks with the 3.0x global damage multiplier!)

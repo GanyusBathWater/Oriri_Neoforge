@@ -110,6 +110,35 @@ public final class NetworkHandler {
                 }));
 
         registrar.playToClient(
+                net.ganyusbathwater.oririmod.network.packet.SpawnElementalCirclePayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.SpawnElementalCirclePayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.addCircle(
+                            payload.center(), payload.normal(), payload.element(), payload.mode(),
+                            payload.radius(), payload.durationTicks(), payload.buildTicks(), payload.delayTicks());
+                }));
+
+        registrar.playToClient(
+                net.ganyusbathwater.oririmod.network.packet.BossImpactEffectPayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.BossImpactEffectPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    var mc = net.minecraft.client.Minecraft.getInstance();
+                    if (mc.player == null) return;
+                    double dist = mc.player.position().distanceTo(
+                            new net.minecraft.world.phys.Vec3(payload.originX(), payload.originY(), payload.originZ()));
+                    float maxR = Math.max(1.0f, payload.maxRange());
+                    if (dist > maxR) return;
+                    float falloff = (float) Math.max(0.0, 1.0 - (dist / maxR));
+                    if (payload.impactFrameMs() > 0 && falloff > 0.15f) {
+                        net.ganyusbathwater.oririmod.client.render.world.AnimeImpactState.triggerImpact(payload.impactFrameMs());
+                    }
+                    if (payload.shakeStrength() > 0.01f && payload.shakeDurationMs() > 0) {
+                        net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.triggerCameraShake(
+                                payload.shakeStrength() * falloff, payload.shakeDurationMs());
+                    }
+                }));
+
+        registrar.playToClient(
                 net.ganyusbathwater.oririmod.network.packet.BlizzaSpawnTitlePayload.TYPE,
                 net.ganyusbathwater.oririmod.network.packet.BlizzaSpawnTitlePayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
@@ -574,6 +603,42 @@ public final class NetworkHandler {
         PacketDistributor.sendToPlayersNear(
                 level, null, center.getX(), center.getY(), center.getZ(), 128.0D,
                 new SpawnAoEIndicatorPayload(pkt));
+    }
+
+    public static void sendElementalCircle(net.minecraft.server.level.ServerLevel level,
+                                           net.minecraft.world.phys.Vec3 center,
+                                           net.minecraft.world.phys.Vec3 normal,
+                                           net.ganyusbathwater.oririmod.util.ElementalMagicCircleType element,
+                                           net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode mode,
+                                           float radius, int durationTicks, int buildTicks) {
+        sendElementalCircle(level, center, normal, element, mode, radius, durationTicks, buildTicks, 0);
+    }
+
+    public static void sendElementalCircle(net.minecraft.server.level.ServerLevel level,
+                                           net.minecraft.world.phys.Vec3 center,
+                                           net.minecraft.world.phys.Vec3 normal,
+                                           net.ganyusbathwater.oririmod.util.ElementalMagicCircleType element,
+                                           net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode mode,
+                                           float radius, int durationTicks, int buildTicks, int delayTicks) {
+        net.minecraft.world.phys.Vec3 n = normal.lengthSqr() > 1e-6 ? normal.normalize() : new net.minecraft.world.phys.Vec3(0, 1, 0);
+        double sendRange = (mode == net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.SKY_GATE) ? 260.0D : 96.0D;
+        PacketDistributor.sendToPlayersNear(
+                level, null, center.x, center.y, center.z, sendRange,
+                new net.ganyusbathwater.oririmod.network.packet.SpawnElementalCirclePayload(
+                        center.x, center.y, center.z,
+                        (float) n.x, (float) n.y, (float) n.z,
+                        element, mode, radius, durationTicks, buildTicks, Math.max(0, delayTicks)));
+    }
+
+    public static void sendBossImpactEffect(net.minecraft.server.level.ServerLevel level,
+                                            net.minecraft.world.phys.Vec3 origin,
+                                            float maxRange, int impactFrameMs,
+                                            float shakeStrength, int shakeDurationMs) {
+        PacketDistributor.sendToPlayersNear(
+                level, null, origin.x, origin.y, origin.z, Math.max(32.0D, maxRange + 8.0D),
+                new net.ganyusbathwater.oririmod.network.packet.BossImpactEffectPayload(
+                        origin.x, origin.y, origin.z,
+                        maxRange, impactFrameMs, shakeStrength, shakeDurationMs));
     }
 
     public static void sendBlizzaTitleToPlayer(ServerPlayer player) {

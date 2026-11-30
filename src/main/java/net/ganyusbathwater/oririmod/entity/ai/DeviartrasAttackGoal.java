@@ -231,7 +231,7 @@ public class DeviartrasAttackGoal extends Goal {
                 while (!serverLevel.isEmptyBlock(groundPos)) {
                     groundPos = groundPos.above();
                 }
-                // 3-second delayed vine eruption + AoE indicator + STUNNED effect
+                // 3-second delayed vine eruption + AoE indicator + NATURE seal + STUNNED effect
                 RootAttackUtil.unleash(serverLevel, groundPos, boss.getId());
             }
         }

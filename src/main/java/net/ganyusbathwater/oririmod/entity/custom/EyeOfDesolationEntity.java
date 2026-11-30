@@ -154,6 +154,16 @@ public class EyeOfDesolationEntity extends Monster implements GeoEntity {
         }
         this.entityData.set(DATA_LASER_TICK, tick);
 
+        if (tick == 1 && this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+            Vec3 eyePos = this.getEyePosition();
+            Vec3 dir = target.getEyePosition().subtract(eyePos).normalize();
+            net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                    sl, eyePos.add(dir.scale(0.9)), dir,
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.DARKNESS,
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
+                    1.15f, 64, 14);
+        }
+
         // Track target only during charge or hit (ticks 0-60)
         // This makes the beam vanish during the cooldown ticks
         if (tick <= 60) {
