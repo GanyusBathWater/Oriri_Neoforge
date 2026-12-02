@@ -263,6 +263,18 @@ public class DungeonEventHandler {
         DungeonManager manager = DungeonManager.get(sp.serverLevel());
         var instance = manager.getInstanceForPlayer(sp.getUUID());
         if (instance != null) {
+            if (instance.isHidden(sp.getUUID())) {
+                // Hidden admin observer: restore health & respawn in-place without affecting active party lives
+                sp.setHealth(sp.getMaxHealth());
+                sp.removeAllEffects();
+                sp.getFoodData().setFoodLevel(20);
+                sp.getFoodData().setSaturation(5.0F);
+                net.minecraft.core.BlockPos respawnPos = net.ganyusbathwater.oririmod.dungeon.DungeonDebugHandler.getEffectiveRespawnPos(instance);
+                if (respawnPos != null) {
+                    sp.teleportTo(respawnPos.getX() + 0.5, respawnPos.getY(), respawnPos.getZ() + 0.5);
+                }
+                return;
+            }
             int lives = instance.getPlayerLives(sp.getUUID());
             boolean infiniteLives = instance.isInfiniteLives();
             if (lives > 1 || infiniteLives) {
@@ -303,7 +315,7 @@ public class DungeonEventHandler {
                     sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
                     sp.displayClientMessage(Component.translatable("message.oririmod.dungeon.died").withStyle(ChatFormatting.RED), false);
                     net.ganyusbathwater.oririmod.item.custom.HomewardItem.teleportHome(sp);
-                    instance.removePlayer(sp.getUUID());
+                    manager.removePlayerFromInstance(sp.getUUID(), instance);
                     
                     // Eject all spectators too
                     for (java.util.UUID specId : new java.util.HashSet<>(instance.getSpectators())) {
@@ -316,11 +328,21 @@ public class DungeonEventHandler {
                             spec.getFoodData().setSaturation(5.0F);
                             spec.displayClientMessage(Component.translatable("message.oririmod.dungeon.party_failed").withStyle(ChatFormatting.RED), false);
                             net.ganyusbathwater.oririmod.item.custom.HomewardItem.teleportHome(spec);
-                            instance.removePlayer(specId);
+                            manager.removePlayerFromInstance(specId, instance);
                         }
                     }
+
+                    // Notify & teleport home any hidden observers before tearing down the dungeon blocks
+                    for (java.util.UUID hiddenId : new java.util.HashSet<>(instance.getHiddenPlayers())) {
+                        ServerPlayer hiddenSp = sp.getServer().getPlayerList().getPlayer(hiddenId);
+                        if (hiddenSp != null) {
+                            hiddenSp.displayClientMessage(Component.literal("§e[Dungeon] Active party failed — closing dungeon instance."), false);
+                            net.ganyusbathwater.oririmod.item.custom.HomewardItem.teleportHome(hiddenSp);
+                        }
+                        manager.removePlayerFromInstance(hiddenId, instance);
+                    }
                     
-                    if (instance.getPlayers().isEmpty()) {
+                    if (instance.getParticipantPlayers().isEmpty()) {
                         manager.removeInstance(sp.getServer(), instance.getInstanceId(), instance.getDungeonId()); 
                     }
                     manager.setDirty();
@@ -365,8 +387,17 @@ public class DungeonEventHandler {
 
         var instance = manager.getInstanceForPlayer(sp.getUUID());
         if (instance != null) {
-            instance.removePlayer(sp.getUUID());
-            if (instance.getPlayers().isEmpty()) {
+            boolean wasHidden = instance.isHidden(sp.getUUID());
+            manager.removePlayerFromInstance(sp.getUUID(), instance);
+            if (!wasHidden && instance.getParticipantPlayers().isEmpty()) {
+                for (java.util.UUID hiddenId : new java.util.HashSet<>(instance.getHiddenPlayers())) {
+                    ServerPlayer hiddenSp = sp.getServer().getPlayerList().getPlayer(hiddenId);
+                    if (hiddenSp != null) {
+                        hiddenSp.displayClientMessage(Component.literal("§e[Dungeon] All active players disconnected — closing dungeon instance."), false);
+                        net.ganyusbathwater.oririmod.item.custom.HomewardItem.teleportHome(hiddenSp);
+                    }
+                    manager.removePlayerFromInstance(hiddenId, instance);
+                }
                 manager.removeInstance(sp.getServer(), instance.getInstanceId(), instance.getDungeonId());
             }
             manager.setDirty();
@@ -404,6 +435,18 @@ public class DungeonEventHandler {
 
             if (!shouldFly && player.isFallFlying()) {
                 player.stopFallFlying();
+            }
+
+            // Auto-bind teleporting admins / uninvited entrants into the active dungeon instance as Hidden
+            if (player instanceof ServerPlayer sp && sp.tickCount % 10 == 0) {
+                DungeonManager manager = DungeonManager.get(sp.serverLevel());
+                var currentInst = manager.getInstanceForPlayer(sp.getUUID());
+                if (currentInst == null || currentInst.isHidden(sp.getUUID())) {
+                    var targetInst = manager.findInstanceForPosition(sp.serverLevel(), sp.blockPosition());
+                    if (targetInst != null && targetInst != currentInst) {
+                        bindAdminObserver(sp, manager, targetInst);
+                    }
+                }
             }
             
             // Phase 8: Spectator Lock (No free-roaming)
@@ -488,31 +531,57 @@ public class DungeonEventHandler {
 
         // If the player left a dungeon dimension
         if (event.getFrom().location().getPath().startsWith("dungeon_")) {
-            if (sp.isSpectator()) {
-                sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
-            }
             DungeonManager manager = DungeonManager.get(sp.serverLevel());
             var instance = manager.getInstanceForPlayer(sp.getUUID());
+            boolean wasHidden = instance != null && instance.isHidden(sp.getUUID());
+
+            if (!wasHidden && sp.isSpectator()) {
+                sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
+            }
             if (instance != null) {
-                instance.removePlayer(sp.getUUID());
-                if (instance.getPlayers().isEmpty()) {
+                manager.removePlayerFromInstance(sp.getUUID(), instance);
+                if (!wasHidden && instance.getParticipantPlayers().isEmpty()) {
+                    for (java.util.UUID hiddenId : new java.util.HashSet<>(instance.getHiddenPlayers())) {
+                        ServerPlayer hiddenSp = sp.getServer().getPlayerList().getPlayer(hiddenId);
+                        if (hiddenSp != null) {
+                            hiddenSp.displayClientMessage(Component.literal("§e[Dungeon] Active party left — closing dungeon instance."), false);
+                            net.ganyusbathwater.oririmod.item.custom.HomewardItem.teleportHome(hiddenSp);
+                        }
+                        manager.removePlayerFromInstance(hiddenId, instance);
+                    }
                     manager.removeInstance(sp.getServer(), instance.getInstanceId(), instance.getDungeonId());
                 }
                 manager.setDirty();
             }
 
-            // Wipe dungeon items
-            if (!event.getTo().location().getPath().startsWith("dungeon_")) {
+            // Wipe dungeon items for normal participants
+            if (!wasHidden && !event.getTo().location().getPath().startsWith("dungeon_")) {
                 wipeDungeonItems(sp);
             }
         } else if (event.getTo().location().getPath().startsWith("dungeon_")) {
-            // Player entered a dungeon dimension, sync their lives!
+            // Player entered a dungeon dimension: sync lives if in party, or bind as hidden observer if teleporting in!
             DungeonManager manager = DungeonManager.get(sp.serverLevel());
             var instance = manager.getInstanceForPlayer(sp.getUUID());
-            if (instance != null) {
+            if (instance != null && !instance.isHidden(sp.getUUID())) {
                 int lives = instance.getPlayerLives(sp.getUUID());
                 net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, new net.ganyusbathwater.oririmod.network.packet.SyncDungeonLivesPayload(lives));
+            } else if (instance == null) {
+                var targetInst = manager.findInstanceForPosition(sp.serverLevel(), sp.blockPosition());
+                if (targetInst != null) {
+                    bindAdminObserver(sp, manager, targetInst);
+                }
             }
+        }
+    }
+
+    private static void bindAdminObserver(ServerPlayer sp, DungeonManager manager, net.ganyusbathwater.oririmod.dungeon.DungeonInstance targetInst) {
+        manager.bindHiddenPlayer(sp.getUUID(), targetInst);
+        sp.displayClientMessage(
+                Component.literal("§7[Dungeon] Joined §f" + targetInst.getDungeonId() + " §7as a §bhidden §7observer (excluded from active player count)."),
+                false
+        );
+        if (targetInst.isShowDebugZones()) {
+            net.ganyusbathwater.oririmod.dungeon.DungeonDebugHandler.syncDebugZonesForInstance(sp.serverLevel(), targetInst);
         }
     }
 
@@ -570,7 +639,7 @@ public class DungeonEventHandler {
                 // Everyone fails
                 sp.setGameMode(net.minecraft.world.level.GameType.SURVIVAL);
                 net.ganyusbathwater.oririmod.item.custom.HomewardItem.teleportHome(sp);
-                instance.removePlayer(sp.getUUID());
+                manager.removePlayerFromInstance(sp.getUUID(), instance);
                 
                 // Eject all spectators too
                 for (java.util.UUID specId : new java.util.HashSet<>(instance.getSpectators())) {
@@ -583,11 +652,20 @@ public class DungeonEventHandler {
                         spec.getFoodData().setSaturation(5.0F);
                         spec.displayClientMessage(Component.translatable("message.oririmod.dungeon.party_failed").withStyle(ChatFormatting.RED), false);
                         net.ganyusbathwater.oririmod.item.custom.HomewardItem.teleportHome(spec);
-                        instance.removePlayer(specId);
+                        manager.removePlayerFromInstance(specId, instance);
                     }
                 }
+
+                for (java.util.UUID hiddenId : new java.util.HashSet<>(instance.getHiddenPlayers())) {
+                    ServerPlayer hiddenSp = sp.getServer().getPlayerList().getPlayer(hiddenId);
+                    if (hiddenSp != null) {
+                        hiddenSp.displayClientMessage(Component.literal("§e[Dungeon] Active party gave up — closing dungeon instance."), false);
+                        net.ganyusbathwater.oririmod.item.custom.HomewardItem.teleportHome(hiddenSp);
+                    }
+                    manager.removePlayerFromInstance(hiddenId, instance);
+                }
                 
-                if (instance.getPlayers().isEmpty()) {
+                if (instance.getParticipantPlayers().isEmpty()) {
                     manager.removeInstance(sp.getServer(), instance.getInstanceId(), instance.getDungeonId()); 
                 }
                 manager.setDirty();

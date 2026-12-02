@@ -130,16 +130,21 @@ public class DungeonManager extends SavedData {
                     int flags = net.minecraft.world.level.block.Block.UPDATE_CLIENTS 
                               | net.minecraft.world.level.block.Block.UPDATE_KNOWN_SHAPE 
                               | net.minecraft.world.level.block.Block.UPDATE_SUPPRESS_DROPS;
-                    BlockPos.betweenClosedStream(bounds.minX(), bounds.minY(), bounds.minZ(), 
-                                                 bounds.maxX(), bounds.maxY(), bounds.maxZ())
-                            .forEach(pos -> {
-                                net.minecraft.world.level.block.entity.BlockEntity be = dimLevel.getBlockEntity(pos);
-                                if (be != null) {
-                                    net.minecraft.world.Clearable.tryClear(be);
-                                    dimLevel.removeBlockEntity(pos);
-                                }
-                                dimLevel.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), flags);
-                            });
+                    net.ganyusbathwater.oririmod.util.ForcefieldProtectionContext.pushCreative();
+                    try {
+                        BlockPos.betweenClosedStream(bounds.minX(), bounds.minY(), bounds.minZ(), 
+                                                     bounds.maxX(), bounds.maxY(), bounds.maxZ())
+                                .forEach(pos -> {
+                                    net.minecraft.world.level.block.entity.BlockEntity be = dimLevel.getBlockEntity(pos);
+                                    if (be != null) {
+                                        net.minecraft.world.Clearable.tryClear(be);
+                                        dimLevel.removeBlockEntity(pos);
+                                    }
+                                    dimLevel.setBlock(pos, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState(), flags);
+                                });
+                    } finally {
+                        net.ganyusbathwater.oririmod.util.ForcefieldProtectionContext.popCreative();
+                    }
 
                     // Second entity pass to catch anything spawned during block updates
                     java.util.List<net.minecraft.world.entity.Entity> remainingEntities = dimLevel.getEntitiesOfClass(
@@ -162,6 +167,78 @@ public class DungeonManager extends SavedData {
             playerToInstance.put(player, instance.getInstanceId());
         }
         setDirty();
+    }
+
+    public void bindHiddenPlayer(UUID playerId, DungeonInstance instance) {
+        UUID prevInstanceId = playerToInstance.get(playerId);
+        if (prevInstanceId != null && !prevInstanceId.equals(instance.getInstanceId())) {
+            DungeonInstance prev = activeInstances.get(prevInstanceId);
+            if (prev != null && prev.isHidden(playerId)) {
+                prev.removePlayer(playerId);
+            }
+        }
+        instance.addHiddenPlayer(playerId);
+        playerToInstance.put(playerId, instance.getInstanceId());
+        setDirty();
+    }
+
+    public void removePlayerFromInstance(UUID playerId, DungeonInstance instance) {
+        instance.removePlayer(playerId);
+        playerToInstance.remove(playerId, instance.getInstanceId());
+        setDirty();
+    }
+
+    /**
+     * Locates the active DungeonInstance in {@code dimensionLevel} corresponding to {@code pos}
+     * (matching structure bounds first, then the 2048x2048 grid slot, then nearest active instance in that dimension).
+     */
+    @Nullable
+    public DungeonInstance findInstanceForPosition(ServerLevel dimensionLevel, BlockPos pos) {
+        String targetDim = dimensionLevel.dimension().location().toString();
+        DungeonInstance slotMatch = null;
+        DungeonInstance nearest = null;
+        double nearestDistSq = Double.MAX_VALUE;
+
+        int slotSize = net.ganyusbathwater.oririmod.dungeon.dimension.DungeonInstanceGrid.SLOT_SIZE;
+
+        for (DungeonInstance inst : activeInstances.values()) {
+            DungeonDefinition def = DungeonDefinitionRegistry.get(inst.getDungeonId());
+            if (def == null || !def.dimension().location().toString().equals(targetDim)) {
+                continue;
+            }
+
+            var bounds = inst.getStructureBounds();
+            if (bounds != null
+                    && pos.getX() >= bounds.minX() - 96 && pos.getX() <= bounds.maxX() + 96
+                    && pos.getY() >= bounds.minY() - 96 && pos.getY() <= bounds.maxY() + 96
+                    && pos.getZ() >= bounds.minZ() - 96 && pos.getZ() <= bounds.maxZ() + 96) {
+                return inst;
+            }
+
+            BlockPos origin = inst.getOrigin();
+            if (pos.getX() >= origin.getX() - 256 && pos.getX() < origin.getX() + slotSize - 256
+                    && pos.getZ() >= origin.getZ() - 256 && pos.getZ() < origin.getZ() + slotSize - 256) {
+                slotMatch = inst;
+            }
+
+            double dx = pos.getX() - origin.getX();
+            double dz = pos.getZ() - origin.getZ();
+            double distSq = dx * dx + dz * dz;
+            if (distSq < nearestDistSq) {
+                nearestDistSq = distSq;
+                nearest = inst;
+            }
+        }
+
+        return slotMatch != null ? slotMatch : nearest;
+    }
+
+    public static boolean isHiddenDungeonObserver(ServerLevel level, net.minecraft.world.entity.player.Player player) {
+        if (!level.dimension().location().getPath().startsWith("dungeon_")) {
+            return false;
+        }
+        DungeonInstance inst = get(level).getInstanceForPlayer(player.getUUID());
+        return inst != null && inst.isHidden(player.getUUID());
     }
     
     @Nullable

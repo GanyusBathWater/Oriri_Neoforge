@@ -43,6 +43,8 @@ public class MeteorEntity extends Projectile {
     private int maxLife = 20 * 10; // 10s Failsafe
     private boolean destroysBlocks = true;
     private int upwardGraceTicks = 0;
+    private long spawnGameTime = -1L;
+    private boolean ballisticIndicatorSent = false;
 
     public MeteorEntity(EntityType<? extends MeteorEntity> type, Level level) {
         super(type, level);
@@ -203,6 +205,9 @@ public class MeteorEntity extends Projectile {
         if (tag.contains("ImpactFlash")) {
             this.setImpactFlash(tag.getBoolean("ImpactFlash"));
         }
+        if (tag.contains("SpawnGameTime")) {
+            this.spawnGameTime = tag.getLong("SpawnGameTime");
+        }
     }
 
     @Override
@@ -217,6 +222,9 @@ public class MeteorEntity extends Projectile {
         tag.putFloat("MeteorGravity", this.getMeteorGravity());
         tag.putBoolean("VisualOverhaul", this.hasVisualOverhaul());
         tag.putBoolean("ImpactFlash", this.hasImpactFlash());
+        if (this.spawnGameTime >= 0L) {
+            tag.putLong("SpawnGameTime", this.spawnGameTime);
+        }
     }
 
     @Override
@@ -245,10 +253,29 @@ public class MeteorEntity extends Projectile {
         }
         setDeltaMovement(vel);
 
-        if (!level().isClientSide) {
-            if (this.tickCount > maxLife || !level().hasChunkAt(blockPosition())) {
+        if (!level().isClientSide && level() instanceof ServerLevel sl) {
+            long now = sl.getGameTime();
+            if (this.spawnGameTime < 0L) {
+                this.spawnGameTime = now;
+            } else if (now - this.spawnGameTime > (long) maxLife + getLaunchDelayTicks() + 60L) {
+                // Failsafe: never allow an old unloaded meteor to appear minutes after an attack ended
                 discard();
                 return;
+            }
+            if (this.tickCount > maxLife) {
+                discard();
+                return;
+            }
+            // Keep flight path chunks ENTITY_TICKING even on small simulation/render distances!
+            if (this.tickCount == 1 || this.tickCount % 12 == 0) {
+                net.ganyusbathwater.oririmod.util.CataclysmChunkTicketHelper.keepChunkEntityTicking(
+                        sl, (int) Math.floor(getX() + vel.x * 8.0), (int) Math.floor(getZ() + vel.z * 8.0));
+                net.ganyusbathwater.oririmod.util.CataclysmChunkTicketHelper.keepChunkEntityTicking(sl, blockPosition());
+            }
+            // Once an upward-erupting ballistic meteor passes its apex and starts falling, telegraph its landing AoE!
+            if (!ballisticIndicatorSent && targetBlock.equals(BlockPos.ZERO) && vel.y < -0.05) {
+                ballisticIndicatorSent = true;
+                spawnPredictedBallisticAoE(sl, vel);
             }
         }
 
@@ -338,8 +365,10 @@ public class MeteorEntity extends Projectile {
         level().broadcastEntityEvent(this, (byte) 100);
 
         boolean canCarve = this.destroysBlocks
-                && net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity
-                        .canDestroyBlocksInArea(server, this.blockPosition(), explosionPower);
+                && !server.dimension().location().getPath().startsWith("dungeon_")
+                && server.getGameRules().getBoolean(net.minecraft.world.level.GameRules.RULE_MOBGRIEFING)
+                && !net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity
+                        .isProtectionNearby(server, this.blockPosition());
 
         if (canCarve) {
             net.ganyusbathwater.oririmod.entity.custom.CraterWorkerEntity crater = new net.ganyusbathwater.oririmod.entity.custom.CraterWorkerEntity(net.ganyusbathwater.oririmod.entity.ModEntities.CRATER_WORKER.get(), level());
@@ -372,7 +401,8 @@ public class MeteorEntity extends Projectile {
                 if (ground == null)
                     continue;
                 BlockPos firePos = ground.above();
-                if (server.isEmptyBlock(firePos)) {
+                if (server.isEmptyBlock(firePos)
+                        && !net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity.isProtectionNearby(server, firePos)) {
                     server.setBlockAndUpdate(firePos, Blocks.FIRE.defaultBlockState());
                 }
             }
@@ -387,6 +417,39 @@ public class MeteorEntity extends Projectile {
             p = p.below();
         }
         return null;
+    }
+
+    private void spawnPredictedBallisticAoE(ServerLevel sl, Vec3 startVel) {
+        double px = this.getX();
+        double py = this.getY();
+        double pz = this.getZ();
+        double vx = startVel.x;
+        double vy = startVel.y;
+        double vz = startVel.z;
+        float grav = this.getMeteorGravity();
+
+        int simTicks = 0;
+        for (int t = 1; t <= 90; t++) {
+            vx *= 0.99;
+            vy = vy - grav;
+            vz *= 0.99;
+            px += vx;
+            py += vy;
+            pz += vz;
+            simTicks = t;
+
+            int bx = net.minecraft.util.Mth.floor(px);
+            int bz = net.minecraft.util.Mth.floor(pz);
+            if (!sl.hasChunk(bx >> 4, bz >> 4)) continue;
+            int groundY = sl.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING, bx, bz);
+            if (py <= groundY + 1.0) {
+                BlockPos hitGround = new BlockPos(bx, Math.max(sl.getMinBuildHeight() + 1, groundY - 1), bz);
+                float aoeRad = Math.max(3.0f, this.explosionPower * 0.95f);
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendAoEIndicatorToPlayersAround(
+                        sl, hitGround, aoeRad, simTicks + 8, 0x78FF2200);
+                break;
+            }
+        }
     }
 
     @Override

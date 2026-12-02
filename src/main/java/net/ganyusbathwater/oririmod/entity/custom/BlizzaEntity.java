@@ -619,9 +619,16 @@ public class BlizzaEntity extends Monster implements GeoEntity, IOririBoss {
     }
 
     private void dropBlizzaLoot(ServerLevel serverLevel) {
-        long playersCount = serverLevel.players().stream().filter(p -> p.distanceTo(this) <= 64.0).count();
+        long playersCount = serverLevel.players().stream()
+                .filter(p -> !p.isSpectator()
+                        && !net.ganyusbathwater.oririmod.dungeon.DungeonManager.isHiddenDungeonObserver(serverLevel, p)
+                        && p.distanceTo(this) <= 64.0)
+                .count();
         if (playersCount < 1)
             playersCount = 1;
+
+        // Guaranteed 100% Power Soul drop
+        this.spawnAtLocation(new ItemStack(net.ganyusbathwater.oririmod.item.ModItems.POWER_SOUL.get()));
 
         // Drop 10-32 Blue Ice Ingots per nearby player (matching Deviartras & Patientia
         // boss drops)

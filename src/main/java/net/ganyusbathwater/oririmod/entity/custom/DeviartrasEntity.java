@@ -585,9 +585,16 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
     private void dropDeviartrasLoot() {
         if (!(this.level() instanceof ServerLevel sl)) return;
         
-        long playersCount = sl.players().stream().filter(p -> p.distanceTo(this) <= 64.0).count();
+        long playersCount = sl.players().stream()
+                .filter(p -> !p.isSpectator()
+                        && !net.ganyusbathwater.oririmod.dungeon.DungeonManager.isHiddenDungeonObserver(sl, p)
+                        && p.distanceTo(this) <= 64.0)
+                .count();
         if (playersCount < 1) playersCount = 1;
         
+        // Guaranteed 100% Power Soul drop
+        this.spawnAtLocation(new ItemStack(net.ganyusbathwater.oririmod.item.ModItems.POWER_SOUL.get()));
+
         int drops = 10 + this.random.nextInt(23); // [10, 32]
         drops *= playersCount; // Multiply loot pool by players
         

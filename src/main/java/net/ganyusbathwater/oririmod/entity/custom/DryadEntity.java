@@ -34,7 +34,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 import javax.annotation.Nullable;
 import java.util.UUID;
 
-public class DryadEntity extends Monster implements GeoEntity, NeutralMob {
+public class DryadEntity extends net.minecraft.world.entity.PathfinderMob implements GeoEntity, NeutralMob {
     private static final EntityDataAccessor<Boolean> ATTACKING = SynchedEntityData.defineId(DryadEntity.class, EntityDataSerializers.BOOLEAN);
     
     private final AnimatableInstanceCache animCache = GeckoLibUtil.createInstanceCache(this);
@@ -46,7 +46,7 @@ public class DryadEntity extends Monster implements GeoEntity, NeutralMob {
     @Nullable
     private UUID persistentAngerTarget;
 
-    public DryadEntity(EntityType<? extends Monster> type, Level level) {
+    public DryadEntity(EntityType<? extends net.minecraft.world.entity.PathfinderMob> type, Level level) {
         super(type, level);
         this.xpReward = 5;
     }

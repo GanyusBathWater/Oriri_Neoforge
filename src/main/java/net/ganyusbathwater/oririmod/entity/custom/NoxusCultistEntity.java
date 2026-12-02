@@ -94,9 +94,9 @@ public class NoxusCultistEntity extends Monster implements GeoEntity {
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
         this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 0, true, false, 
             (entity) -> {
-                return entity instanceof Monster 
-                    && !entity.getType().is(net.ganyusbathwater.oririmod.entity.custom.NoxusKnightEntity.NOXUS_MOBS)
-                    && !entity.getPersistentData().getBoolean("IsNoxusMob");
+                return !net.ganyusbathwater.oririmod.util.ModTags.Entities.isNoxus(entity)
+                    && (net.ganyusbathwater.oririmod.util.ModTags.Entities.isMonster(entity)
+                        || net.ganyusbathwater.oririmod.util.ModTags.Entities.isMachine(entity));
             }
         ));
     }

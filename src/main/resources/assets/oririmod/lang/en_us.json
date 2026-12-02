@@ -213,7 +213,7 @@
   "item.oririmod.miracle_seaweed": "Miracle Seaweed",
   "item.oririmod.calcium_currant": "Calcium Currant",
   "item.oririmod.devil_fruit": "Devil Fruit",
-  "tooltip.oririmod.consumable.eaten": "Cant Be Eaten Again",
+  "tooltip.oririmod.consumable.eaten": "Permanent Bonus Already Claimed",
   "tooltip.oririmod.dragon_fruit.lore": "A Mythical Fruit Named After the Mightiest of Creatures, It Grants Power of Wielding Strong Magical Items",
   "tooltip.oririmod.dragon_fruit.uneaten": "When Eaten: §9+1 Vestige Slot",
   "tooltip.oririmod.the_first_apple.lore": "The Very First Apple Ever Created, Eaten by a Man and a Woman, It Gives Knowledge and Power to Wield Strong Magical Items",
@@ -1474,5 +1474,12 @@
   "message.oririmod.wish.secret_reward": "Dungeon Secret Complete! Received Wish Upon a Star (%s)!",
   "entity.oririmod.light_laser_projectile": "Light Laser",
   "entity.oririmod.molten_crater_worker": "Molten Cataclysm Crater",
-  "entity.oririmod.paleborn_retribution": "Paleborn Retribution"
+  "entity.oririmod.paleborn_retribution": "Paleborn Retribution",
+  "emi.category.oririmod.boss_drops": "Boss Drops",
+  "gui.oririmod.boss_drops.title": "Boss Drops",
+  "gui.oririmod.boss_drops.chance": "Drop Chance: %s",
+  "gui.oririmod.boss_drops.amount_range": "Amount: %s–%s",
+  "gui.oririmod.boss_drops.per_player": "Scales per nearby player",
+  "gui.oririmod.boss_drops.gods_trial": "Requires God's Trial Difficulty",
+  "gui.oririmod.boss_drops.boss_spawn_egg": "Boss: %s"
 }

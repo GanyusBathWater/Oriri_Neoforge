@@ -46,7 +46,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 import java.util.EnumSet;
 import java.util.List;
 
-public class FairyEntity extends Monster implements GeoEntity, net.ganyusbathwater.oririmod.combat.IElementalEntity {
+public class FairyEntity extends net.minecraft.world.entity.PathfinderMob implements GeoEntity, net.ganyusbathwater.oririmod.combat.IElementalEntity {
     public static final EntityDataAccessor<Integer> DATA_HAIR_COLOR = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.INT);
     public static final EntityDataAccessor<Integer> DATA_WING_COLOR = SynchedEntityData.defineId(FairyEntity.class, EntityDataSerializers.INT);
 

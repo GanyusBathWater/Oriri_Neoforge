@@ -28,6 +28,7 @@ public class DungeonInstance {
     private final Set<UUID> players = new HashSet<>();
     private final Map<UUID, Integer> playerLives = new HashMap<>();
     private final Set<UUID> spectators = new HashSet<>();
+    private final Set<UUID> hiddenPlayers = new HashSet<>();
     private String currentStage = "stage_0";
     private int ticksActive = 0;
     private String lastActiveObjectiveText = "";
@@ -103,15 +104,44 @@ public class DungeonInstance {
 
     public void addPlayer(UUID uuid) { 
         this.players.add(uuid); 
+        this.hiddenPlayers.remove(uuid);
         this.playerLives.putIfAbsent(uuid, 3);
+    }
+    public void addHiddenPlayer(UUID uuid) {
+        this.players.add(uuid);
+        this.hiddenPlayers.add(uuid);
+        this.spectators.remove(uuid);
+        this.playerLives.remove(uuid);
     }
     public void removePlayer(UUID uuid) { 
         this.players.remove(uuid); 
         this.playerLives.remove(uuid);
         this.spectators.remove(uuid);
+        this.hiddenPlayers.remove(uuid);
     }
     public boolean hasPlayer(UUID uuid) { return this.players.contains(uuid); }
     public Set<UUID> getPlayers() { return this.players; }
+
+    public boolean isHidden(UUID uuid) { return this.hiddenPlayers.contains(uuid); }
+    public Set<UUID> getHiddenPlayers() { return this.hiddenPlayers; }
+
+    /**
+     * Returns all non-hidden dungeon participants (both alive players and dead party spectators).
+     * Excludes hidden admin observers so active player count & instance lifecycle ignore them.
+     */
+    public List<UUID> getParticipantPlayers() {
+        List<UUID> participants = new ArrayList<>();
+        for (UUID p : players) {
+            if (!hiddenPlayers.contains(p)) {
+                participants.add(p);
+            }
+        }
+        return participants;
+    }
+
+    public int getActivePlayerCount() {
+        return getParticipantPlayers().size();
+    }
 
     public int getPlayerLives(UUID uuid) { return this.playerLives.getOrDefault(uuid, 0); }
     public void setPlayerLives(UUID uuid, int lives) { this.playerLives.put(uuid, lives); }
@@ -123,7 +153,7 @@ public class DungeonInstance {
     public List<UUID> getAlivePlayers() {
         List<UUID> alive = new ArrayList<>();
         for (UUID p : players) {
-            if (!spectators.contains(p)) alive.add(p);
+            if (!spectators.contains(p) && !hiddenPlayers.contains(p)) alive.add(p);
         }
         return alive;
     }
@@ -210,6 +240,7 @@ public class DungeonInstance {
             pt.putString("UUID", uuid.toString());
             pt.putInt("Lives", playerLives.getOrDefault(uuid, 3));
             pt.putBoolean("IsSpectator", spectators.contains(uuid));
+            pt.putBoolean("IsHidden", hiddenPlayers.contains(uuid));
             playersTag.add(pt);
         }
         tag.put("Players", playersTag);
@@ -282,12 +313,16 @@ public class DungeonInstance {
         for (int i = 0; i < playersTag.size(); i++) {
             CompoundTag pt = playersTag.getCompound(i);
             UUID pUuid = UUID.fromString(pt.getString("UUID"));
-            instance.addPlayer(pUuid);
-            if (pt.contains("Lives")) {
-                instance.setPlayerLives(pUuid, pt.getInt("Lives"));
-            }
-            if (pt.getBoolean("IsSpectator")) {
-                instance.addSpectator(pUuid);
+            if (pt.getBoolean("IsHidden")) {
+                instance.addHiddenPlayer(pUuid);
+            } else {
+                instance.addPlayer(pUuid);
+                if (pt.contains("Lives")) {
+                    instance.setPlayerLives(pUuid, pt.getInt("Lives"));
+                }
+                if (pt.getBoolean("IsSpectator")) {
+                    instance.addSpectator(pUuid);
+                }
             }
         }
         

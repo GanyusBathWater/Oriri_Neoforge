@@ -1,7 +1,9 @@
 package net.ganyusbathwater.oririmod.entity.custom;
 
 import net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity;
+import net.ganyusbathwater.oririmod.util.CataclysmChunkTicketHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -9,23 +11,24 @@ import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 
 /**
- * Colossal super-crater carver variant created for Paleborn Retribution (e.g. radius 80 / 160-block diameter).
+ * Colossal super-crater carver variant created for Paleborn Retribution (radius 80 / 160-block diameter).
  *
- * <h2>Upgrades over {@link CraterWorkerEntity}</h2>
+ * <h2>High-FPS &amp; Low-Render-Distance Upgrades</h2>
  * <ul>
- *   <li><b>Equal-area shell progression</b> ({@code r * sqrt(tick / maxTicks)}) + loaded-chunk guard
- *       so outer shells never spike MSPT or force-load chunks even at an 80-block radius.</li>
- *   <li><b>Cascade-free block updates</b> ({@code UPDATE_KNOWN_SHAPE | UPDATE_SUPPRESS_DROPS}).</li>
- *   <li><b>Molten aftermath:</b> pools sealed lava pockets in the deepest central caldera
- *       and scatters organic glowing {@link Blocks#MAGMA_BLOCK} veins across the crater floor and walls.</li>
- *   <li>Respects {@code mobGriefing}, dungeon protection, and {@link ForcefieldEmitterBlockEntity} shields
- *       while rendering the towering mushroom cloud &amp; volumetric ash smoke!</li>
+ *   <li><b>3-Tick Batched Equal-Area Shells:</b> Carves once every 3 ticks (36 shells over 108 ticks)
+ *       instead of every single tick, cutting client chunk-section remesh &amp; Iris shadow-map rebuild
+ *       frequency by ~67% while {@code CraterFogClientManager} shrouds the crater in thick ash fog!</li>
+ *   <li><b>Dynamic Chunk Ticketing:</b> Uses {@link CataclysmChunkTicketHelper} so 100% of the 160-block
+ *       caldera carves consistently even when the player has a tiny render/simulation distance.</li>
+ *   <li><b>Molten Aftermath:</b> Leaves glowing {@link Blocks#MAGMA_BLOCK} veins across the floor/walls
+ *       and sealed {@link Blocks#LAVA} pockets at the bottom of the central caldera.</li>
  * </ul>
  */
 public class MoltenCraterWorkerEntity extends CraterWorkerEntity {
 
     private static final int FAST_CARVE_FLAGS =
             Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS | Block.UPDATE_KNOWN_SHAPE;
+    private static final int SHELL_STEP_TICKS = 3;
 
     public MoltenCraterWorkerEntity(EntityType<?> entityType, Level level) {
         super(entityType, level);
@@ -49,58 +52,58 @@ public class MoltenCraterWorkerEntity extends CraterWorkerEntity {
         this.firstTick = false;
 
         if (!this.level().isClientSide() && this.tickCount >= 1 && this.tickCount <= carveTicks) {
-            carveMoltenCraterShell();
+            // Carve in 3-tick batched shells so each chunk section remeshes 3x less often on the client!
+            if (this.tickCount % SHELL_STEP_TICKS == 1 || this.tickCount == carveTicks) {
+                carveMoltenCraterBatch(carveTicks);
+            }
         }
     }
 
-    private void carveMoltenCraterShell() {
+    private void carveMoltenCraterBatch(int max) {
         Level level = this.level();
+        if (!(level instanceof ServerLevel sl)) return;
+
         int r = getRadius();
-        int max = Math.max(1, getMaxTicks());
         BlockPos center = this.blockPosition();
 
-        // Respect mobGriefing, dungeon protection, and overlapping Protective Forcefield Emitters
-        if (!ForcefieldEmitterBlockEntity.canDestroyBlocksInArea(level, center, r)) {
+        if (!ForcefieldEmitterBlockEntity.canDestroyBlocksInArea(sl, center, r)) {
             return;
         }
 
-        // Equal-area radial progression: pi * (currR^2 - prevR^2) is constant every tick!
-        double prevFrac = Math.sqrt((double) (this.tickCount - 1) / max);
-        double currFrac = Math.sqrt((double) this.tickCount / max);
-        double prevR = prevFrac * r;
-        double currR = currFrac * r;
+        int batchStartTick = Math.max(0, this.tickCount - 1);
+        int batchEndTick = Math.min(max, batchStartTick + SHELL_STEP_TICKS);
+
+        double prevR = Math.sqrt((double) batchStartTick / max) * r;
+        double currR = Math.sqrt((double) batchEndTick / max) * r;
+
+        // Keep all chunks in this shell + next shell loaded & ticking even on tiny render distances!
+        CataclysmChunkTicketHelper.keepCraterShellEntityTicking(sl, center, prevR, Math.min(r, currR + 18.0));
 
         int boxMax = (int) Math.ceil(currR);
         int boxMin = -boxMax;
 
-        // Lava pockets in the deepest central caldera basin
         int lavaSurfaceY = center.getY() - (int) Math.round(r * 0.68);
         double lavaZoneRadius = r * 0.24;
+        double depthRatio = 0.78;
 
         BlockPos.MutableBlockPos mpos = new BlockPos.MutableBlockPos();
 
         for (int x = boxMin; x <= boxMax; x++) {
             for (int z = boxMin; z <= boxMax; z++) {
                 double dist = Math.sqrt((double) x * x + (double) z * z);
-                boolean includeCenter = (this.tickCount == 1 && dist == 0.0);
+                boolean includeCenter = (batchStartTick == 0 && dist == 0.0);
                 if (!includeCenter && (dist <= prevR || dist > currR)) {
                     continue;
                 }
 
                 int wx = center.getX() + x;
                 int wz = center.getZ() + z;
-                mpos.set(wx, center.getY(), wz);
+                // Force chunk load synchronously via getChunk(cx, cz) only within ticketed crater bounds
+                sl.getChunk(wx >> 4, wz >> 4);
 
-                // Never force-load unloaded rim chunks or breach an active Protective Emitter
-                if (!level.hasChunkAt(mpos) || ForcefieldEmitterBlockEntity.isProtectionNearby(level, mpos)) {
-                    continue;
-                }
-
-                // Wide, dramatic apocalyptic caldera bowl (~0.78 depth-to-radius ratio so even Y=64 plains don't hit void prematurely)
-                double depthRatio = 0.78;
                 int maxDepth = (int) Math.round(Math.sqrt(Math.max(0.0, (double) r * r - (double) x * x - (double) z * z)) * depthRatio);
-                int topY = Math.min(level.getMaxBuildHeight() - 1, center.getY() + Math.min(r, 48));
-                int bottomY = Math.max(level.getMinBuildHeight() + 2, center.getY() - maxDepth);
+                int topY = Math.min(sl.getMaxBuildHeight() - 1, center.getY() + Math.min(r, 44));
+                int bottomY = Math.max(sl.getMinBuildHeight() + 2, center.getY() - maxDepth);
 
                 int lowestCarvedY = Integer.MAX_VALUE;
 
@@ -122,10 +125,13 @@ public class MoltenCraterWorkerEntity extends CraterWorkerEntity {
                     }
 
                     mpos.set(wx, y, wz);
-                    BlockState state = level.getBlockState(mpos);
-                    if (!state.isAir() && state.getDestroySpeed(level, mpos) >= 0
+                    if (ForcefieldEmitterBlockEntity.isProtectionNearby(sl, mpos)) {
+                        continue;
+                    }
+                    BlockState state = sl.getBlockState(mpos);
+                    if (!state.isAir() && state.getDestroySpeed(sl, mpos) >= 0
                             && state.getBlock().getExplosionResistance() < 1200f) {
-                        level.setBlock(mpos, Blocks.AIR.defaultBlockState(), FAST_CARVE_FLAGS);
+                        sl.setBlock(mpos, Blocks.AIR.defaultBlockState(), FAST_CARVE_FLAGS);
                         if (y < lowestCarvedY) {
                             lowestCarvedY = y;
                         }
@@ -134,7 +140,6 @@ public class MoltenCraterWorkerEntity extends CraterWorkerEntity {
                     }
                 }
 
-                // Dress the newly exposed crater floor with scattered Magma veins & bottom Lava pockets
                 if (lowestCarvedY == Integer.MAX_VALUE || dist > r * 0.92) {
                     continue;
                 }
@@ -143,28 +148,33 @@ public class MoltenCraterWorkerEntity extends CraterWorkerEntity {
                         + 0.55 * Math.sin((wx + wz) * 0.58)
                         + 0.30 * Math.cos((wx - wz) * 0.83);
 
-                // 1. Small molten lava pockets pooled in the deepest central caldera floor
+                // 1. Sealed molten lava pockets at the bottom of the central caldera
                 if (dist <= lavaZoneRadius && lowestCarvedY <= lavaSurfaceY && patchNoise > 0.12) {
-                    // Seal floor & sides underneath with magma so lava stays contained cleanly
                     mpos.set(wx, lowestCarvedY - 1, wz);
-                    BlockState under = level.getBlockState(mpos);
-                    if (under.getDestroySpeed(level, mpos) >= 0 && under.getBlock().getExplosionResistance() < 1200f) {
-                        level.setBlock(mpos, Blocks.MAGMA_BLOCK.defaultBlockState(), FAST_CARVE_FLAGS);
+                    if (!ForcefieldEmitterBlockEntity.isProtectionNearby(sl, mpos)) {
+                        BlockState under = sl.getBlockState(mpos);
+                        if (under.getDestroySpeed(sl, mpos) >= 0 && under.getBlock().getExplosionResistance() < 1200f) {
+                            sl.setBlock(mpos, Blocks.MAGMA_BLOCK.defaultBlockState(), FAST_CARVE_FLAGS);
+                        }
                     }
                     mpos.set(wx, lowestCarvedY, wz);
-                    level.setBlock(mpos, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
+                    if (!ForcefieldEmitterBlockEntity.isProtectionNearby(sl, mpos)) {
+                        sl.setBlock(mpos, Blocks.LAVA.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
+                    }
                     continue;
                 }
 
-                // 2. Glowing veins & flecks of Magma Block across the scorched crater floor and walls
+                // 2. Scattered glowing Magma Block veins across the crater floor and walls
                 double radialFactor = 1.0 - (dist / (r * 0.92));
                 double magmaThreshold = 0.88 - 0.58 * radialFactor;
                 if (patchNoise > magmaThreshold) {
                     mpos.set(wx, lowestCarvedY - 1, wz);
-                    BlockState floorState = level.getBlockState(mpos);
-                    if (!floorState.isAir() && floorState.getDestroySpeed(level, mpos) >= 0
-                            && floorState.getBlock().getExplosionResistance() < 1200f) {
-                        level.setBlock(mpos, Blocks.MAGMA_BLOCK.defaultBlockState(), FAST_CARVE_FLAGS);
+                    if (!ForcefieldEmitterBlockEntity.isProtectionNearby(sl, mpos)) {
+                        BlockState floorState = sl.getBlockState(mpos);
+                        if (!floorState.isAir() && floorState.getDestroySpeed(sl, mpos) >= 0
+                                && floorState.getBlock().getExplosionResistance() < 1200f) {
+                            sl.setBlock(mpos, Blocks.MAGMA_BLOCK.defaultBlockState(), FAST_CARVE_FLAGS);
+                        }
                     }
                 }
             }

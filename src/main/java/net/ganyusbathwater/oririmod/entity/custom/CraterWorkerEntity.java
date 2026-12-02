@@ -77,6 +77,10 @@ public class CraterWorkerEntity extends Entity {
         BlockPos center = this.blockPosition();
         BlockPos.MutableBlockPos mutablePos = new BlockPos.MutableBlockPos();
         Level level = this.level();
+        if (level instanceof net.minecraft.server.level.ServerLevel sl && (this.tickCount == 1 || this.tickCount % 10 == 0)) {
+            net.ganyusbathwater.oririmod.util.CataclysmChunkTicketHelper.keepCraterShellEntityTicking(
+                    sl, center, prevRadiusFloat, Math.min(r, currRadiusFloat + 16.0));
+        }
 
         for (int x = boxMin; x <= boxMax; x++) {
             for (int z = boxMin; z <= boxMax; z++) {
@@ -86,6 +90,9 @@ public class CraterWorkerEntity extends Entity {
                 // FIX: If dist == 0 and we are on tick 1, include it so we don't leave a center pillar!
                 boolean isCenterOnFirstTick = (this.tickCount == 1 && dist == 0.0);
                 if ((dist > prevRadiusFloat && dist <= currRadiusFloat) || isCenterOnFirstTick) {
+                    if (level instanceof net.minecraft.server.level.ServerLevel sl) {
+                        sl.getChunk((center.getX() + x) >> 4, (center.getZ() + z) >> 4);
+                    }
                     
                     // Depth of the hemisphere at this X,Z
                     int depth = (int) Math.sqrt(Math.max(0, r * r - (x * x + z * z)));
@@ -117,6 +124,9 @@ public class CraterWorkerEntity extends Entity {
                         }
 
                         mutablePos.set(center.getX() + x, y, center.getZ() + z);
+                        if (net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity.isProtectionNearby(level, mutablePos)) {
+                            continue;
+                        }
                         BlockState state = level.getBlockState(mutablePos);
                         
                         if (!state.isAir() && state.getDestroySpeed(level, mutablePos) >= 0 && state.getBlock().getExplosionResistance() < 1200) {

@@ -94,4 +94,16 @@ public class ForcefieldEmitterBlock extends BaseEntityBlock {
             }
         }
     }
+
+    @Override
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock())) {
+            if (!level.isClientSide && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                if (this.variant == ForcefieldVariant.PROTECTION) {
+                    net.ganyusbathwater.oririmod.world.data.ProtectionFieldSavedData.get(serverLevel).removeEmitter(pos);
+                }
+            }
+        }
+        super.onRemove(state, level, pos, newState, movedByPiston);
+    }
 }

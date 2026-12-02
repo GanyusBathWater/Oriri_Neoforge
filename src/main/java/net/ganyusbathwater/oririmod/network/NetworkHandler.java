@@ -542,6 +542,20 @@ public final class NetworkHandler {
                     net.ganyusbathwater.oririmod.world.fog.ClientFogAnchorCache.updateChunk(
                             payload.chunkX(), payload.chunkZ(), payload.anchors());
                 }));
+
+        registrar.playToClient(
+                net.ganyusbathwater.oririmod.network.packet.SyncPartyTrueVisionPayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.SyncPartyTrueVisionPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    net.ganyusbathwater.oririmod.client.render.TrueVisionClientState.updatePartyHolders(payload.holders());
+                }));
+
+        registrar.playToClient(
+                net.ganyusbathwater.oririmod.network.packet.SyncConsumedFoodsPayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.SyncConsumedFoodsPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    net.ganyusbathwater.oririmod.item.custom.consumable.PermanentConsumableManager.updateClientMask(payload.claimedMask());
+                }));
     }
     
 

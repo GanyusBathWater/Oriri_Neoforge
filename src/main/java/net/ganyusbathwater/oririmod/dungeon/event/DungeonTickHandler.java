@@ -345,10 +345,12 @@ public class DungeonTickHandler {
         Component msg = Component.translatable("message.oririmod.dungeon.complete")
                 .withStyle(ChatFormatting.GREEN, ChatFormatting.BOLD);
                 
-        // Award Progression
+        // Award Progression (only to non-hidden participants)
         net.ganyusbathwater.oririmod.dungeon.data.PlayerDungeonData progressData = net.ganyusbathwater.oririmod.dungeon.data.PlayerDungeonData.get(level);
         for (UUID playerId : new java.util.ArrayList<>(instance.getPlayers())) {
-            progressData.markCompleted(playerId, instance.getDungeonId());
+            if (!instance.isHidden(playerId)) {
+                progressData.markCompleted(playerId, instance.getDungeonId());
+            }
             ServerPlayer sp = level.getServer().getPlayerList().getPlayer(playerId);
             if (sp != null) {
                 sp.displayClientMessage(msg, false);
@@ -455,10 +457,10 @@ public class DungeonTickHandler {
                             pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5,
                             24, 0.35, 0.35, 0.35, 0.06);
 
-                    // Grant 1 dungeon-bound "Wish Upon a Star" to every player in this dungeon party
+                    // Grant 1 dungeon-bound "Wish Upon a Star" to every active participant in this dungeon party
                     String dungeonId = instance.getDungeonId();
                     String dungeonName = net.ganyusbathwater.oririmod.dungeon.data.StarWishManager.resolveDungeonDisplayName(dungeonId);
-                    for (java.util.UUID memberId : instance.getPlayers()) {
+                    for (java.util.UUID memberId : instance.getParticipantPlayers()) {
                         net.minecraft.server.level.ServerPlayer member = level.getServer().getPlayerList().getPlayer(memberId);
                         if (member != null) {
                             net.ganyusbathwater.oririmod.dungeon.data.StarWishManager.awardWishItem(member, dungeonId);

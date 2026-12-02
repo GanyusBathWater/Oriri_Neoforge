@@ -38,7 +38,7 @@ import software.bernie.geckolib.animation.PlayState;
 import software.bernie.geckolib.animation.Animation;
 import net.ganyusbathwater.oririmod.entity.custom.projectile.RexAraneaWebEntity;
 
-public class RexAraneaEntity extends Monster implements GeoEntity, IElementalEntity {
+public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob implements GeoEntity, IElementalEntity {
 
     // States for rendering/logic
     public static final EntityDataAccessor<Integer> DATA_HAIR_COLOR = SynchedEntityData.defineId(RexAraneaEntity.class, EntityDataSerializers.INT);
@@ -74,7 +74,7 @@ public class RexAraneaEntity extends Monster implements GeoEntity, IElementalEnt
     public int clientEatTimer = 0;
     public int wallClimbTimer = 0;
 
-    public RexAraneaEntity(EntityType<? extends Monster> entityType, Level level) {
+    public RexAraneaEntity(EntityType<? extends net.minecraft.world.entity.PathfinderMob> entityType, Level level) {
         super(entityType, level);
         this.xpReward = 15;
     }

@@ -14,7 +14,8 @@
     "MonumentBuildingMixin",
     "OceanMonumentPieceMixin",
     "NetherFossilStructureMixin",
-    "TreeNodePositionMixin"
+    "TreeNodePositionMixin",
+    "ServerPlayerGameModeMixin"
   ],
   "client": [
     "ClientLevelMixin",
@@ -31,7 +32,8 @@
     "HorseInventoryScreenMixin",
     "MerchantScreenMixin",
     "AdvancementTabMixin",
-    "ClientAdvancementsAccessor"
+    "ClientAdvancementsAccessor",
+    "MinecraftTrueVisionMixin"
   ],
   "injectors": {
     "defaultRequire": 1

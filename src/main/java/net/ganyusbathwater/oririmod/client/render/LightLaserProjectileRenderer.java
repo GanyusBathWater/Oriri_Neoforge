@@ -20,12 +20,9 @@ import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
 
 /**
- * Renders menacing 15.5-block Solar-Crimson &amp; White-Gold Judgment Lances wrapped in spiraling
- * plasma corkscrews, PLUS a single-draw-call batched client impact flash renderer (16-block vertical
- * light geyser + expanding shockwave ring + 4-way ground star-slash) on every ground impact!
- *
- * <p>Uses {@link ModRenderTypes#getAdditiveFlare()} ({@code COLOR_WRITE} + {@code ADDITIVE_TRANSPARENCY}
- * on {@code RENDERTYPE_LIGHTNING_SHADER}) for native Iris/Oculus HDR bloom with zero depth-clipping.</p>
+ * Renders hyper-velocity 18.5-block Solar-Crimson &amp; White-Gold Judgment Lances plus a
+ * single-draw-call batched explosive impact renderer (round radial blast fireball disc,
+ * 16-block vertical geyser, and expanding circular shockwave ring) on every hit!
  */
 @EventBusSubscriber(modid = OririMod.MOD_ID, value = Dist.CLIENT)
 public class LightLaserProjectileRenderer extends EntityRenderer<LightLaserProjectileEntity> {
@@ -34,19 +31,18 @@ public class LightLaserProjectileRenderer extends EntityRenderer<LightLaserProje
             ResourceLocation.withDefaultNamespace("textures/misc/white.png");
 
     private static final float TWO_PI       = (float) (Math.PI * 2.0);
-    private static final float BOLT_LENGTH  = 15.5f; // Towering 15.5-block menacing spear!
-    private static final float OUTER_HALF_W = 0.90f; // 1.8-block fierce crimson-amber outer corona
-    private static final float MID_HALF_W   = 0.46f; // 0.92-block solar gold plasma body
-    private static final float CORE_HALF_W  = 0.19f; // 0.38-block blinding white-hot core
+    private static final float BOLT_LENGTH  = 28.5f; // Long razor streak matching 15.0 b/t speed!
+    private static final float OUTER_HALF_W = 0.85f;
+    private static final float MID_HALF_W   = 0.44f;
+    private static final float CORE_HALF_W  = 0.18f;
 
-    // ── Zero-Packet Ring Buffer for Flashy Ground Impact Geysers & Cross-Slashes ──
-    private static final int MAX_IMPACT_FLASHES = 96;
-    private static final int FLASH_DURATION_TICKS = 14;
+    // ── Zero-Packet Ring Buffer for Flashy Explosive Ground Impacts ──
+    private static final int MAX_IMPACT_FLASHES = 112;
+    private static final int FLASH_DURATION_TICKS = 13;
     private static final double[] FLASH_X = new double[MAX_IMPACT_FLASHES];
     private static final double[] FLASH_Y = new double[MAX_IMPACT_FLASHES];
     private static final double[] FLASH_Z = new double[MAX_IMPACT_FLASHES];
     private static final long[]   FLASH_START_TICK = new long[MAX_IMPACT_FLASHES];
-    private static final float[]  FLASH_ROT = new float[MAX_IMPACT_FLASHES];
     private static int flashCursor = 0;
 
     public static void recordImpactFlash(double x, double y, double z, int seed) {
@@ -58,7 +54,16 @@ public class LightLaserProjectileRenderer extends EntityRenderer<LightLaserProje
         FLASH_Y[idx] = y;
         FLASH_Z[idx] = z;
         FLASH_START_TICK[idx] = mc.level.getGameTime();
-        FLASH_ROT[idx] = (seed * 0.6180339f) * TWO_PI;
+
+        // Subtle distance-attenuated micro-camera-shake when mini-beams rain down nearby!
+        if (mc.player != null) {
+            double distSq = mc.player.distanceToSqr(x, y, z);
+            if (distSq <= 88.0 * 88.0) {
+                float falloff = 1.0f - (float) (Math.sqrt(distSq) / 88.0);
+                float microShake = 0.06f + 0.22f * falloff * falloff; // Delicate 0.06° .. 0.28° tremor
+                BossMagicCircleClientState.triggerCameraShake(microShake, 110L);
+            }
+        }
     }
 
     public LightLaserProjectileRenderer(EntityRendererProvider.Context ctx) {
@@ -73,7 +78,7 @@ public class LightLaserProjectileRenderer extends EntityRenderer<LightLaserProje
     @Override
     public boolean shouldRender(LightLaserProjectileEntity entity, Frustum frustum, double cx, double cy, double cz) {
         if (entity.hasClientImpacted()) return false;
-        return frustum.isVisible(entity.getBoundingBox().inflate(16.0));
+        return frustum.isVisible(entity.getBoundingBox().inflate(19.0));
     }
 
     @Override
@@ -99,7 +104,7 @@ public class LightLaserProjectileRenderer extends EntityRenderer<LightLaserProje
         float ty = (float) (-dir.y * BOLT_LENGTH);
         float tz = (float) (-dir.z * BOLT_LENGTH);
 
-        // 1. Menacing fierce crimson-amber outer danger aura
+        // 1. Fierce crimson-amber outer danger aura
         drawBoltRibbon(vc, mat, axisA, OUTER_HALF_W, tx, ty, tz, 1.0f, 0.36f, 0.06f, 0.65f);
         drawBoltRibbon(vc, mat, axisB, OUTER_HALF_W, tx, ty, tz, 1.0f, 0.36f, 0.06f, 0.65f);
 
@@ -111,18 +116,18 @@ public class LightLaserProjectileRenderer extends EntityRenderer<LightLaserProje
         drawBoltRibbon(vc, mat, axisA, CORE_HALF_W, tx * 0.88f, ty * 0.88f, tz * 0.88f, 1.0f, 0.99f, 0.92f, 1.0f);
         drawBoltRibbon(vc, mat, axisB, CORE_HALF_W, tx * 0.88f, ty * 0.88f, tz * 0.88f, 1.0f, 0.99f, 0.92f, 1.0f);
 
-        // 4. Twin corkscrewing energy ribbons spiraling around the spear in flight!
-        float spin = (entity.tickCount + partialTick) * 0.65f + entity.getId() * 1.1f;
-        int helixSegs = 6;
-        float helixRad = 0.62f;
-        float ribW = 0.14f;
+        // 4. Twin corkscrewing energy ribbons spiraling around the spear!
+        float spin = (entity.tickCount + partialTick) * 0.85f + entity.getId() * 1.1f;
+        int helixSegs = 5;
+        float helixRad = 0.58f;
+        float ribW = 0.13f;
         for (int h = 0; h < 2; h++) {
             float basePhase = spin + h * (float) Math.PI;
             for (int s = 0; s < helixSegs; s++) {
                 float f0 = (float) s / helixSegs;
                 float f1 = (float) (s + 1) / helixSegs;
-                float a0 = basePhase + f0 * TWO_PI * 1.35f;
-                float a1 = basePhase + f1 * TWO_PI * 1.35f;
+                float a0 = basePhase + f0 * TWO_PI * 1.3f;
+                float a1 = basePhase + f1 * TWO_PI * 1.3f;
                 float r0 = helixRad * (1.0f - f0 * 0.65f);
                 float r1 = helixRad * (1.0f - f1 * 0.65f);
 
@@ -145,7 +150,7 @@ public class LightLaserProjectileRenderer extends EntityRenderer<LightLaserProje
             }
         }
 
-        // 5. Fierce 2.4-block 4-point cross-blade star flare at the leading tip (0,0,0)
+        // 5. Sharp 4-blade leading star tip
         drawTipCrossBlade(vc, mat, axisA, axisB, 1.25f, 0.16f, 1.0f, 0.76f, 0.22f, 0.92f);
         drawTipCrossBlade(vc, mat, axisA, axisB, 0.70f, 0.10f, 1.0f, 0.99f, 0.94f, 1.0f);
     }
@@ -153,20 +158,18 @@ public class LightLaserProjectileRenderer extends EntityRenderer<LightLaserProje
     private static void drawTipCrossBlade(VertexConsumer vc, Matrix4f mat, Vec3 axisA, Vec3 axisB,
                                           float armLen, float halfThick,
                                           float r, float g, float b, float a) {
-        // Arm along axisA
         float ax = (float) (axisA.x * armLen), ay = (float) (axisA.y * armLen), az = (float) (axisA.z * armLen);
         float bx = (float) (axisB.x * halfThick), by = (float) (axisB.y * halfThick), bz = (float) (axisB.z * halfThick);
-        vc.addVertex(mat,  ax,  ay,  az).setColor(r, g, b, 0.1f);
+        vc.addVertex(mat,  ax,  ay,  az).setColor(r, g, b, 0.0f);
         vc.addVertex(mat,  bx,  by,  bz).setColor(r, g, b, a);
-        vc.addVertex(mat, -ax, -ay, -az).setColor(r, g, b, 0.1f);
+        vc.addVertex(mat, -ax, -ay, -az).setColor(r, g, b, 0.0f);
         vc.addVertex(mat, -bx, -by, -bz).setColor(r, g, b, a);
 
-        // Arm along axisB
         float bxL = (float) (axisB.x * armLen), byL = (float) (axisB.y * armLen), bzL = (float) (axisB.z * armLen);
         float axT = (float) (axisA.x * halfThick), ayT = (float) (axisA.y * halfThick), azT = (float) (axisA.z * halfThick);
-        vc.addVertex(mat,  bxL,  byL,  bzL).setColor(r, g, b, 0.1f);
+        vc.addVertex(mat,  bxL,  byL,  bzL).setColor(r, g, b, 0.0f);
         vc.addVertex(mat,  axT,  ayT,  azT).setColor(r, g, b, a);
-        vc.addVertex(mat, -bxL, -byL, -bzL).setColor(r, g, b, 0.1f);
+        vc.addVertex(mat, -bxL, -byL, -bzL).setColor(r, g, b, 0.0f);
         vc.addVertex(mat, -axT, -ayT, -azT).setColor(r, g, b, a);
     }
 
@@ -176,7 +179,7 @@ public class LightLaserProjectileRenderer extends EntityRenderer<LightLaserProje
         float sx = (float) (sideAxis.x * halfW);
         float sy = (float) (sideAxis.y * halfW);
         float sz = (float) (sideAxis.z * halfW);
-        float tsx = sx * 0.18f, tsy = sy * 0.18f, tsz = sz * 0.18f;
+        float tsx = sx * 0.15f, tsy = sy * 0.15f, tsz = sz * 0.15f;
 
         vc.addVertex(mat, -sx, -sy, -sz).setColor(r, g, b, headAlpha);
         vc.addVertex(mat,  sx,  sy,  sz).setColor(r, g, b, headAlpha);
@@ -184,7 +187,7 @@ public class LightLaserProjectileRenderer extends EntityRenderer<LightLaserProje
         vc.addVertex(mat, tx - tsx, ty - tsy, tz - tsz).setColor(r, g, b, 0.0f);
     }
 
-    // ── Batched Single-Draw-Call World Impact Geysers, Shockwave Rings & Ground Star-Slashes ──
+    // ── Batched Single-Draw-Call Explosive Impact Flashes (Round Fireball + Geyser + Shockwave) ──
 
     @SubscribeEvent
     public static void onRenderImpactFlashes(RenderLevelStageEvent event) {
@@ -225,7 +228,7 @@ public class LightLaserProjectileRenderer extends EntityRenderer<LightLaserProje
             double dx = FLASH_X[i] - cam.x;
             double dy = FLASH_Y[i] - cam.y;
             double dz = FLASH_Z[i] - cam.z;
-            if (dx * dx + dy * dy + dz * dz > 420.0 * 420.0) continue;
+            if (dx * dx + dy * dy + dz * dz > 440.0 * 440.0) continue;
 
             float prog = elapsed / FLASH_DURATION_TICKS;
             float inv = 1.0f - prog;
@@ -233,32 +236,45 @@ public class LightLaserProjectileRenderer extends EntityRenderer<LightLaserProje
             float fade = inv * inv;
 
             float cx = (float) FLASH_X[i];
-            float cy = (float) FLASH_Y[i] + 0.12f;
+            float cy = (float) FLASH_Y[i] + 0.14f;
             float cz = (float) FLASH_Z[i];
 
-            // 1. Towering 16-block Vertical Light Geyser Pillar!
-            float pillarH = 16.5f * Math.min(1.0f, elapsed / 2.5f);
-            float outerW = 1.25f * inv;
-            float coreW  = 0.48f * inv;
-            drawVerticalCrossPillar(vc, mat, cx, cy, cz, pillarH, outerW, 1.0f, 0.45f, 0.08f, 0.72f * fade);
-            drawVerticalCrossPillar(vc, mat, cx, cy, cz, pillarH * 0.90f, coreW, 1.0f, 0.97f, 0.85f, 0.98f * fade);
+            // 1. Round Radial Explosion Dome Flash (smooth 14-segment circle — never square!)
+            float domeR = (1.6f + 3.2f * easeOut) * (0.55f + 0.45f * inv);
+            drawRadialBlastDome(vc, mat, cx, cy, cz, domeR, 1.35f * inv, 14,
+                    1.0f, 0.98f, 0.90f, 0.95f * fade,
+                    1.0f, 0.48f, 0.08f);
 
-            // 2. Expanding 6.8-block Ground Shockwave Ring
-            float ringRad = 0.8f + 6.0f * easeOut;
-            float ringHalfW = 0.34f * inv + 0.04f;
-            drawGroundRing(vc, mat, cx, cy + 0.05f, cz, ringRad, ringHalfW, 14,
-                    1.0f, 0.78f, 0.22f, 0.88f * fade);
+            // 2. Towering 15-block Vertical Light Geyser Pillar
+            float pillarH = 15.5f * Math.min(1.0f, elapsed / 2.0f);
+            drawVerticalCrossPillar(vc, mat, cx, cy, cz, pillarH, 1.15f * inv, 1.0f, 0.45f, 0.08f, 0.68f * fade);
+            drawVerticalCrossPillar(vc, mat, cx, cy, cz, pillarH * 0.90f, 0.44f * inv, 1.0f, 0.98f, 0.88f, 0.98f * fade);
 
-            // 3. Flashy 4-Way Ground Star-Slash
-            float slashLen = 4.6f * (0.4f + 0.6f * easeOut);
-            float slashW = 0.36f * inv;
-            float rot = FLASH_ROT[i];
-            float c = Mth.cos(rot), s = Mth.sin(rot);
-            drawGroundSlash(vc, mat, cx, cy + 0.08f, cz,  c,  s, slashLen, slashW, 1.0f, 0.95f, 0.78f, 0.92f * fade);
-            drawGroundSlash(vc, mat, cx, cy + 0.08f, cz, -s,  c, slashLen, slashW, 1.0f, 0.95f, 0.78f, 0.92f * fade);
+            // 3. Expanding 6.5-block Circular Shockwave Ring
+            float ringRad = 0.9f + 5.8f * easeOut;
+            drawGroundRing(vc, mat, cx, cy + 0.06f, cz, ringRad, 0.34f * inv + 0.04f, 16,
+                    1.0f, 0.80f, 0.24f, 0.88f * fade);
         }
 
         poseStack.popPose();
+    }
+
+    private static void drawRadialBlastDome(VertexConsumer vc, Matrix4f mat,
+                                            float cx, float cy, float cz,
+                                            float radius, float apexHeight, int segs,
+                                            float coreR, float coreG, float coreB, float coreA,
+                                            float rimR, float rimG, float rimB) {
+        for (int i = 0; i < segs; i++) {
+            float a0 = (TWO_PI * i) / segs;
+            float a1 = (TWO_PI * (i + 1)) / segs;
+            float x0 = cx + Mth.cos(a0) * radius, z0 = cz + Mth.sin(a0) * radius;
+            float x1 = cx + Mth.cos(a1) * radius, z1 = cz + Mth.sin(a1) * radius;
+
+            vc.addVertex(mat, cx, cy + apexHeight, cz).setColor(coreR, coreG, coreB, coreA);
+            vc.addVertex(mat, cx, cy + apexHeight, cz).setColor(coreR, coreG, coreB, coreA);
+            vc.addVertex(mat, x1, cy, z1).setColor(rimR, rimG, rimB, 0.0f);
+            vc.addVertex(mat, x0, cy, z0).setColor(rimR, rimG, rimB, 0.0f);
+        }
     }
 
     private static void drawVerticalCrossPillar(VertexConsumer vc, Matrix4f mat,
@@ -292,16 +308,5 @@ public class LightLaserProjectileRenderer extends EntityRenderer<LightLaserProje
             vc.addVertex(mat, cx + c1 * rOut, cy, cz + s1 * rOut).setColor(r, g, b, a * 0.4f);
             vc.addVertex(mat, cx + c1 * rIn,  cy, cz + s1 * rIn).setColor(r, g, b, a);
         }
-    }
-
-    private static void drawGroundSlash(VertexConsumer vc, Matrix4f mat,
-                                        float cx, float cy, float cz,
-                                        float dx, float dz, float armLen, float halfW,
-                                        float r, float g, float b, float a) {
-        float px = -dz * halfW, pz = dx * halfW;
-        vc.addVertex(mat, cx + dx * armLen, cy, cz + dz * armLen).setColor(r, g, b, 0.0f);
-        vc.addVertex(mat, cx + px,          cy, cz + pz         ).setColor(r, g, b, a);
-        vc.addVertex(mat, cx - dx * armLen, cy, cz - dz * armLen).setColor(r, g, b, 0.0f);
-        vc.addVertex(mat, cx - px,          cy, cz - pz         ).setColor(r, g, b, a);
     }
 }

@@ -2,6 +2,7 @@ package net.ganyusbathwater.oririmod.datagen;
 
 import net.ganyusbathwater.oririmod.OririMod;
 import net.ganyusbathwater.oririmod.entity.ModEntities;
+import net.ganyusbathwater.oririmod.util.ModTags;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.data.PackOutput;
@@ -37,6 +38,64 @@ public class ModEntityTypeTagsProvider extends EntityTypeTagsProvider {
                 .add(ModEntities.SILENT_CLAM.get());
 
         this.tag(EntityTypeTags.CAN_BREATHE_UNDER_WATER)
-                .add(ModEntities.SILENT_CLAM.get());
+                .add(ModEntities.SILENT_CLAM.get())
+                .add(ModEntities.MERMAID.get())
+                .add(ModEntities.SILENT_NEREID.get());
+
+        // ── OririMod Multi-Classifications ──────────────────────────────────
+        this.tag(ModTags.Entities.MACHINES)
+                .add(ModEntities.EYE_OF_DESOLATION.get())
+                .add(ModEntities.PATIENTIA.get());
+
+        this.tag(ModTags.Entities.DEMI_HUMANS)
+                .add(ModEntities.MERMAID.get())
+                .add(ModEntities.SILENT_NEREID.get())
+                .add(ModEntities.LAMIA.get())
+                .add(ModEntities.REX_ARANEA.get())
+                .add(ModEntities.DRYAD.get())
+                .add(ModEntities.FAIRY.get())
+                .add(ModEntities.DEVIARTRAS.get());
+
+        this.tag(ModTags.Entities.NOXUS_MOBS)
+                .add(ModEntities.NOXUS_KNIGHT.get())
+                .add(ModEntities.NOXUS_GENERAL.get())
+                .add(ModEntities.NOXUS_PALADIN.get())
+                .add(ModEntities.NOXUS_CULTIST.get())
+                .add(ModEntities.BLIZZA.get())
+                .add(ModEntities.DEVIARTRAS.get())
+                .add(ModEntities.PATIENTIA.get());
+
+        this.tag(ModTags.Entities.MONSTERS)
+                .add(ModEntities.FIRE_ZOMBIE.get())
+                .add(ModEntities.SPORE_ZOMBIE.get())
+                .add(ModEntities.LOADED_BLAZE.get())
+                .add(ModEntities.SPLINTER_SPIDER.get())
+                .add(ModEntities.SPORE_BLOSSOM.get())
+                .add(ModEntities.VENOMOUS_PLANT.get());
+
+        this.tag(ModTags.Entities.BOSSES)
+                .add(ModEntities.BLIZZA.get())
+                .add(ModEntities.DEVIARTRAS.get())
+                .add(ModEntities.PATIENTIA.get());
+
+        // Vanilla Illager / Pillager classification for Blizza
+        this.tag(EntityTypeTags.ILLAGER)
+                .add(ModEntities.BLIZZA.get());
+        this.tag(EntityTypeTags.ILLAGER_FRIENDS)
+                .add(ModEntities.BLIZZA.get());
+
+        // Vanilla Machine-style innate immunities
+        this.tag(EntityTypeTags.IGNORES_POISON_AND_REGEN)
+                .add(ModEntities.EYE_OF_DESOLATION.get())
+                .add(ModEntities.PATIENTIA.get());
+        this.tag(EntityTypeTags.IMMUNE_TO_OOZING)
+                .add(ModEntities.EYE_OF_DESOLATION.get())
+                .add(ModEntities.PATIENTIA.get());
+        this.tag(EntityTypeTags.IMMUNE_TO_INFESTED)
+                .add(ModEntities.EYE_OF_DESOLATION.get())
+                .add(ModEntities.PATIENTIA.get());
+        this.tag(EntityTypeTags.FREEZE_IMMUNE_ENTITY_TYPES)
+                .add(ModEntities.EYE_OF_DESOLATION.get())
+                .add(ModEntities.PATIENTIA.get());
     }
 }

@@ -165,39 +165,65 @@ public class AoEIndicatorClientState {
             }
         }
 
-        // Pre-calculate the AABBs for the terrain
+        // Pre-calculate the AABBs for the terrain (uses 2x2 merged tiles + heightmap for ultra-large radii > 36!)
         java.util.List<net.minecraft.world.phys.AABB> aabbs = new java.util.ArrayList<>();
+        int step = checkRadius > 36 ? 2 : 1;
+        boolean useHeightmap = checkRadius > 12;
 
-        for (int x = -checkRadius; x <= checkRadius; x++) {
-            for (int z = -checkRadius; z <= checkRadius; z++) {
+        for (int x = -checkRadius; x <= checkRadius; x += step) {
+            for (int z = -checkRadius; z <= checkRadius; z += step) {
                 BlockPos colPos = center.offset(x, 0, z);
-                
-                if (!shapePredicate.test(colPos)) continue;
 
-                // Find highest solid block surface within +/- 4 blocks Y
+                if (!shapePredicate.test(colPos)) continue;
+                if (!mc.level.hasChunk(colPos.getX() >> 4, colPos.getZ() >> 4)) continue;
+
                 BlockPos surfacePos = null;
                 net.minecraft.world.phys.shapes.VoxelShape surfaceShape = null;
 
-                for (int y = 4; y >= -4; y--) {
-                    BlockPos checkPos = colPos.offset(0, y, 0);
-                    net.minecraft.world.level.block.state.BlockState state = mc.level.getBlockState(checkPos);
-
-                    boolean isSolid = !state.getCollisionShape(mc.level, checkPos).isEmpty();
-                    boolean isFluid = !state.getFluidState().isEmpty();
-
-                    if (isSolid || isFluid) {
-                        surfacePos = checkPos;
-                        surfaceShape = state.getShape(mc.level, checkPos);
-
-                        if (surfaceShape.isEmpty()) {
-                            surfaceShape = Shapes.block();
+                if (useHeightmap) {
+                    int hmY = mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,
+                            colPos.getX(), colPos.getZ()) - 1;
+                    if (Math.abs(hmY - center.getY()) <= Math.max(18, checkRadius)) {
+                        BlockPos checkPos = new BlockPos(colPos.getX(), hmY, colPos.getZ());
+                        BlockState state = mc.level.getBlockState(checkPos);
+                        if (!state.getCollisionShape(mc.level, checkPos).isEmpty() || !state.getFluidState().isEmpty()) {
+                            surfacePos = checkPos;
+                            surfaceShape = state.getShape(mc.level, checkPos);
+                            if (surfaceShape.isEmpty()) {
+                                surfaceShape = Shapes.block();
+                            }
                         }
-                        break;
+                    }
+                } else {
+                    // Find highest solid block surface within +/- 4 blocks Y
+                    for (int y = 4; y >= -4; y--) {
+                        BlockPos checkPos = colPos.offset(0, y, 0);
+                        net.minecraft.world.level.block.state.BlockState state = mc.level.getBlockState(checkPos);
+
+                        boolean isSolid = !state.getCollisionShape(mc.level, checkPos).isEmpty();
+                        boolean isFluid = !state.getFluidState().isEmpty();
+
+                        if (isSolid || isFluid) {
+                            surfacePos = checkPos;
+                            surfaceShape = state.getShape(mc.level, checkPos);
+
+                            if (surfaceShape.isEmpty()) {
+                                surfaceShape = Shapes.block();
+                            }
+                            break;
+                        }
                     }
                 }
 
                 if (surfacePos != null && surfaceShape != null) {
-                    aabbs.add(surfaceShape.bounds().move(surfacePos));
+                    if (step == 2) {
+                        double topY = surfacePos.getY() + surfaceShape.bounds().maxY;
+                        aabbs.add(new AABB(
+                                surfacePos.getX(), surfacePos.getY(), surfacePos.getZ(),
+                                surfacePos.getX() + 2.0, topY, surfacePos.getZ() + 2.0));
+                    } else {
+                        aabbs.add(surfaceShape.bounds().move(surfacePos));
+                    }
                 }
             }
         }

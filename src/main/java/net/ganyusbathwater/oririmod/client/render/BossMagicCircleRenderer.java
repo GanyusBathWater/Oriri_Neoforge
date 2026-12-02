@@ -105,13 +105,13 @@ public final class BossMagicCircleRenderer {
 
         // Shockwave mode: fast expanding glowing elemental ring
         if (mode == ElementalMagicCircleType.Mode.SHOCKWAVE_RING) {
-            renderShockwaveRing(buffers.getBuffer(RenderType.lightning()), mat, center, u, v, n, el, radius, lifeProgress, elapsedTicks);
+            renderShockwaveRing(buffers.getBuffer(ModRenderTypes.getAdditiveFlare()), mat, center, u, v, n, el, radius, lifeProgress, elapsedTicks);
             return;
         }
 
         // Aiming reticle mode: hollow outer ring ONLY — completely unobstructed crosshair sightline!
         if (mode == ElementalMagicCircleType.Mode.AIM_RING) {
-            renderAimRing(buffers.getBuffer(RenderType.lightning()), mat, center, u, v, n, el, radius, elapsedTicks, buildTicks);
+            renderAimRing(buffers.getBuffer(ModRenderTypes.getAdditiveFlare()), mat, center, u, v, n, el, radius, elapsedTicks, buildTicks);
             return;
         }
 
@@ -127,113 +127,51 @@ public final class BossMagicCircleRenderer {
         float fadeAlpha = 1.0f - dissolveT * dissolveT;
         if (fadeAlpha <= 0.01f) return;
 
-        float outerSpin =  elapsedTicks * 0.026f;
-        float texSpin   = -elapsedTicks * 0.020f;
-        float polySpin  =  elapsedTicks * 0.016f;
+        float outerSpin =  elapsedTicks * 0.018f;
+        float midSpin   = -elapsedTicks * 0.013f;
+        float coreSpin  =  elapsedTicks * 0.009f;
 
-        // 1. Crisp elemental pixel-art rune disc (owns the intricate script, medallions, and central emblem!)
-        float runeInfuseT = Mth.clamp((buildT - 0.32f) / 0.52f, 0f, 1f);
-        if (runeInfuseT > 0.01f) {
-            float easedRune = easeOutCubic(runeInfuseT);
-            float runeScale = radius * (0.76f + 0.21f * easedRune) * (1.0f - 0.14f * dissolveT);
-            float runeAlpha = 0.78f * easedRune * fadeAlpha;
-            // Use pure additive blending for SKY_GATE so dark pixels never tint clouds/sky or write depth!
-            RenderType runeLayer = (mode == ElementalMagicCircleType.Mode.SKY_GATE)
-                    ? ModRenderTypes.getAdditiveBeam(el.runeTexture)
-                    : RenderType.entityTranslucentEmissive(el.runeTexture, false);
-            drawRuneTextureDisc(buffers.getBuffer(runeLayer),
-                    mat, pose, center, u, v, n, -0.025f, runeScale, texSpin,
-                    1.0f, 1.0f, 1.0f, runeAlpha);
-        }
-
-        // 2. Razor-thin self-building 3D procedural light frame (RenderType.lightning -> refined shader bloom!)
-        VertexConsumer vc = buffers.getBuffer(RenderType.lightning());
+        // 100% Smooth Infinite-Resolution 3D Vector Geometry (zero PNG pixelation at ANY scale!)
+        VertexConsumer vc = buffers.getBuffer(ModRenderTypes.getAdditiveFlare());
 
         float pR = el.primaryR(),   pG = el.primaryG(),   pB = el.primaryB();
         float sR = el.secondaryR(), sG = el.secondaryG(), sB = el.secondaryB();
         float cR = el.coreR(),      cG = el.coreG(),      cB = el.coreB();
 
-        // Delicate ribbon width for ground/portal circles, uncapped up to 1.35 blocks for colossal SKY_GATE circles!
         float maxW = (mode == ElementalMagicCircleType.Mode.SKY_GATE) ? 1.35f : 0.048f;
         float baseW = Mth.clamp(radius * 0.0115f, 0.013f, maxW);
 
-        // ── Stage A: Outer twin-spark etched halo (or 8 drifting arc fragments during dissolve!) ──
-        if (dissolveT <= 0.001f) {
-            float arcT = easeOutCubic(Mth.clamp(buildT / 0.45f, 0f, 1f));
-            float sweep = PI * arcT;
+        ProceduralMagicCircleGeometry.CircleTemplate tpl = ProceduralMagicCircleGeometry.getTemplate(el);
+        float depthUnit = Math.min(0.65f, Math.max(0.02f, radius * 0.025f));
+        float scaleMod = radius * (1.0f + 0.10f * dissolveT);
 
-            // Sleek outer rim (r = 1.00) with blazing thin inner filament core
-            drawTwinSweepingRing(vc, mat, center, u, v, n, 0.015f, radius * 1.00f, baseW * 1.05f,
-                    outerSpin, sweep, arcT < 0.99f, pR, pG, pB, cR, cG, cB, 0.80f * fadeAlpha);
-            drawTwinSweepingRing(vc, mat, center, u, v, n, 0.022f, radius * 1.00f, baseW * 0.38f,
-                    outerSpin, sweep, false, cR, cG, cB, cR, cG, cB, 0.65f * fadeAlpha);
+        // Layer 1: Outer halo, crown/thorn/bevel accents & full calligraphic rune-script band
+        float outerBuild = easeOutCubic(Mth.clamp(buildT / 0.55f, 0f, 1f));
+        ProceduralMagicCircleGeometry.emitLayer3D(vc, mat, tpl.outerBand(),
+                center, u, v, n, depthUnit, scaleMod, outerSpin, outerBuild, el, 0.92f * fadeAlpha);
 
-            // Element-specific outer rim accents (thorns for Darkness, halo rays for Light, delicate dashes for others)
-            float tickT = Mth.clamp((buildT - 0.18f) / 0.40f, 0f, 1f);
-            if (tickT > 0.01f) {
-                int tickCount = (el == ElementalMagicCircleType.DARKNESS) ? 16 : 24;
-                int visibleTicks = Math.max(1, (int) (tickCount * tickT));
-                for (int i = 0; i < visibleTicks; i++) {
-                    float a = outerSpin + (TWO_PI * i) / tickCount;
-                    if (el == ElementalMagicCircleType.DARKNESS) {
-                        float aTip = a + 0.13f;
-                        drawSegment(vc, mat, center, u, v, n, 0.02f,
-                                Mth.cos(a) * radius * 0.99f, Mth.sin(a) * radius * 0.99f,
-                                Mth.cos(aTip) * radius * 1.10f, Mth.sin(aTip) * radius * 1.10f,
-                                baseW * 0.80f, pR, pG, pB, 0.78f * fadeAlpha);
-                    } else if (el == ElementalMagicCircleType.LIGHT && (i % 2 == 0)) {
-                        drawSegment(vc, mat, center, u, v, n, 0.02f,
-                                Mth.cos(a) * radius * 1.01f, Mth.sin(a) * radius * 1.01f,
-                                Mth.cos(a) * radius * 1.11f, Mth.sin(a) * radius * 1.11f,
-                                baseW * 0.72f, cR, cG, cB, 0.72f * fadeAlpha);
-                    } else if (i % 2 == 0) {
-                        float a2 = a + 0.08f;
-                        float rOut = radius * 1.045f;
-                        drawSegment(vc, mat, center, u, v, n, 0.02f,
-                                Mth.cos(a) * rOut, Mth.sin(a) * rOut,
-                                Mth.cos(a2) * rOut, Mth.sin(a2) * rOut,
-                                baseW * 0.55f, sR, sG, sB, 0.48f * fadeAlpha);
-                    }
-                }
-            }
-        } else {
-            // Fragmented outro dissolve: outer ring splits into 8 spinning outward-drifting arc shards
+        // Layer 2: Counter-rotating interlaced star/wreath/wave lattice + rune medallions & glyphs
+        float midBuild = easeOutCubic(Mth.clamp((buildT - 0.16f) / 0.58f, 0f, 1f));
+        float innerScale = radius * (1.0f - 0.18f * dissolveT * dissolveT);
+        ProceduralMagicCircleGeometry.emitLayer3D(vc, mat, tpl.midLattice(),
+                center, u, v, n, 0.0f, innerScale, midSpin, midBuild, el, 0.96f * fadeAlpha);
+
+        // Layer 3: Sculpted central elemental emblem (16-ray Sun, Void Rose, 3-Tongue Flame, Wave-Crest, Crag, Oak Leaf)
+        float coreBuild = easeOutCubic(Mth.clamp((buildT - 0.34f) / 0.56f, 0f, 1f));
+        float pulseScale = innerScale * (0.98f + 0.03f * Mth.sin(elapsedTicks * 0.18f));
+        ProceduralMagicCircleGeometry.emitLayer3D(vc, mat, tpl.centerEmblem(),
+                center, u, v, n, -depthUnit * 0.75f, pulseScale, coreSpin, coreBuild, el, 1.0f * fadeAlpha);
+
+        // Fragmented drifting arc shards during final outro dissolve
+        if (dissolveT > 0.001f) {
             int shards = 8;
-            float shardExpand = radius * (1.00f + 0.34f * easeOutCubic(dissolveT));
-            float shardSpan = (TWO_PI / shards) * (0.70f - 0.35f * dissolveT);
+            float shardExpand = radius * (1.02f + 0.32f * easeOutCubic(dissolveT));
+            float shardSpan = (TWO_PI / shards) * (0.65f - 0.35f * dissolveT);
             for (int i = 0; i < shards; i++) {
                 float a0 = outerSpin + dissolveT * 0.75f + (TWO_PI * i) / shards;
                 drawArcStrip(vc, mat, center, u, v, n, dissolveT * 0.16f, shardExpand, baseW * 0.95f,
                         a0, a0 + shardSpan, 4, pR, pG, pB, cR, cG, cB, 0.82f * fadeAlpha);
             }
-        }
-
-        // ── Stage B: Crisp hollow-center signature elemental polygon + converging vertex sparks ──
-        // Sketches brightly during build-in, then softens gently to a delicate shimmer once the
-        // pixel-art rune disc ignites so the resting circle stays ultra-clean!
-        float geomT = Mth.clamp((buildT - 0.16f) / 0.58f, 0f, 1f);
-        float polyScale = radius * (1.0f - 0.50f * dissolveT * dissolveT);
-        if (geomT > 0.01f && polyScale > 0.05f) {
-            float settleFade = 1.0f - 0.72f * easeOutCubic(runeInfuseT);
-            float geomAlpha = fadeAlpha * settleFade * (0.90f + 0.10f * Mth.sin(elapsedTicks * 0.22f));
-            switch (el) {
-                case WATER    -> drawWaterFrame(vc, mat, center, u, v, n, polyScale, baseW, polySpin, geomT, pR, pG, pB, sR, sG, sB, cR, cG, cB, geomAlpha);
-                case NATURE   -> drawNatureFrame(vc, mat, center, u, v, n, polyScale, baseW, polySpin, geomT, pR, pG, pB, sR, sG, sB, cR, cG, cB, geomAlpha);
-                case LIGHT    -> drawLightFrame(vc, mat, center, u, v, n, polyScale, baseW, polySpin, geomT, pR, pG, pB, sR, sG, sB, cR, cG, cB, geomAlpha);
-                case DARKNESS -> drawDarknessFrame(vc, mat, center, u, v, n, polyScale, baseW, polySpin, geomT, pR, pG, pB, sR, sG, sB, cR, cG, cB, geomAlpha);
-                case FIRE     -> drawFireFrame(vc, mat, center, u, v, n, polyScale, baseW, polySpin, geomT, elapsedTicks, pR, pG, pB, sR, sG, sB, cR, cG, cB, geomAlpha);
-                case EARTH    -> drawEarthFrame(vc, mat, center, u, v, n, polyScale, baseW, polySpin, geomT, pR, pG, pB, sR, sG, sB, cR, cG, cB, geomAlpha);
-            }
-            // Keep the orbiting vertex diamond sparks bright even after the sketch lines soften
-            int sparkCount = switch (el) {
-                case WATER, NATURE -> 4;
-                case DARKNESS      -> 5;
-                default            -> 6;
-            };
-            float sparkRatio = (el == ElementalMagicCircleType.NATURE) ? 0.96f
-                    : (el == ElementalMagicCircleType.WATER ? 0.92f : 0.89f);
-            drawConvergingVertexSparks(vc, mat, center, u, v, n, polyScale, baseW, polySpin,
-                    sparkCount, sparkRatio, geomT, cR, cG, cB, fadeAlpha * 0.92f);
         }
 
         // ── Stage C: 3D Floating Outer Aperture Brackets for PORTAL_GATE & SKY_GATE ──

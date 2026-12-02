@@ -313,6 +313,9 @@ public class DisasterTornadoEntity extends Entity {
                 pickY = groundY + random.nextInt(motionY - groundY + 1);
             }
             mpos.set(bx, pickY, bz);
+            if (net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity.isProtectionNearby(level, mpos)) {
+                continue;
+            }
 
             BlockState state = level.getBlockState(mpos);
             if (state.isAir() || state.hasBlockEntity()) {

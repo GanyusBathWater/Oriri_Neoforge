@@ -135,6 +135,7 @@ public class ServerEvents {
         if (event.getEntity() instanceof ServerPlayer sp) {
             net.ganyusbathwater.oririmod.item.custom.ArcanaItem.syncMasteryFromAdvancements(sp);
             net.ganyusbathwater.oririmod.dungeon.data.StarWishManager.reapplyAllWishes(sp);
+            net.ganyusbathwater.oririmod.item.custom.consumable.PermanentConsumableManager.reapplyAndSync(sp);
             ModManaUtil.syncToClient(sp);
             // Send current world event state to the player who just logged in
             NetworkHandler.sendWorldEventToPlayer(sp, WorldEventManager.getActiveEvent(sp.level()),
@@ -158,6 +159,8 @@ public class ServerEvents {
     @SubscribeEvent
     public static void onPlayerClone(PlayerEvent.Clone event) {
         ModManaUtil.copyPersistentManaData(event.getOriginal(), event.getEntity());
+        net.ganyusbathwater.oririmod.item.custom.consumable.PermanentConsumableManager.copyPersistentData(
+                event.getOriginal(), event.getEntity());
     }
 
     @SubscribeEvent
@@ -165,6 +168,7 @@ public class ServerEvents {
         if (event.getEntity() instanceof ServerPlayer sp) {
             net.ganyusbathwater.oririmod.item.custom.ArcanaItem.syncMasteryFromAdvancements(sp);
             net.ganyusbathwater.oririmod.dungeon.data.StarWishManager.reapplyAllWishes(sp);
+            net.ganyusbathwater.oririmod.item.custom.consumable.PermanentConsumableManager.reapplyAndSync(sp);
             if (!event.isEndConquered()) {
                 sp.setHealth(sp.getMaxHealth());
             }
@@ -177,6 +181,7 @@ public class ServerEvents {
         if (event.getEntity() instanceof ServerPlayer sp) {
             net.ganyusbathwater.oririmod.item.custom.ArcanaItem.syncMasteryFromAdvancements(sp);
             net.ganyusbathwater.oririmod.dungeon.data.StarWishManager.reapplyAllWishes(sp);
+            net.ganyusbathwater.oririmod.item.custom.consumable.PermanentConsumableManager.reapplyAndSync(sp);
             ModManaUtil.syncToClient(sp);
             // Sync world event state to clear/update client state for the new dimension
             NetworkHandler.sendWorldEventToPlayer(sp, WorldEventManager.getActiveEvent(sp.level()),
@@ -425,6 +430,16 @@ public class ServerEvents {
                 if (e instanceof net.ganyusbathwater.oririmod.entity.custom.IOririBoss boss) {
                     boss.healFromSoulTithe();
                 }
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public static void onMobEffectApplicable(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Applicable event) {
+        if (net.ganyusbathwater.oririmod.util.ModTags.Entities.isMachine(event.getEntity())) {
+            var effect = event.getEffectInstance().getEffect().value();
+            if (effect.getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL) {
+                event.setResult(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
             }
         }
     }

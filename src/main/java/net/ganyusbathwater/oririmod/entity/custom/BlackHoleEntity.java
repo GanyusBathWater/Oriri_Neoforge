@@ -257,6 +257,9 @@ public class BlackHoleEntity extends Entity implements GeoEntity {    // --- COM
                         for (int z = -r; z <= r; z++) {
                             BlockPos pos = center.offset(x, y, z);
                             if (pos.distSqr(center) <= currentRadius * currentRadius) {
+                                if (net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity.isProtectionNearby(this.level(), pos)) {
+                                    continue;
+                                }
                                 BlockState state = this.level().getBlockState(pos);
                                 if (!state.isAir() && state.getDestroySpeed(this.level(), pos) >= 0) {
                                     // Spawn vanilla block break particles

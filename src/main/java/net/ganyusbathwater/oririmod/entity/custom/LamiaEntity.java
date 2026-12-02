@@ -45,7 +45,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
 
 import java.util.EnumSet;
 
-public class LamiaEntity extends Monster implements GeoEntity, IElementalEntity {
+public class LamiaEntity extends net.minecraft.world.entity.PathfinderMob implements GeoEntity, IElementalEntity {
 
     public static final int ATTACK_NONE = 0;
     public static final int ATTACK_PUNCH = 1;

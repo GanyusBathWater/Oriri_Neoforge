@@ -367,11 +367,13 @@ public class OririClient {
         }
 
         AbyssalDarknessManager.onComputeFogColor(event);
+        net.ganyusbathwater.oririmod.client.render.world.CraterFogClientManager.onComputeFogColor(event);
     }
 
     @SubscribeEvent
     public static void onRenderFog(ViewportEvent.RenderFog event) {
         AbyssalDarknessManager.onRenderFog(event);
+        net.ganyusbathwater.oririmod.client.render.world.CraterFogClientManager.onRenderFog(event);
     }
 
     /**

@@ -136,7 +136,8 @@ public class EarthquakeFaultWorkerEntity extends Entity {
         this.setPos(currentX, surfaceY, currentZ);
 
         // Safety & boundary check: if approaching inhabited land or unloaded chunks, stop immediately
-        if (!level.isPositionEntityTicking(tipPos)) {
+        if (!level.isPositionEntityTicking(tipPos)
+                || net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity.isProtectionNearby(level, tipPos)) {
             currentArclength = targetLength;
             return;
         }
@@ -211,6 +212,9 @@ public class EarthquakeFaultWorkerEntity extends Entity {
                     }
 
                     mpos.set((int) Math.floor(sampleX), y, (int) Math.floor(sampleZ));
+                    if (net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity.isProtectionNearby(level, mpos)) {
+                        continue;
+                    }
                     BlockState state = level.getBlockState(mpos);
 
                     // Preservation rules: never break unbreakable blocks, tile entities or fluids

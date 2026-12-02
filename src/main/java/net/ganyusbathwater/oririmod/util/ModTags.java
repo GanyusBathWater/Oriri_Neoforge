@@ -38,4 +38,38 @@ public class ModTags {
             return ItemTags.create(ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, name));
         }
     }
+
+    public static class Entities {
+        public static final TagKey<net.minecraft.world.entity.EntityType<?>> MACHINES = createTag("machines");
+        public static final TagKey<net.minecraft.world.entity.EntityType<?>> DEMI_HUMANS = createTag("demi_humans");
+        public static final TagKey<net.minecraft.world.entity.EntityType<?>> NOXUS_MOBS = createTag("noxus_mobs");
+        public static final TagKey<net.minecraft.world.entity.EntityType<?>> MONSTERS = createTag("monsters");
+        public static final TagKey<net.minecraft.world.entity.EntityType<?>> BOSSES = createTag("bosses");
+
+        private static TagKey<net.minecraft.world.entity.EntityType<?>> createTag(String name) {
+            return net.minecraft.tags.TagKey.create(
+                    net.minecraft.core.registries.Registries.ENTITY_TYPE,
+                    ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, name)
+            );
+        }
+
+        public static boolean isMachine(net.minecraft.world.entity.Entity entity) {
+            return entity != null && entity.getType().is(MACHINES);
+        }
+
+        public static boolean isDemiHuman(net.minecraft.world.entity.Entity entity) {
+            return entity != null && entity.getType().is(DEMI_HUMANS);
+        }
+
+        public static boolean isNoxus(net.minecraft.world.entity.Entity entity) {
+            return entity != null && (entity.getType().is(NOXUS_MOBS) || entity.getPersistentData().getBoolean("IsNoxusMob"));
+        }
+
+        public static boolean isMonster(net.minecraft.world.entity.Entity entity) {
+            if (entity == null) return false;
+            if (entity.getType().is(MONSTERS)) return true;
+            if (isMachine(entity) || isDemiHuman(entity) || isNoxus(entity)) return false;
+            return entity instanceof net.minecraft.world.entity.monster.Monster;
+        }
+    }
 }

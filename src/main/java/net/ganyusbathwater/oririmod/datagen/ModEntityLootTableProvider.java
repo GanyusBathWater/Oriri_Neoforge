@@ -152,13 +152,34 @@ public class ModEntityLootTableProvider extends EntityLootSubProvider {
         // Deviartras
         this.add(ModEntities.DEVIARTRAS.get(), LootTable.lootTable()
                 .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                        .add(LootItem.lootTableItem(ModItems.POWER_SOUL.get())))
+                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                        .add(LootItem.lootTableItem(ModItems.ANCIENT_INGOT.get())
+                                .apply(SetItemCountFunction.setCount(UniformGenerator.between(10.0F, 32.0F)))))
+                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
                         .add(LootItem.lootTableItem(ModItems.IVY_BOTANIC_GUIDE.get()))
                         .when(GodsTrialCondition.godsTrialActive())));
 
         // Blizza
         this.add(ModEntities.BLIZZA.get(), LootTable.lootTable()
                 .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                        .add(LootItem.lootTableItem(ModItems.POWER_SOUL.get())))
+                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                        .add(LootItem.lootTableItem(ModItems.BLUE_ICE_INGOT.get())
+                                .apply(SetItemCountFunction.setCount(UniformGenerator.between(10.0F, 32.0F)))))
+                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
                         .add(LootItem.lootTableItem(ModItems.STAFF_OF_ETERNAL_ICE.get()))
+                        .when(GodsTrialCondition.godsTrialActive())));
+
+        // Patientia
+        this.add(ModEntities.PATIENTIA.get(), LootTable.lootTable()
+                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                        .add(LootItem.lootTableItem(ModItems.POWER_SOUL.get())))
+                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                        .add(LootItem.lootTableItem(ModItems.CRYSTAL_INGOT.get())
+                                .apply(SetItemCountFunction.setCount(UniformGenerator.between(10.0F, 32.0F)))))
+                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                        .add(LootItem.lootTableItem(ModItems.ORAPHIM_BOW.get()))
                         .when(GodsTrialCondition.godsTrialActive())));
 
         // Noxus Cultist
@@ -200,6 +221,7 @@ public class ModEntityLootTableProvider extends EntityLootSubProvider {
                 ModEntities.REX_ARANEA.get(),
                 ModEntities.DEVIARTRAS.get(),
                 ModEntities.BLIZZA.get(),
+                ModEntities.PATIENTIA.get(),
                 ModEntities.NOXUS_CULTIST.get(),
                 ModEntities.LAMIA.get()
         );

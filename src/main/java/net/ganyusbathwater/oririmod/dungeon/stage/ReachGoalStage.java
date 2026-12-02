@@ -31,7 +31,7 @@ public class ReachGoalStage extends AbstractDungeonStage {
             );
             
             boolean playerInside = level.players().stream().anyMatch(p -> 
-                instance.hasPlayer(p.getUUID()) && box.contains(p.position())
+                instance.getAlivePlayers().contains(p.getUUID()) && box.contains(p.position())
             );
 
             if (playerInside) {

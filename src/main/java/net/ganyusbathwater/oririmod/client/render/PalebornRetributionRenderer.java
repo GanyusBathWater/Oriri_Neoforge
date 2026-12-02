@@ -17,17 +17,13 @@ import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 
 /**
- * High-performance, 100% Iris/Oculus shader-compatible renderer for Paleborn Retribution:
+ * High-FPS, 100% Iris/Oculus shader-compatible renderer for Paleborn Retribution:
  * <ul>
- *   <li><b>Act I:</b> Small condensed star of pure light ascending exactly {@code 100.0} blocks into the dark sky.</li>
- *   <li><b>Act II:</b> Colossal <b>92-block-radius (184-block-wide) Central {@code LIGHT} Sky Gate</b> + outer astrolabe ring.</li>
- *   <li><b>Act III:</b> Triple-ring <b>215-block-radius (430-block-wide) sky shockwave</b> igniting <b>100 gigantic
- *       (17–31 block wide) satellite Light circles</b> batched in pure additive passes (zero dark disc backgrounds,
- *       zero cloud depth-clipping!).</li>
- *   <li><b>Act IV–V:</b> Ominous crimson-gold lock-on cores, 1,000-shot muzzle spikes, imploding convergence rings,
- *       100 plasma tethers, and dead-silence singularity collapse.</li>
- *   <li><b>Act VI:</b> World-ending <b>64-block-wide Judgment Beam</b> wrapped in 4 counter-rotating plasma helixes,
- *       descending shockwave surges, crackling golden lightning arcs, and a 72-block ground scouring flare!</li>
+ *   <li><b>Act I:</b> Small condensed star of pure light ascending {@code 130.0} blocks into the dark eclipse sky.</li>
+ *   <li><b>Act II:</b> Colossal <b>96-block-radius (192-block-wide) Central {@code LIGHT} Sky Gate</b>.</li>
+ *   <li><b>Act III–IV:</b> 215-block sky shockwave + <b>100 gigantic satellite Light circles</b> firing 2,000 bolts.</li>
+ *   <li><b>Act V:</b> Smooth <b>28-segment circular radial solar glow</b> (zero square quads!) + imploding rings &amp; tethers.</li>
+ *   <li><b>Act VI:</b> Low-overdraw <b>60-block-wide 3-layer Judgment Beam</b> spanning 130+ blocks to the crater floor.</li>
  * </ul>
  */
 public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetributionEntity> {
@@ -36,7 +32,6 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
     private static final float PI     = (float) Math.PI;
     private static final Vec3  DOWN   = new Vec3(0, -1, 0);
 
-    // Pure additive textured RenderType (COLOR_WRITE, NO_CULL) -> zero black disc tinting & zero cloud clipping!
     private static final RenderType ADDITIVE_LIGHT_RUNE_LAYER =
             ModRenderTypes.getAdditiveBeam(ElementalMagicCircleType.LIGHT.runeTexture);
 
@@ -51,7 +46,7 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
 
     @Override
     public boolean shouldRender(PalebornRetributionEntity entity, Frustum frustum, double cx, double cy, double cz) {
-        return entity.distanceToSqr(cx, cy, cz) < 600.0 * 600.0;
+        return entity.distanceToSqr(cx, cy, cz) < 640.0 * 640.0;
     }
 
     @Override
@@ -62,9 +57,9 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
 
         PoseStack.Pose pose = poseStack.last();
         Matrix4f mat = pose.pose();
-        float groundLocalY = (float) (entity.getGroundY() - entity.getY()); // -100.0f
+        float groundLocalY = (float) (entity.getGroundY() - entity.getY()); // -130.0f
 
-        // ── Act I & Pause 1: Small Light Herald Ascending Exactly 100 Blocks (Ticks 0 -> 108) ──
+        // ── Act I & Pause 1: Small Light Herald Ascending 130 Blocks (Ticks 0 -> 118) ──
         if (age < PalebornRetributionEntity.GATE_OPEN_TICK + 6) {
             VertexConsumer flareVc = buffer.getBuffer(ModRenderTypes.getAdditiveFlare());
             renderAscendingLightHerald(flareVc, mat, age, groundLocalY);
@@ -74,7 +69,7 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
             return;
         }
 
-        // ── Act II: Colossal 92-Block-Radius (184-Block-Wide) Central LIGHT Sky Gate ──
+        // ── Act II: Colossal 96-Block-Radius (192-Block-Wide) Central LIGHT Sky Gate ──
         float gateAge = age - PalebornRetributionEntity.GATE_OPEN_TICK;
         int gateDuration = (PalebornRetributionEntity.TOTAL_LIFETIME - PalebornRetributionEntity.GATE_OPEN_TICK) - 10;
         BossMagicCircleRenderer.renderCircle(
@@ -85,25 +80,23 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
 
         VertexConsumer bloomVc = buffer.getBuffer(ModRenderTypes.getAdditiveFlare());
 
-        // Opening burst shockwave when the ascending star ruptures open at Y + 100 (Ticks 108 -> 136)
         if (gateAge >= 0f && gateAge <= 28.0f) {
             float p = gateAge / 28.0f;
             float ease = 1.0f - (1.0f - p) * (1.0f - p) * (1.0f - p);
-            drawHorizontalRing(bloomVc, mat, 0f, -0.2f, 0f, 48.0f * ease, 1.4f * (1.0f - p),
+            drawHorizontalRing(bloomVc, mat, 0f, -0.2f, 0f, 52.0f * ease, 1.5f * (1.0f - p),
                     36, 1.0f, 0.94f, 0.68f, 0.95f * (1.0f - p));
         }
 
-        // Majestic outer astrolabe halo ring framing the 184-block central gate (208 blocks wide!)
         float outerGateFade = age > PalebornRetributionEntity.BEAM_END_TICK
                 ? Mth.clamp((PalebornRetributionEntity.TOTAL_LIFETIME - age) / 40.0f, 0f, 1f)
                 : Mth.clamp(gateAge / 65.0f, 0f, 1f);
         if (outerGateFade > 0.01f) {
             drawHorizontalRing(bloomVc, mat, 0f, 0.1f, 0f,
-                    PalebornRetributionEntity.CENTRAL_GATE_RADIUS * 1.12f, 0.85f,
+                    PalebornRetributionEntity.CENTRAL_GATE_RADIUS * 1.12f, 0.90f,
                     48, 1.0f, 0.78f, 0.24f, 0.68f * outerGateFade);
         }
 
-        // ── Act III: Horizon-Spanning 215-Block Triple Sky Shockwave (Ticks 230 -> 330) ──
+        // ── Act III: Horizon-Spanning 215-Block Triple Sky Shockwave (Ticks 240 -> 340) ──
         float swAge = age - PalebornRetributionEntity.SHOCKWAVE_START_TICK;
         if (swAge >= 0f && swAge <= PalebornRetributionEntity.SHOCKWAVE_DURATION) {
             float prog = swAge / PalebornRetributionEntity.SHOCKWAVE_DURATION;
@@ -112,7 +105,6 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
             float swRad = PalebornRetributionEntity.SHOCKWAVE_MAX_RADIUS * eased;
             float swAlpha = Math.max(0f, 1.0f - prog * prog);
 
-            // Leading white-hot razor front + broad golden wave + crimson-amber wake
             drawHorizontalRing(bloomVc, mat, 0f, -0.45f, 0f, swRad, 2.8f * (1.1f - 0.4f * prog),
                     56, 1.0f, 0.78f, 0.20f, 0.88f * swAlpha);
             drawHorizontalRing(bloomVc, mat, 0f, -0.40f, 0f, swRad, 0.95f,
@@ -131,23 +123,6 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
         }
 
         if (canopyFade > 0.01f && age >= PalebornRetributionEntity.SHOCKWAVE_START_TICK) {
-            // Pass A: Pure additive rune discs (1 draw call for all 100 circles — crystal clear on dark sky!)
-            VertexConsumer runeVc = buffer.getBuffer(ADDITIVE_LIGHT_RUNE_LAYER);
-            for (int i = 0; i < sats.length; i++) {
-                PalebornRetributionEntity.SatelliteCircle sc = sats[i];
-                float localAge = age - sc.igniteTick;
-                if (localAge <= 0f) continue;
-
-                float buildT = Mth.clamp(localAge / 24.0f, 0f, 1f);
-                float eased = 1.0f - (1.0f - buildT) * (1.0f - buildT);
-                float r = sc.radius * (0.45f + 0.55f * eased);
-                float rot = ((i & 1) == 0 ? 1f : -1f) * localAge * 0.022f + i * 0.7f;
-                float alpha = 0.95f * eased * canopyFade;
-
-                drawHorizontalRuneDisc(runeVc, mat, pose, sc.offsetX, sc.offsetY, sc.offsetZ, r, rot, alpha);
-            }
-
-            // Pass B: Batched additive bloom halos, Pause-3 lock-on cores, 10-shot muzzle spikes & Act-V tethers!
             VertexConsumer satBloomVc = buffer.getBuffer(ModRenderTypes.getAdditiveFlare());
 
             boolean inLockOn = age >= PalebornRetributionEntity.LOCKON_START_TICK
@@ -165,42 +140,46 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
                 float localAge = age - sc.igniteTick;
                 if (localAge <= 0f) continue;
 
-                float buildT = Mth.clamp(localAge / 22.0f, 0f, 1f);
-                float r = sc.radius * (0.50f + 0.50f * buildT);
+                float buildT = Mth.clamp(localAge / 24.0f, 0f, 1f);
+                float eased = 1.0f - (1.0f - buildT) * (1.0f - buildT);
+                float r = sc.radius * (0.50f + 0.50f * eased);
+                float outerRot = ((i & 1) == 0 ? 1f : -1f) * localAge * 0.020f + i * 0.7f;
+                float innerRot = -outerRot * 0.75f;
 
-                // Check if this circle is firing one of its 10 shots -> menacing crimson-white recoil flare + spike!
                 float shotFlare = 0f;
                 for (int s = 0; s < PalebornRetributionEntity.SHOTS_PER_SATELLITE; s++) {
                     float dt = Math.abs(age - sc.shotTicks[s]);
-                    if (dt < 6.0f) {
-                        shotFlare = Math.max(shotFlare, 1.0f - dt / 6.0f);
+                    if (dt < 4.5f) {
+                        shotFlare = Math.max(shotFlare, 1.0f - dt / 4.5f);
                     }
                 }
 
-                float haloW = Math.max(0.14f, r * 0.036f) * (1.0f + 0.9f * shotFlare + 0.35f * lockOnCharge);
-                float haloAlpha = (0.78f + 0.22f * shotFlare) * buildT * canopyFade;
-                drawHorizontalRing(satBloomVc, mat, sc.offsetX, sc.offsetY - 0.08f, sc.offsetZ, r, haloW,
-                        20, 1.0f, 0.80f - 0.22f * lockOnCharge + 0.18f * shotFlare,
-                        0.24f + 0.65f * shotFlare, haloAlpha);
+                // 100% smooth infinite-resolution 3D vector LIGHT circle (zero PNG pixelation at 18–33 block scale!)
+                float circleAlpha = (0.86f + 0.14f * shotFlare) * eased * canopyFade;
+                ProceduralMagicCircleGeometry.emitHorizontalCircleFast(
+                        satBloomVc, mat, ElementalMagicCircleType.LIGHT,
+                        sc.offsetX, sc.offsetY, sc.offsetZ,
+                        r, outerRot, innerRot, eased, circleAlpha);
 
-                // Pause 3 menacing glowing target-lock eye inside every circle before the barrage starts!
+                // Smooth ROUND radial lock-on glow inside every circle (never a square!)
                 if (lockOnCharge > 0.02f) {
                     float pulse = 0.85f + 0.25f * Mth.sin(age * 0.55f + i * 0.4f);
-                    drawHorizontalFlare(satBloomVc, mat, sc.offsetX, sc.offsetY - 0.15f, sc.offsetZ,
-                            r * 0.38f * lockOnCharge * pulse, 1.0f, 0.45f, 0.12f, 0.85f * lockOnCharge * canopyFade);
-                    drawHorizontalFlare(satBloomVc, mat, sc.offsetX, sc.offsetY - 0.18f, sc.offsetZ,
-                            r * 0.18f * lockOnCharge * pulse, 1.0f, 0.98f, 0.88f, 0.95f * lockOnCharge * canopyFade);
+                    drawCircularRadialGlow(satBloomVc, mat, sc.offsetX, sc.offsetY - 0.15f, sc.offsetZ,
+                            r * 0.42f * lockOnCharge * pulse, 12,
+                            1.0f, 0.98f, 0.88f, 0.95f * lockOnCharge * canopyFade,
+                            1.0f, 0.42f, 0.08f);
                 }
 
-                // Flashy downward muzzle spike & star-burst whenever this circle fires a lance!
+                // Smooth ROUND radial muzzle flash + downward spike when firing!
                 if (shotFlare > 0.04f) {
-                    drawHorizontalFlare(satBloomVc, mat, sc.offsetX, sc.offsetY - 0.16f, sc.offsetZ,
-                            r * 0.68f * shotFlare, 1.0f, 0.92f, 0.65f, 0.95f * shotFlare * canopyFade);
+                    drawCircularRadialGlow(satBloomVc, mat, sc.offsetX, sc.offsetY - 0.16f, sc.offsetZ,
+                            r * 0.62f * shotFlare, 12,
+                            1.0f, 0.99f, 0.90f, 0.95f * shotFlare * canopyFade,
+                            1.0f, 0.72f, 0.18f);
                     drawMuzzleSpike(satBloomVc, mat, sc.offsetX, sc.offsetY - 0.2f, sc.offsetZ,
-                            11.0f * shotFlare, 0.95f * shotFlare, 1.0f, 0.85f, 0.35f, 0.90f * shotFlare * canopyFade);
+                            12.0f * shotFlare, 0.95f * shotFlare, 1.0f, 0.85f, 0.35f, 0.90f * shotFlare * canopyFade);
                 }
 
-                // Act V: All 100 outer circles stream golden plasma tethers into the central gate core!
                 if (supercharging && (i % 2 == 0)) {
                     float silenceDim = age >= PalebornRetributionEntity.SILENCE_START_TICK
                             ? Mth.clamp((PalebornRetributionEntity.BEAM_FIRE_TICK - age) / 18.0f, 0.15f, 1.0f) : 1.0f;
@@ -211,7 +190,7 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
             }
         }
 
-        // ── Act V & VI: Great Convergence Implosion + Colossal 64-Block-Wide Judgment Beam! ──
+        // ── Act V & VI: Circular Solar Convergence + Low-Overdraw 60-Block Judgment Beam! ──
         VertexConsumer beamVc = buffer.getBuffer(ModRenderTypes.getAdditiveFlare());
 
         if (age >= PalebornRetributionEntity.CHARGE_START_TICK && age <= PalebornRetributionEntity.BEAM_END_TICK) {
@@ -221,15 +200,13 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
         if (age >= PalebornRetributionEntity.BEAM_FIRE_TICK && age <= PalebornRetributionEntity.BEAM_END_TICK) {
             float beamAge = age - PalebornRetributionEntity.BEAM_FIRE_TICK;
             float beamTotal = PalebornRetributionEntity.BEAM_END_TICK - PalebornRetributionEntity.BEAM_FIRE_TICK;
-            // Slam 100 blocks down in 4 ticks, roar at full 64-block width, then taper cleanly
-            float descendFrac = Mth.clamp(beamAge / 4.0f, 0f, 1f);
+            float descendFrac = Mth.clamp(beamAge / 5.0f, 0f, 1f);
             float widthScale = beamAge < 6f ? (0.35f + 0.65f * (beamAge / 6f))
                     : (beamAge > beamTotal - 20f ? Math.max(0f, (beamTotal - beamAge) / 20f) : 1.0f);
             widthScale *= (0.95f + 0.07f * Mth.sin(age * 1.4f));
 
-            float impactY = groundLocalY;
-            float dropBottomY = (groundLocalY - 75.0f) * descendFrac;
-            renderColossalJudgmentBeam(beamVc, mat, dropBottomY, impactY, descendFrac, widthScale, age);
+            float dropBottomY = (groundLocalY - 58.0f) * descendFrac;
+            renderColossalJudgmentBeam(beamVc, mat, dropBottomY, groundLocalY, descendFrac, widthScale, age);
         }
     }
 
@@ -237,65 +214,79 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
         float frac = PalebornRetributionEntity.getAscentFraction(age);
         float orbY = Mth.lerp(frac, groundLocalY + 0.35f, 0.0f);
 
-        // During Pause 1 (80 -> 108), pulse twice then implode tightly right before bursting at tick 108!
-        float scale = 1.0f;
+        float scale;
         if (age >= PalebornRetributionEntity.ASCENT_END_TICK) {
             float pauseAge = age - PalebornRetributionEntity.ASCENT_END_TICK;
             if (pauseAge < 20.0f) {
                 scale = 1.0f + 0.45f * Mth.sin(pauseAge * 0.55f);
             } else {
-                // Collapse to pinpoint right before opening the 184-block gate!
                 float collapseT = Mth.clamp((pauseAge - 20.0f) / 8.0f, 0f, 1f);
                 scale = 1.35f * (1.0f - 0.85f * collapseT);
             }
         } else {
-            scale = 0.75f + 0.25f * Mth.sin(age * 0.45f);
+            scale = 0.80f + 0.25f * Mth.sin(age * 0.45f);
         }
 
-        // Delicate rising light wake trailing behind the ascending particle while climbing
         if (age < PalebornRetributionEntity.ASCENT_END_TICK + 8) {
             float trailFade = age < PalebornRetributionEntity.ASCENT_END_TICK ? 1.0f
                     : Math.max(0f, 1.0f - (age - PalebornRetributionEntity.ASCENT_END_TICK) / 8.0f);
-            float trailLen = Math.min(16.0f, (orbY - groundLocalY)) * trailFade;
+            float trailLen = Math.min(18.0f, (orbY - groundLocalY)) * trailFade;
             if (trailLen > 0.2f) {
-                drawMuzzleSpike(vc, mat, 0f, orbY, 0f, trailLen, 0.36f * scale, 1.0f, 0.84f, 0.32f, 0.75f * trailFade);
-                drawMuzzleSpike(vc, mat, 0f, orbY, 0f, trailLen * 0.8f, 0.14f * scale, 1.0f, 0.99f, 0.92f, 0.95f * trailFade);
+                drawMuzzleSpike(vc, mat, 0f, orbY, 0f, trailLen, 0.40f * scale, 1.0f, 0.84f, 0.32f, 0.75f * trailFade);
+                drawMuzzleSpike(vc, mat, 0f, orbY, 0f, trailLen * 0.8f, 0.16f * scale, 1.0f, 0.99f, 0.92f, 0.95f * trailFade);
             }
         }
 
-        // Small, brilliant 3D celestial star-sparkle (readable all the way up to 100 blocks!)
-        float outerR = 1.35f * scale;
-        float coreR  = 0.52f * scale;
-        draw3DStarSpark(vc, mat, 0f, orbY, 0f, outerR, 0.22f * scale, 1.0f, 0.82f, 0.28f, 0.90f);
-        draw3DStarSpark(vc, mat, 0f, orbY, 0f, coreR,  0.14f * scale, 1.0f, 1.0f, 0.95f, 1.0f);
+        float outerR = 1.50f * scale;
+        float coreR  = 0.58f * scale;
+        draw3DStarSpark(vc, mat, 0f, orbY, 0f, outerR, 0.24f * scale, 1.0f, 0.82f, 0.28f, 0.90f);
+        draw3DStarSpark(vc, mat, 0f, orbY, 0f, coreR,  0.15f * scale, 1.0f, 1.0f, 0.95f, 1.0f);
     }
 
+    /**
+     * Smooth 28-segment circular radial solar singularity + delicate rotating celestial rays
+     * (100% round — replaces the old square quad flare!).
+     */
     private static void renderConvergenceSingularity(VertexConsumer vc, Matrix4f mat, float age) {
         if (age < PalebornRetributionEntity.BEAM_FIRE_TICK) {
-            // 3 colossal imploding golden rings pulling energy from r = 92 inward to 0
             float chargeAge = age - PalebornRetributionEntity.CHARGE_START_TICK;
             for (int rIdx = 0; rIdx < 3; rIdx++) {
-                float cycle = ((chargeAge * 0.032f) + rIdx / 3.0f) % 1.0f;
+                float cycle = ((chargeAge * 0.030f) + rIdx / 3.0f) % 1.0f;
                 float ringR = PalebornRetributionEntity.CENTRAL_GATE_RADIUS * (1.0f - cycle);
                 float alpha = Mth.sin(cycle * PI) * 0.85f;
-                drawHorizontalRing(vc, mat, 0f, -0.6f - rIdx * 0.2f, 0f, ringR, 0.9f,
+                drawHorizontalRing(vc, mat, 0f, -0.6f - rIdx * 0.2f, 0f, ringR, 0.95f,
                         40, 1.0f, 0.86f, 0.35f, alpha);
             }
 
-            // Swelling solar core that violently pinches down during the 0.9s Dead-Silence window (842 -> 860)
             float grow = Mth.clamp(chargeAge / 88.0f, 0f, 1f);
             float pinch = age >= PalebornRetributionEntity.SILENCE_START_TICK
-                    ? 1.0f - 0.78f * Mth.clamp((age - PalebornRetributionEntity.SILENCE_START_TICK) / 17.0f, 0f, 1f)
-                    : 1.0f + 0.12f * Mth.sin(age * 0.9f);
-            float flareSize = 26.0f * grow * pinch;
-            drawHorizontalFlare(vc, mat, 0f, -1.2f, 0f, flareSize, 1.0f, 0.72f, 0.18f, 0.85f);
-            drawHorizontalFlare(vc, mat, 0f, -1.3f, 0f, flareSize * 0.55f, 1.0f, 0.99f, 0.92f, 1.0f);
+                    ? 1.0f - 0.82f * Mth.clamp((age - PalebornRetributionEntity.SILENCE_START_TICK) / 17.0f, 0f, 1f)
+                    : 1.0f + 0.10f * Mth.sin(age * 0.85f);
+
+            float sunRadius = 30.0f * grow * pinch;
+            if (sunRadius > 0.3f) {
+                // Soft circular outer solar corona
+                drawCircularRadialGlow(vc, mat, 0f, -1.2f, 0f, sunRadius, 28,
+                        1.0f, 0.85f, 0.32f, 0.78f,
+                        1.0f, 0.42f, 0.06f);
+                // Blinding round white-hot inner solar disc
+                drawCircularRadialGlow(vc, mat, 0f, -1.35f, 0f, sunRadius * 0.48f, 24,
+                        1.0f, 1.0f, 0.96f, 1.0f,
+                        1.0f, 0.88f, 0.42f);
+                // Delicate 8-point celestial starburst spokes rotating slowly
+                drawRotatingStarSpokes(vc, mat, 0f, -1.4f, 0f, sunRadius * 1.25f, sunRadius * 0.055f,
+                        8, age * 0.03f, 1.0f, 0.96f, 0.78f, 0.72f * grow);
+            }
         } else {
             float fade = age > PalebornRetributionEntity.BEAM_END_TICK - 18
                     ? Mth.clamp((PalebornRetributionEntity.BEAM_END_TICK - age) / 18.0f, 0f, 1f) : 1.0f;
-            float pulse = 1.0f + 0.14f * Mth.sin(age * 1.1f);
-            drawHorizontalFlare(vc, mat, 0f, -1.0f, 0f, 38.0f * pulse, 1.0f, 0.76f, 0.22f, 0.88f * fade);
-            drawHorizontalFlare(vc, mat, 0f, -1.1f, 0f, 20.0f * pulse, 1.0f, 0.99f, 0.94f, 1.0f * fade);
+            float pulse = 1.0f + 0.10f * Mth.sin(age * 1.1f);
+            drawCircularRadialGlow(vc, mat, 0f, -1.0f, 0f, 40.0f * pulse, 28,
+                    1.0f, 0.85f, 0.30f, 0.82f * fade,
+                    1.0f, 0.42f, 0.08f);
+            drawCircularRadialGlow(vc, mat, 0f, -1.15f, 0f, 19.0f * pulse, 24,
+                    1.0f, 1.0f, 0.96f, 1.0f * fade,
+                    1.0f, 0.90f, 0.48f);
         }
     }
 
@@ -304,54 +295,91 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
                                                    float descendFrac, float widthScale, float age) {
         if (widthScale <= 0.01f) return;
 
-        // Colossal 64-block-wide 4-layer Judgment Pillar!
-        float outerR = 32.0f * widthScale;  // 64.0-block fierce crimson-gold atmospheric corona!
-        float midR   = 21.0f * widthScale;  // 42.0-block blazing solar-gold plasma wall!
-        float innerR = 13.0f * widthScale;  // 26.0-block incandescent amber-white sheath!
-        float coreR  =  7.5f * widthScale;  // 15.0-block blinding pure-white judgment core!
+        // 3 optimized concentric layers (cuts full-screen shader pixel overdraw while spanning 60 blocks wide!)
+        float outerR = 30.0f * widthScale;  // 60.0-block fierce crimson-gold corona
+        float midR   = 18.5f * widthScale;  // 37.0-block blazing solar-gold plasma wall
+        float coreR  =  8.5f * widthScale;  // 17.0-block blinding pure-white judgment core
 
-        drawVerticalCylinder(vc, mat, 0f, bottomY, outerR, 32, 1.0f, 0.42f, 0.08f, 0.28f);
-        drawVerticalCylinder(vc, mat, 0f, bottomY, midR,   28, 1.0f, 0.80f, 0.22f, 0.52f);
-        drawVerticalCylinder(vc, mat, 0f, bottomY, innerR, 24, 1.0f, 0.94f, 0.65f, 0.76f);
+        drawVerticalCylinder(vc, mat, 0f, bottomY, outerR, 26, 1.0f, 0.44f, 0.08f, 0.30f);
+        drawVerticalCylinder(vc, mat, 0f, bottomY, midR,   24, 1.0f, 0.84f, 0.28f, 0.62f);
         drawVerticalCylinder(vc, mat, 0f, bottomY, coreR,  20, 1.0f, 0.99f, 0.95f, 0.98f);
 
-        // 4 Counter-Rotating Spiraling Plasma Helixes (2 wide outer + 2 tight inner)
-        drawBeamHelixPair(vc, mat, bottomY, 24.5f * widthScale, 1.45f * widthScale, -age * 0.34f, 2.6f,
+        // 4 Counter-Rotating Spiraling Plasma Helixes
+        drawBeamHelixPair(vc, mat, bottomY, 23.0f * widthScale, 1.45f * widthScale, -age * 0.34f, 2.8f,
                 1.0f, 0.78f, 0.22f, 0.78f);
-        drawBeamHelixPair(vc, mat, bottomY, 15.5f * widthScale, 1.05f * widthScale,  age * 0.48f + 0.8f, 3.4f,
+        drawBeamHelixPair(vc, mat, bottomY, 14.0f * widthScale, 1.05f * widthScale,  age * 0.48f + 0.8f, 3.6f,
                 1.0f, 0.98f, 0.86f, 0.90f);
 
-        // Descending shockwave surges racing down the 100-block beam shaft!
+        // Descending shockwave surges racing down the 130-block beam shaft!
         for (int w = 0; w < 4; w++) {
             float waveFrac = ((age * 0.085f) + w * 0.25f) % 1.0f;
-            float wy = Mth.lerp(waveFrac, -2.0f, bottomY * 0.75f);
-            float wr = (23.0f + 9.0f * Mth.sin(waveFrac * PI)) * widthScale;
-            float wa = Mth.sin(waveFrac * PI) * 0.82f;
-            drawHorizontalRing(vc, mat, 0f, wy, 0f, wr, 1.35f * widthScale, 28, 1.0f, 0.95f, 0.72f, wa);
+            float wy = Mth.lerp(waveFrac, -2.0f, bottomY * 0.76f);
+            float wr = (22.0f + 8.5f * Mth.sin(waveFrac * PI)) * widthScale;
+            float wa = Mth.sin(waveFrac * PI) * 0.80f;
+            drawHorizontalRing(vc, mat, 0f, wy, 0f, wr, 1.35f * widthScale, 24, 1.0f, 0.95f, 0.72f, wa);
         }
 
-        // Crackling jagged golden-white lightning bolts arcing down the outside of the pillar!
+        // Crackling golden-white lightning arcs
         int boltSeed = ((int) (age * 0.7f)) * 31;
-        for (int b = 0; b < 5; b++) {
-            drawCracklingBeamLightning(vc, mat, bottomY * 0.72f, 26.0f * widthScale, boltSeed + b * 97, widthScale);
+        for (int b = 0; b < 4; b++) {
+            drawCracklingBeamLightning(vc, mat, bottomY * 0.74f, 24.5f * widthScale, boltSeed + b * 97, widthScale);
         }
 
-        // Colossal 76-block Ground Scouring Flare & Shockwave Churn at impact level!
+        // Circular ground scouring glow & shockwave ring at impact level!
         if (descendFrac >= 0.95f) {
-            float churn = 1.0f + 0.12f * Mth.sin(age * 1.9f);
-            drawHorizontalFlare(vc, mat, 0f, groundLocalY + 0.8f, 0f,
-                    54.0f * widthScale * churn, 1.0f, 0.65f, 0.14f, 0.75f);
-            drawHorizontalFlare(vc, mat, 0f, groundLocalY + 1.2f, 0f,
-                    28.0f * widthScale * churn, 1.0f, 0.99f, 0.92f, 0.98f);
+            float churn = 1.0f + 0.10f * Mth.sin(age * 1.9f);
+            drawCircularRadialGlow(vc, mat, 0f, groundLocalY + 1.0f, 0f,
+                    52.0f * widthScale * churn, 28,
+                    1.0f, 0.98f, 0.90f, 0.92f,
+                    1.0f, 0.55f, 0.10f);
             drawHorizontalRing(vc, mat, 0f, groundLocalY + 1.5f, 0f,
-                    38.0f * widthScale * churn, 2.8f * widthScale, 36, 1.0f, 0.88f, 0.42f, 0.88f);
+                    38.0f * widthScale * churn, 2.6f * widthScale, 32, 1.0f, 0.88f, 0.42f, 0.88f);
+        }
+    }
+
+    /**
+     * True circular radial glow disc (triangle-strip-as-quads fan with center at coreAlpha
+     * feathering smoothly to 0.0 alpha around a multi-segment circle — zero square corners!).
+     */
+    private static void drawCircularRadialGlow(VertexConsumer vc, Matrix4f mat,
+                                               float cx, float cy, float cz,
+                                               float radius, int segs,
+                                               float coreR, float coreG, float coreB, float coreA,
+                                               float rimR, float rimG, float rimB) {
+        if (radius <= 0.02f || coreA <= 0.005f) return;
+        for (int i = 0; i < segs; i++) {
+            float a0 = (TWO_PI * i) / segs;
+            float a1 = (TWO_PI * (i + 1)) / segs;
+            float x0 = cx + Mth.cos(a0) * radius, z0 = cz + Mth.sin(a0) * radius;
+            float x1 = cx + Mth.cos(a1) * radius, z1 = cz + Mth.sin(a1) * radius;
+
+            vc.addVertex(mat, cx, cy, cz).setColor(coreR, coreG, coreB, coreA);
+            vc.addVertex(mat, cx, cy, cz).setColor(coreR, coreG, coreB, coreA);
+            vc.addVertex(mat, x1, cy, z1).setColor(rimR, rimG, rimB, 0.0f);
+            vc.addVertex(mat, x0, cy, z0).setColor(rimR, rimG, rimB, 0.0f);
+        }
+    }
+
+    private static void drawRotatingStarSpokes(VertexConsumer vc, Matrix4f mat,
+                                               float cx, float cy, float cz,
+                                               float rayLen, float halfW, int spokePairs, float baseRot,
+                                               float r, float g, float b, float a) {
+        for (int i = 0; i < spokePairs; i++) {
+            float ang = baseRot + (PI * i) / spokePairs;
+            float dx = Mth.cos(ang), dz = Mth.sin(ang);
+            float px = -dz * halfW, pz = dx * halfW;
+
+            vc.addVertex(mat, cx + dx * rayLen, cy, cz + dz * rayLen).setColor(r, g, b, 0.0f);
+            vc.addVertex(mat, cx + px,          cy, cz + pz         ).setColor(r, g, b, a);
+            vc.addVertex(mat, cx - dx * rayLen, cy, cz - dz * rayLen).setColor(r, g, b, 0.0f);
+            vc.addVertex(mat, cx - px,          cy, cz - pz         ).setColor(r, g, b, a);
         }
     }
 
     private static void drawBeamHelixPair(VertexConsumer vc, Matrix4f mat, float bottomY,
                                           float helixR, float ribbonW, float basePhase, float turns,
                                           float r, float g, float b, float a) {
-        int steps = 34;
+        int steps = 32;
         for (int h = 0; h < 2; h++) {
             float phase = basePhase + h * PI;
             for (int s = 0; s < steps; s++) {
@@ -375,7 +403,7 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
 
     private static void drawCracklingBeamLightning(VertexConsumer vc, Matrix4f mat, float bottomY,
                                                    float baseRadius, int seed, float widthScale) {
-        int segments = 12;
+        int segments = 10;
         float baseAngle = (seed * 0.6180339f) * TWO_PI;
         float prevX = Mth.cos(baseAngle) * baseRadius;
         float prevY = 0f;
@@ -408,7 +436,6 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
     private static void draw3DStarSpark(VertexConsumer vc, Matrix4f mat,
                                         float cx, float cy, float cz, float arm, float thick,
                                         float r, float g, float b, float a) {
-        // Vertical ray
         vc.addVertex(mat, cx, cy + arm * 1.4f, cz).setColor(r, g, b, 0.0f);
         vc.addVertex(mat, cx + thick, cy, cz).setColor(r, g, b, a);
         vc.addVertex(mat, cx, cy - arm * 1.4f, cz).setColor(r, g, b, 0.0f);
@@ -419,7 +446,6 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
         vc.addVertex(mat, cx, cy - arm * 1.4f, cz).setColor(r, g, b, 0.0f);
         vc.addVertex(mat, cx, cy, cz - thick).setColor(r, g, b, a);
 
-        // Horizontal X/Z rays
         vc.addVertex(mat, cx + arm, cy, cz).setColor(r, g, b, 0.0f);
         vc.addVertex(mat, cx, cy + thick, cz).setColor(r, g, b, a);
         vc.addVertex(mat, cx - arm, cy, cz).setColor(r, g, b, 0.0f);
@@ -491,19 +517,6 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
             vc.addVertex(mat, cx + c1 * rOut, cy, cz + s1 * rOut).setColor(r, g, b, a * 0.45f);
             vc.addVertex(mat, cx + c1 * rIn,  cy, cz + s1 * rIn).setColor(r, g, b, a);
         }
-    }
-
-    private static void drawHorizontalFlare(VertexConsumer vc, Matrix4f mat, float cx, float cy, float cz,
-                                            float size, float r, float g, float b, float a) {
-        vc.addVertex(mat, cx + size, cy, cz).setColor(r, g, b, 0.0f);
-        vc.addVertex(mat, cx, cy, cz + size).setColor(r, g, b, a);
-        vc.addVertex(mat, cx - size, cy, cz).setColor(r, g, b, 0.0f);
-        vc.addVertex(mat, cx, cy, cz - size).setColor(r, g, b, a);
-
-        vc.addVertex(mat, cx, cy, cz + size).setColor(r, g, b, 0.0f);
-        vc.addVertex(mat, cx + size, cy, cz).setColor(r, g, b, a);
-        vc.addVertex(mat, cx, cy, cz - size).setColor(r, g, b, 0.0f);
-        vc.addVertex(mat, cx - size, cy, cz).setColor(r, g, b, a);
     }
 
     private static void drawEnergyTether(VertexConsumer vc, Matrix4f mat,

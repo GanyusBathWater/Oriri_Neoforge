@@ -188,6 +188,7 @@ public final class ElementInit {
         ItemElementRegistry.setElement(ModItems.DRAGON_IRON_ARROW.get(), Element.TRUE_DAMAGE);
         ItemElementRegistry.setElement(ModItems.FROST_ARROW.get(), Element.WATER);
         ItemElementRegistry.setElement(ModItems.COPPER_ARROW.get(), Element.EARTH);
+        ItemElementRegistry.setElement(ModItems.SONIC_ARROW.get(), Element.DARKNESS);
         ItemElementRegistry.setElement(ModItems.WOOD_SCYTHE.get(), Element.NATURE);
         ItemElementRegistry.setElement(ModItems.STONE_SCYTHE.get(), Element.EARTH);
         ItemElementRegistry.setElement(ModItems.IRON_SCYTHE.get(), Element.EARTH);

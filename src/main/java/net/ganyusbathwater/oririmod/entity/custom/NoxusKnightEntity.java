@@ -82,10 +82,10 @@ public class NoxusKnightEntity extends Monster {
         this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, true));
         this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 0, true, false, 
             (entity) -> {
-                // Target monsters but ignore other noxus mobs
-                return entity instanceof Monster 
-                    && !entity.getType().is(NOXUS_MOBS)
-                    && !entity.getPersistentData().getBoolean("IsNoxusMob");
+                // Target monsters (excluding Demi-Humans & Noxus) and non-Noxus Machines
+                return !net.ganyusbathwater.oririmod.util.ModTags.Entities.isNoxus(entity)
+                    && (net.ganyusbathwater.oririmod.util.ModTags.Entities.isMonster(entity)
+                        || net.ganyusbathwater.oririmod.util.ModTags.Entities.isMachine(entity));
             }
         ));
     }

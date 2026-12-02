@@ -53,7 +53,7 @@ import software.bernie.geckolib.util.GeckoLibUtil;
  * right_leg_fin)
  * used by the renderer to spawn dripping water particles
  */
-public class MermaidEntity extends Monster implements GeoEntity, IElementalEntity {
+public class MermaidEntity extends net.minecraft.world.entity.PathfinderMob implements GeoEntity, IElementalEntity {
 
     // ── Attack type constants ──────────────────────────────────────────────
     public static final int ATTACK_NONE = 0;

@@ -134,7 +134,7 @@ public class SilentNereidEntity extends MermaidEntity {
                 .add(Attributes.KNOCKBACK_RESISTANCE, 0.1D);
     }
 
-    public static boolean checkSilentNereidSpawnRules(EntityType<? extends Monster> type,
+    public static boolean checkSilentNereidSpawnRules(EntityType<? extends net.minecraft.world.entity.Mob> type,
             ServerLevelAccessor level,
             MobSpawnType spawnType,
             BlockPos pos,

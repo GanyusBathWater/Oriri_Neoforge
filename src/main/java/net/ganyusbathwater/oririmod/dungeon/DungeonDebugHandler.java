@@ -45,6 +45,13 @@ public final class DungeonDebugHandler {
         ServerLevel level = sp.serverLevel();
         DungeonManager manager = DungeonManager.get(level);
         DungeonInstance instance = manager.getInstanceForPlayer(sp.getUUID());
+        if (instance == null && level.dimension().location().getPath().startsWith("dungeon_")) {
+            DungeonInstance found = manager.findInstanceForPosition(level, sp.blockPosition());
+            if (found != null) {
+                manager.bindHiddenPlayer(sp.getUUID(), found);
+                instance = found;
+            }
+        }
 
         if (instance == null) {
             OpenDungeonSkipperScreenPayload payload = new OpenDungeonSkipperScreenPayload(
@@ -123,6 +130,13 @@ public final class DungeonDebugHandler {
         ServerLevel level = sp.serverLevel();
         DungeonManager manager = DungeonManager.get(level);
         DungeonInstance instance = manager.getInstanceForPlayer(sp.getUUID());
+        if (instance == null && level.dimension().location().getPath().startsWith("dungeon_")) {
+            DungeonInstance found = manager.findInstanceForPosition(level, sp.blockPosition());
+            if (found != null) {
+                manager.bindHiddenPlayer(sp.getUUID(), found);
+                instance = found;
+            }
+        }
         String action = payload.action();
 
         if ("TOGGLE_NEXT_SECRETS".equals(action)) {
@@ -257,7 +271,7 @@ public final class DungeonDebugHandler {
                 boolean next = !instance.isInfiniteLives();
                 instance.setInfiniteLives(next);
                 if (next) {
-                    for (UUID pId : instance.getPlayers()) {
+                    for (UUID pId : instance.getParticipantPlayers()) {
                         instance.setPlayerLives(pId, 3);
                         ServerPlayer member = level.getServer().getPlayerList().getPlayer(pId);
                         if (member != null) {
@@ -469,6 +483,10 @@ public final class DungeonDebugHandler {
         sp.sendSystemMessage(Component.literal("§6§m━━━━━━━━━━§r §6§l[Dungeon Diagnostics]§r §6§m━━━━━━━━━━"));
         sp.sendSystemMessage(Component.literal("§7Dungeon ID: §f" + instance.getDungeonId()
                 + " §7| Origin: §f[" + instance.getOrigin().toShortString() + "]"));
+        sp.sendSystemMessage(Component.literal("§7Active Players: §a" + instance.getActivePlayerCount()
+                + " §7(Alive: §a" + instance.getAlivePlayers().size()
+                + "§7, Hidden Observers: §b" + instance.getHiddenPlayers().size()
+                + "§7) | Your Role: " + (instance.isHidden(sp.getUUID()) ? "§bHidden Observer" : "§aActive Participant")));
         sp.sendSystemMessage(Component.literal("§7Stage Index: §e" + (instance.getCurrentStageIndex() + 1) + " / " + defs.size()
                 + " §7| Active Respawn: §b" + (respawn != null ? "[" + respawn.toShortString() + "]" : "NONE")));
         sp.sendSystemMessage(Component.literal("§7Secrets Summary: " + buildSecretsStatusSummary(level, instance)

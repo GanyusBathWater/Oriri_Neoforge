@@ -77,11 +77,33 @@ public class EyeOfDesolationEntity extends Monster implements GeoEntity {
     @Override
     protected void registerGoals() {
         // No movement goals. Target selector only.
-        // Ignore creative/spectator players. Visibility check disabled for stationary turret stability.
-        this.targetSelector.addGoal(1, new NearestAttackableTargetGoal<>(this, Player.class, false,
+        // Same attack pattern as Noxus mobs: ignore own faction (Machines) unless a summon attacks it,
+        // otherwise attack players and all other living entities.
+        this.targetSelector.addGoal(1, new net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal(this));
+        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Player.class, false,
                 p -> p instanceof Player player && !player.isCreative() && !player.isSpectator()));
-        this.targetSelector.addGoal(2, new NearestAttackableTargetGoal<>(this, Mob.class, false,
-                mob -> !(mob instanceof EyeOfDesolationEntity) && mob.isAlive()));
+        this.targetSelector.addGoal(3, new NearestAttackableTargetGoal<>(this, LivingEntity.class, 0, false, false,
+                target -> target != this && target.isAlive() && isValidMachineTarget(target)));
+    }
+
+    private boolean isValidMachineTarget(LivingEntity target) {
+        if (target instanceof Player p) {
+            return !p.isCreative() && !p.isSpectator();
+        }
+        if (net.ganyusbathwater.oririmod.util.ModTags.Entities.isMachine(target)) {
+            return target.getPersistentData().getBoolean("OririSummoned")
+                    && (this.getLastHurtByMob() == target
+                    || (target instanceof Mob tm && tm.getTarget() == this));
+        }
+        return true;
+    }
+
+    @Override
+    public boolean canAttack(LivingEntity target) {
+        if (!isValidMachineTarget(target)) {
+            return false;
+        }
+        return super.canAttack(target);
     }
 
     // ─── Tick ─────────────────────────────────────────────────────────────────
