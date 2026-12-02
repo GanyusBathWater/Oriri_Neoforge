@@ -134,7 +134,17 @@ public class ClientEvents {
         int textY = y + (size / 2) - 4;
         gui.drawString(mc.font, Component.literal(manaText), textX, textY, 0xFFFFFF, true);
 
-        // ── Eye of the Storm: Blinding Blizzard Overlay ──
+        // ── Cold Aura & Eye of the Storm Frost Vignette + Blizzard Overlay ──
+        var coldAuraInst = player.getEffect(net.ganyusbathwater.oririmod.effect.ModEffects.COLD_AURA_EFFECT);
+        float coldAuraAlpha = 0.0f;
+        if (coldAuraInst != null) {
+            int stacks = coldAuraInst.getAmplifier() + 1; // 1..13 (amp 0..12)
+            coldAuraAlpha = Math.min(0.92f, 0.08f + stacks * 0.07f);
+            if (stacks >= 10) {
+                coldAuraAlpha = Math.min(0.95f, coldAuraAlpha + (float) (Math.sin(player.level().getGameTime() * 0.15) * 0.05f));
+            }
+        }
+
         long lastBlizz = player.getPersistentData().getLong("LastBlizzardTick");
         long lastSafeZn = player.getPersistentData().getLong("LastBlizzardSafeZoneTick");
         long gameTime = player.level().getGameTime();
@@ -142,7 +152,7 @@ public class ClientEvents {
         boolean isSafe = (gameTime - lastSafeZn <= 2);
         boolean isExp = (gameTime - lastBlizz <= 2);
 
-        if (isExp || isSafe) {
+        if (isExp || isSafe || coldAuraAlpha > 0.01f) {
             int width = mc.getWindow().getGuiScaledWidth();
             int height = mc.getWindow().getGuiScaledHeight();
 
@@ -151,7 +161,8 @@ public class ClientEvents {
 
             // 1. Dynamic Frost Vignette along screen borders (Powder Snow Outline)
             net.minecraft.resources.ResourceLocation FROST_OUTLINE = net.minecraft.resources.ResourceLocation.withDefaultNamespace("textures/misc/powder_snow_outline.png");
-            float frostAlpha = isExp ? 0.85f : 0.20f;
+            float blizzFrostAlpha = isExp ? 0.85f : (isSafe ? 0.20f : 0.0f);
+            float frostAlpha = Math.max(blizzFrostAlpha, coldAuraAlpha);
             com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, frostAlpha);
             gui.blit(FROST_OUTLINE, 0, 0, 0, 0, width, height, width, height);
 
@@ -168,34 +179,36 @@ public class ClientEvents {
             }
 
             // 3. Dual-Layer Parallax Howling Blizzard Flurries
-            net.minecraft.resources.ResourceLocation SNOW_TEX = net.minecraft.resources.ResourceLocation.withDefaultNamespace("textures/environment/snow.png");
-            int texSize = 512;
+            if (isExp || isSafe) {
+                net.minecraft.resources.ResourceLocation SNOW_TEX = net.minecraft.resources.ResourceLocation.withDefaultNamespace("textures/environment/snow.png");
+                int texSize = 512;
 
-            // Layer 1: Fast Whipping Diagonal Blizzard Streaks
-            float windAlpha = isExp ? 0.70f : 0.15f;
-            com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, windAlpha);
-            int speedH1 = isExp ? 28 : 6;
-            int speedV1 = isExp ? 22 : 8;
-            int uOffset1 = (int) ((gameTime * speedH1) % texSize);
-            int vOffset1 = (int) ((gameTime * speedV1) % texSize);
-
-            for (int sx = -texSize; sx < width + texSize; sx += texSize) {
-                for (int sy = -texSize; sy < height + texSize; sy += texSize) {
-                    gui.blit(SNOW_TEX, sx + (uOffset1 % texSize), sy + (vOffset1 % texSize), 0, 0, texSize, texSize, texSize, texSize);
-                }
-            }
-
-            // Layer 2: Swirling Depth Flurry with opposite lateral drift
-            if (isExp) {
-                com.mojang.blaze3d.systems.RenderSystem.setShaderColor(0.9f, 0.95f, 1.0f, 0.40f);
-                int speedH2 = -16;
-                int speedV2 = 30;
-                int uOffset2 = (int) ((gameTime * speedH2) % texSize);
-                int vOffset2 = (int) ((gameTime * speedV2) % texSize);
+                // Layer 1: Fast Whipping Diagonal Blizzard Streaks
+                float windAlpha = isExp ? 0.70f : 0.15f;
+                com.mojang.blaze3d.systems.RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, windAlpha);
+                int speedH1 = isExp ? 28 : 6;
+                int speedV1 = isExp ? 22 : 8;
+                int uOffset1 = (int) ((gameTime * speedH1) % texSize);
+                int vOffset1 = (int) ((gameTime * speedV1) % texSize);
 
                 for (int sx = -texSize; sx < width + texSize; sx += texSize) {
                     for (int sy = -texSize; sy < height + texSize; sy += texSize) {
-                        gui.blit(SNOW_TEX, sx + (uOffset2 % texSize), sy + (vOffset2 % texSize), 0, 0, texSize, texSize, texSize, texSize);
+                        gui.blit(SNOW_TEX, sx + (uOffset1 % texSize), sy + (vOffset1 % texSize), 0, 0, texSize, texSize, texSize, texSize);
+                    }
+                }
+
+                // Layer 2: Swirling Depth Flurry with opposite lateral drift
+                if (isExp) {
+                    com.mojang.blaze3d.systems.RenderSystem.setShaderColor(0.9f, 0.95f, 1.0f, 0.40f);
+                    int speedH2 = -16;
+                    int speedV2 = 30;
+                    int uOffset2 = (int) ((gameTime * speedH2) % texSize);
+                    int vOffset2 = (int) ((gameTime * speedV2) % texSize);
+
+                    for (int sx = -texSize; sx < width + texSize; sx += texSize) {
+                        for (int sy = -texSize; sy < height + texSize; sy += texSize) {
+                            gui.blit(SNOW_TEX, sx + (uOffset2 % texSize), sy + (vOffset2 % texSize), 0, 0, texSize, texSize, texSize, texSize);
+                        }
                     }
                 }
             }

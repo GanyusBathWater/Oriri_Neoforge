@@ -39,7 +39,8 @@ public abstract class ServerPlayerGameModeMixin {
             ForcefieldProtectionContext.pushEmitterBreak(pos);
             oririmod$DESTROY_AUTH_MODE.set(2);
         } else {
-            oririmod$DESTROY_AUTH_MODE.set(0);
+            ForcefieldProtectionContext.pushPlayerAction();
+            oririmod$DESTROY_AUTH_MODE.set(3);
         }
     }
 
@@ -51,6 +52,8 @@ public abstract class ServerPlayerGameModeMixin {
             ForcefieldProtectionContext.popCreative();
         } else if (mode == 2) {
             ForcefieldProtectionContext.popEmitterBreak();
+        } else if (mode == 3) {
+            ForcefieldProtectionContext.popPlayerAction();
         }
     }
 
@@ -61,6 +64,8 @@ public abstract class ServerPlayerGameModeMixin {
     ) {
         if (player.isCreative()) {
             ForcefieldProtectionContext.pushCreative();
+        } else {
+            ForcefieldProtectionContext.pushPlayerAction();
         }
     }
 
@@ -71,6 +76,8 @@ public abstract class ServerPlayerGameModeMixin {
     ) {
         if (player.isCreative()) {
             ForcefieldProtectionContext.popCreative();
+        } else {
+            ForcefieldProtectionContext.popPlayerAction();
         }
     }
 

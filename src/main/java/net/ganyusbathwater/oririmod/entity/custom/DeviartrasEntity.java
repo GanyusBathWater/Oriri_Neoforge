@@ -84,6 +84,9 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
     /** Health fraction [0,1] — synced for HUD rendering. */
     public static final EntityDataAccessor<Float> DATA_HEALTH_SYNC =
             SynchedEntityData.defineId(DeviartrasEntity.class, EntityDataSerializers.FLOAT);
+    /** Bitmask for client-side VFX: 1=Phase2, 2=DefensiveThorns, 4=NaturesApostle, 8=Defeated. */
+    private static final EntityDataAccessor<Integer> DATA_VISUAL_FLAGS =
+            SynchedEntityData.defineId(DeviartrasEntity.class, EntityDataSerializers.INT);
 
     // ── GeckoLib ──────────────────────────────────────────────────────────────
     private final AnimatableInstanceCache animCache = GeckoLibUtil.createInstanceCache(this);
@@ -103,6 +106,7 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
     // ── Phase & defeat state ───────────────────────────────────────────────────
     private boolean isPhase2      = false;
     private boolean isDefeated    = false;
+    private final java.util.List<java.util.UUID> summonedMobUuids = new java.util.ArrayList<>();
     /**
      * Counts ticks since defeat was triggered.
      *
@@ -169,6 +173,7 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
         super.defineSynchedData(builder);
         builder.define(DATA_ATTACK_TYPE,  ATTACK_NONE);
         builder.define(DATA_HEALTH_SYNC,  1.0f);
+        builder.define(DATA_VISUAL_FLAGS, 0);
     }
 
     // ── AI ────────────────────────────────────────────────────────────────────
@@ -216,6 +221,14 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
             float maxHp = (float) this.getAttributeValue(Attributes.MAX_HEALTH);
             float fraction = this.getHealth() / maxHp;
             this.entityData.set(DATA_HEALTH_SYNC, fraction);
+
+            int flags = (isPhase2 ? 1 : 0)
+                    | (defensiveThornsTimer > 0 ? 2 : 0)
+                    | (naturesApostleTimer > 0 ? 4 : 0)
+                    | (isDefeated ? 8 : 0);
+            if (this.entityData.get(DATA_VISUAL_FLAGS) != flags) {
+                this.entityData.set(DATA_VISUAL_FLAGS, flags);
+            }
 
             // ── Phase 2 trigger ───────────────────────────────────────────────
             if (!isDefeated && !isPhase2 && this.getHealth() <= 300.0f) {
@@ -548,6 +561,9 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
         this.setAttackType(ATTACK_NONE);
         // Step 1: play the defeat animation (40 t)
         triggerAnim("death_controller", "deviartras_defeat");
+        if (this.level() instanceof ServerLevel sl) {
+            IOririBoss.despawnSummonedMobs(sl, this, summonedMobUuids);
+        }
     }
 
     /**
@@ -572,6 +588,9 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
             if (!lootDropped) {
                 lootDropped = true;
                 dropDeviartrasLoot();
+            }
+            if (this.level() instanceof ServerLevel sl) {
+                IOririBoss.despawnSummonedMobs(sl, this, summonedMobUuids);
             }
             this.discard();
         }
@@ -628,6 +647,7 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
             fairy.setOwner(this);
             fairy.getPersistentData().putBoolean("IsNoxusMob", true);
             serverLevel.addFreshEntity(fairy);
+            IOririBoss.trackSummonedMob(this, fairy, summonedMobUuids);
             NetworkHandler.sendElementalCircle(
                     serverLevel, new net.minecraft.world.phys.Vec3(fairy.getX(), this.getY() + 0.08, fairy.getZ()),
                     new net.minecraft.world.phys.Vec3(0, 1, 0),
@@ -671,6 +691,7 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
             turret.setPos(candidate.getX() + 0.5, candidate.getY(), candidate.getZ() + 0.5);
             turret.getPersistentData().putBoolean("IsNoxusMob", true);
             serverLevel.addFreshEntity(turret);
+            IOririBoss.trackSummonedMob(this, turret, summonedMobUuids);
 
             NetworkHandler.sendElementalCircle(
                     serverLevel,
@@ -711,6 +732,7 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
             eye.setPos(candidate.getX() + 0.5, candidate.getY(), candidate.getZ() + 0.5);
             eye.getPersistentData().putBoolean("IsNoxusMob", true);
             serverLevel.addFreshEntity(eye);
+            IOririBoss.trackSummonedMob(this, eye, summonedMobUuids);
 
             NetworkHandler.sendElementalCircle(
                     serverLevel,
@@ -719,6 +741,13 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
                     net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
                     net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
                     1.75f, 45, 12);
+            NetworkHandler.sendElementalCircle(
+                    serverLevel,
+                    new net.minecraft.world.phys.Vec3(candidate.getX() + 0.5, candidate.getY() + 1.15, candidate.getZ() + 0.5),
+                    new net.minecraft.world.phys.Vec3(this.getX() - (candidate.getX() + 0.5), 0.0, this.getZ() - (candidate.getZ() + 0.5)),
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
+                    1.15f, 36, 10);
             serverLevel.sendParticles(net.minecraft.core.particles.ParticleTypes.SPORE_BLOSSOM_AIR,
                     candidate.getX() + 0.5, candidate.getY() + 0.8, candidate.getZ() + 0.5, 12, 0.5, 0.5, 0.5, 0.02);
         }
@@ -728,8 +757,10 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
     public int  getAttackType()        { return this.entityData.get(DATA_ATTACK_TYPE); }
     public void setAttackType(int type){ this.entityData.set(DATA_ATTACK_TYPE, type); }
     public float getHealthFraction()   { return this.entityData.get(DATA_HEALTH_SYNC); }
-    public boolean isPhase2()          { return isPhase2; }
-    public boolean isDefeated()        { return isDefeated; }
+    public boolean isPhase2()          { return isPhase2 || (this.entityData.get(DATA_VISUAL_FLAGS) & 1) != 0; }
+    public boolean isDefensiveThornsActive() { return defensiveThornsTimer > 0 || (this.entityData.get(DATA_VISUAL_FLAGS) & 2) != 0; }
+    public boolean isNaturesApostleActive()  { return naturesApostleTimer > 0 || (this.entityData.get(DATA_VISUAL_FLAGS) & 4) != 0; }
+    public boolean isDefeated()        { return isDefeated || (this.entityData.get(DATA_VISUAL_FLAGS) & 8) != 0; }
 
     /** Suppress all AI goals while the defeat sequence is running. */
     @Override
@@ -765,6 +796,7 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
         tag.putInt("NaturesApostleTimer", naturesApostleTimer);
         tag.putInt("DefensiveThornsTimer", defensiveThornsTimer);
         tag.putInt("DefensiveThornsCooldown", defensiveThornsCooldown);
+        IOririBoss.saveSummonedMobs(tag, summonedMobUuids);
     }
 
     @Override
@@ -783,6 +815,7 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
         naturesApostleTimer       = tag.getInt("NaturesApostleTimer");
         defensiveThornsTimer      = tag.getInt("DefensiveThornsTimer");
         defensiveThornsCooldown   = tag.getInt("DefensiveThornsCooldown");
+        IOririBoss.loadSummonedMobs(tag, summonedMobUuids);
     }
 
     // ── GeckoLib ──────────────────────────────────────────────────────────────

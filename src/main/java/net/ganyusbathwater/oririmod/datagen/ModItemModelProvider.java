@@ -65,6 +65,8 @@ public class ModItemModelProvider extends ItemModelProvider {
                                 .texture("layer0", modLoc("item/fog_source"));
                 withExistingParent(ModBlocks.VOLUME_FOG_SOURCE.getId().getPath(), mcLoc("item/generated"))
                                 .texture("layer0", modLoc("item/volume_fog_source"));
+                withExistingParent(ModBlocks.DENSE_FOG_SOURCE.getId().getPath(), mcLoc("item/generated"))
+                                .texture("layer0", modLoc("item/dense_fog_source"));
                 simpleBlockItem(ModBlocks.ELDER_LOG_BLOCK.get());
                 simpleBlockItem(ModBlocks.STRIPPED_ELDER_LOG_BLOCK.get());
                 simpleBlockItem(ModBlocks.CRACKED_ELDER_LOG_BLOCK.get());
@@ -641,6 +643,7 @@ public class ModItemModelProvider extends ItemModelProvider {
                 applyGeoItemTransforms(ModBlocks.REPELLENT_FORCEFIELD_EMITTER.getId().getPath());
                 applyGeoItemTransforms(ModBlocks.ATTRACTING_FORCEFIELD_EMITTER.getId().getPath());
                 applyGeoItemTransforms(ModBlocks.PROTECTION_FORCEFIELD_EMITTER.getId().getPath());
+                applyGeoItemTransforms(ModBlocks.ANTI_GRIEF_FORCEFIELD_EMITTER.getId().getPath());
                 applyGeoItemTransforms(ModBlocks.MODIFIER_FORCEFIELD_EMITTER.getId().getPath());
 
                 withExistingParent(ModBlocks.TELEPORTER_BLOCK.getId().getPath(), mcLoc("block/iron_block"));

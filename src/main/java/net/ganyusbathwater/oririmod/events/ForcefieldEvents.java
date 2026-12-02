@@ -29,7 +29,7 @@ public class ForcefieldEvents {
 
     @SubscribeEvent
     public static void onPositionCheck(MobSpawnEvent.PositionCheck event) {
-        if (event.getLevel() instanceof Level level) {
+        if (event.getLevel() instanceof Level level && !level.dimension().location().getPath().startsWith("dungeon_")) {
             if (ForcefieldEmitterBlockEntity.isAttractingNearby(level, event.getEntity().blockPosition())) {
                 event.setResult(MobSpawnEvent.PositionCheck.Result.SUCCEED);
             }
@@ -46,8 +46,8 @@ public class ForcefieldEvents {
         if (level.getBlockState(pos).getBlock() instanceof ForcefieldEmitterBlock) {
             return;
         }
-        // Prevent punching out fire / dragon eggs / starting breaks inside a protection field
-        if (ForcefieldEmitterBlockEntity.isProtectionNearby(level, pos)) {
+        // Prevent punching out fire / dragon eggs / starting breaks inside a full protection field
+        if (ForcefieldEmitterBlockEntity.isFullProtectionNearby(level, pos)) {
             event.setCanceled(true);
         }
     }
@@ -61,7 +61,7 @@ public class ForcefieldEvents {
             if (event.getState().getBlock() instanceof ForcefieldEmitterBlock) {
                 return;
             }
-            if (ForcefieldEmitterBlockEntity.isProtectionNearby(level, event.getPos())) {
+            if (ForcefieldEmitterBlockEntity.isFullProtectionNearby(level, event.getPos())) {
                 event.setCanceled(true);
             }
         }
@@ -71,12 +71,16 @@ public class ForcefieldEvents {
     public static void onBlockPlace(BlockEvent.EntityPlaceEvent event) {
         if (!(event.getLevel() instanceof Level level)) return;
         Entity placer = event.getEntity();
-        if (placer instanceof Player player && player.isCreative()) {
+        if (placer instanceof Player player) {
+            if (player.isCreative()) return;
+            BlockPos excludeSelf = (event.getPlacedBlock().getBlock() instanceof ForcefieldEmitterBlock) ? event.getPos() : null;
+            if (ForcefieldEmitterBlockEntity.isFullProtectionNearby(level, event.getPos(), excludeSelf)) {
+                event.setCanceled(true);
+            }
             return;
         }
 
-        // Allow placing a new ForcefieldEmitterBlock ONLY when no OTHER protection emitter covers pos.
-        // Blocks all other placements from Survival players, Endermen, FallingBlocks, Snow Golems, Wither Roses, etc.
+        // Non-player placements (Endermen, FallingBlocks, Snow Golems, Wither Roses, etc.) are blocked by BOTH Protection & Anti-Grief
         BlockPos excludeSelf = (event.getPlacedBlock().getBlock() instanceof ForcefieldEmitterBlock) ? event.getPos() : null;
         if (ForcefieldEmitterBlockEntity.isProtectionNearby(level, event.getPos(), excludeSelf)) {
             event.setCanceled(true);
@@ -87,12 +91,16 @@ public class ForcefieldEvents {
     public static void onMultiBlockPlace(BlockEvent.EntityMultiPlaceEvent event) {
         if (!(event.getLevel() instanceof Level level)) return;
         Entity placer = event.getEntity();
+        boolean isPlayer = placer instanceof Player;
         if (placer instanceof Player player && player.isCreative()) {
             return;
         }
 
         for (var snapshot : event.getReplacedBlockSnapshots()) {
-            if (ForcefieldEmitterBlockEntity.isProtectionNearby(level, snapshot.getPos())) {
+            boolean blocked = isPlayer
+                    ? ForcefieldEmitterBlockEntity.isFullProtectionNearby(level, snapshot.getPos())
+                    : ForcefieldEmitterBlockEntity.isProtectionNearby(level, snapshot.getPos());
+            if (blocked) {
                 event.setCanceled(true);
                 return;
             }
@@ -111,8 +119,8 @@ public class ForcefieldEvents {
         BlockPos clickedPos = event.getPos();
         BlockPos targetPos = event.getFace() != null ? clickedPos.relative(event.getFace()) : clickedPos;
 
-        if (ForcefieldEmitterBlockEntity.isProtectionNearby(level, clickedPos)
-                || ForcefieldEmitterBlockEntity.isProtectionNearby(level, targetPos)) {
+        if (ForcefieldEmitterBlockEntity.isFullProtectionNearby(level, clickedPos)
+                || ForcefieldEmitterBlockEntity.isFullProtectionNearby(level, targetPos)) {
             event.setCanceled(true);
         }
     }

@@ -999,12 +999,19 @@ public class ServerEvents {
                 || event.getSpawnType() == net.minecraft.world.entity.MobSpawnType.COMMAND) {
             return;
         }
+        net.minecraft.world.level.ServerLevelAccessor level = event.getLevel();
+        // Prevent any natural or chunk-generation mob spawning inside dungeon dimensions regardless of biome
+        if ((event.getSpawnType() == net.minecraft.world.entity.MobSpawnType.NATURAL
+                || event.getSpawnType() == net.minecraft.world.entity.MobSpawnType.CHUNK_GENERATION)
+                && level.getLevel().dimension().location().getPath().startsWith("dungeon_")) {
+            event.setResult(net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.FAIL);
+            return;
+        }
         if (event.getEntity() instanceof net.ganyusbathwater.oririmod.entity.custom.SilentNereidEntity
                 || event.getEntity() instanceof net.ganyusbathwater.oririmod.entity.custom.SilentClamEntity) {
             return;
         }
         BlockPos pos = event.getEntity().blockPosition();
-        net.minecraft.world.level.ServerLevelAccessor level = event.getLevel();
         net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome = level.getBiome(pos);
         if (net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(biome)) {
             event.setResult(net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.FAIL);

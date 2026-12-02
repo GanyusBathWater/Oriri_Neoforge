@@ -839,6 +839,11 @@ public class ModBlocks {
                         () -> new ForcefieldEmitterBlock(
                                         net.ganyusbathwater.oririmod.block.custom.ForcefieldVariant.PROTECTION,
                                         BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
+        public static final DeferredBlock<Block> ANTI_GRIEF_FORCEFIELD_EMITTER = registerBlock(
+                        "anti_grief_forcefield_emitter",
+                        () -> new ForcefieldEmitterBlock(
+                                        net.ganyusbathwater.oririmod.block.custom.ForcefieldVariant.ANTI_GRIEF,
+                                        BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK).noOcclusion()));
         public static final DeferredBlock<Block> MODIFIER_FORCEFIELD_EMITTER = registerBlock(
                         "modifier_forcefield_emitter",
                         () -> new ForcefieldEmitterBlock(
@@ -1187,6 +1192,16 @@ public class ModBlocks {
                                                         .noCollission()
                                                         .replaceable()));
 
+        public static final DeferredBlock<Block> DENSE_FOG_SOURCE = registerBlock("dense_fog_source",
+                        () -> new net.ganyusbathwater.oririmod.block.custom.DenseFogSourceBlock(
+                                        BlockBehaviour.Properties.of()
+                                                        .mapColor(net.minecraft.world.level.material.MapColor.NONE)
+                                                        .strength(-1.0F, 3600000.8F)
+                                                        .noLootTable()
+                                                        .noOcclusion()
+                                                        .noCollission()
+                                                        .replaceable()));
+
         private static <T extends Block> DeferredBlock<T> registerBlock(String name, Supplier<T> block) {
                 DeferredBlock<T> toReturn = BLOCKS.register(name, block);
                 registerBlockItem(name, toReturn);
@@ -1215,7 +1230,7 @@ public class ModBlocks {
                         ModItems.ITEMS.register(name,
                                         () -> new net.ganyusbathwater.oririmod.item.custom.ForcefieldEmitterBlockItem(
                                                         block.get(), new Item.Properties()));
-                } else if (name.equals("fog_source") || name.equals("volume_fog_source")) {
+                } else if (name.equals("fog_source") || name.equals("volume_fog_source") || name.equals("dense_fog_source")) {
                         ModItems.ITEMS.register(name, () -> new BlockItem(block.get(), new Item.Properties()) {
                                 @Override
                                 public boolean doesSneakBypassUse(net.minecraft.world.item.ItemStack stack,

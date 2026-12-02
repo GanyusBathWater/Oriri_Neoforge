@@ -82,7 +82,7 @@ public class BlizzaRenderer extends GeoEntityRenderer<BlizzaEntity> {
             renderIceCrystalCocoon(entity, partialTick, constructProgress, poseStack, bufferSource, packedLight);
         }
 
-        // ── Twin Orbiting WATER Emitter Portals during Last Breath Vortex ──
+        // ── Twin Orbiting WATER Emitter Portals + Vertical Frost Pillars during Last Breath ──
         if (entity.isLastBreathActive()) {
             float time = entity.tickCount + partialTick;
             float orbitAngle = (float) Math.toRadians(time * 3.2f);
@@ -98,9 +98,19 @@ public class BlizzaRenderer extends GeoEntityRenderer<BlizzaEntity> {
                         net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
                         0.82f, 20.0f + (time % 200.0f), 400, 12);
             }
+            renderLastBreathPillars(time, poseStack, bufferSource);
         }
 
+        // ── Phase 2 Orbiting Ice Crystal Halo ──
+        if (entity.isPhase2() && !entity.isLastBreathActive()) {
+            renderPhase2CrystalHalo(entity, partialTick, poseStack, bufferSource, packedLight);
+        }
+
+        // ── Melee Frost-Slash Crescent ──
         int attackType = entity.getAttackType();
+        if (attackType == BlizzaEntity.ATTACK_MELEE) {
+            renderMeleeSlashArc(entity, partialTick, poseStack, bufferSource);
+        }
         boolean magicActive = (attackType == BlizzaEntity.ATTACK_ICICLE
                 || attackType == BlizzaEntity.ATTACK_STORM
                 || attackType == BlizzaEntity.ATTACK_WAVE_CONE
@@ -402,6 +412,103 @@ public class BlizzaRenderer extends GeoEntityRenderer<BlizzaEntity> {
             double vz = (rng.nextDouble() - 0.5) * 0.05;
 
             level.addParticle(ParticleTypes.GLOW, entity.getX() + ox, entity.getY() + oy, entity.getZ() + oz, vx, vy, vz);
+        }
+    }
+
+    private void renderPhase2CrystalHalo(BlizzaEntity entity, float partialTick,
+                                         PoseStack poseStack, MultiBufferSource bufferSource, int packedLight) {
+        float time = entity.tickCount + partialTick;
+        VertexConsumer vc = bufferSource.getBuffer(ICE_GLOW_LAYER);
+        int overlay = OverlayTexture.NO_OVERLAY;
+        int fullLight = LightTexture.FULL_BRIGHT;
+
+        for (int i = 0; i < 5; i++) {
+            float a = (float) (time * 0.055f + (Math.PI * 2.0 * i) / 5.0);
+            float ox = Mth.cos(a) * 1.15f;
+            float oz = Mth.sin(a) * 1.15f;
+            float oy = 1.48f + 0.14f * Mth.sin(time * 0.10f + i * 1.3f);
+
+            poseStack.pushPose();
+            poseStack.translate(ox, oy, oz);
+            poseStack.mulPose(Axis.YP.rotation(-a + time * 0.08f));
+            poseStack.mulPose(Axis.XP.rotationDegrees(18.0f));
+
+            PoseStack.Pose pose = poseStack.last();
+            Matrix4f m = pose.pose();
+            float r = 0.085f;
+            float h = 0.24f;
+            float[] cx = { r, 0f, -r, 0f };
+            float[] cz = { 0f, r, 0f, -r };
+            for (int f = 0; f < 4; f++) {
+                int fn = (f + 1) % 4;
+                float shade = (f % 2 == 0) ? 1.0f : 0.85f;
+                addFacetQuad(vc, m, pose,
+                        cx[f], 0f, cz[f], cx[fn], 0f, cz[fn],
+                        0f, h, 0f, 0f, h, 0f,
+                        0f, 0f, 0.5f, 0.5f,
+                        0.45f * shade, 0.88f * shade, 1.0f, 0.62f,
+                        overlay, fullLight, cx[f], 0.4f, cz[f]);
+                addFacetQuad(vc, m, pose,
+                        cx[fn], 0f, cz[fn], cx[f], 0f, cz[f],
+                        0f, -h * 0.65f, 0f, 0f, -h * 0.65f, 0f,
+                        0f, 0f, 0.5f, 0.5f,
+                        0.30f * shade, 0.72f * shade, 0.98f, 0.55f,
+                        overlay, fullLight, cx[f], -0.4f, cz[f]);
+            }
+            poseStack.popPose();
+        }
+    }
+
+    private void renderMeleeSlashArc(BlizzaEntity entity, float partialTick,
+                                     PoseStack poseStack, MultiBufferSource bufferSource) {
+        float time = entity.tickCount + partialTick;
+        float bodyYawRad = (float) Math.toRadians(-entity.getYRot());
+        VertexConsumer vc = bufferSource.getBuffer(net.ganyusbathwater.oririmod.client.render.ModRenderTypes.getAdditiveFlare());
+
+        poseStack.pushPose();
+        poseStack.translate(0.0, 1.25, 0.0);
+        poseStack.mulPose(Axis.YP.rotation(bodyYawRad));
+        poseStack.mulPose(Axis.ZP.rotationDegrees(14.0f * Mth.sin(time * 0.35f)));
+
+        Matrix4f m = poseStack.last().pose();
+        int segs = 8;
+        float arcSpan = 2.05f;
+        float startA = -arcSpan * 0.5f + 0.5f * (float) Math.PI;
+        for (int s = 0; s < segs; s++) {
+            float f0 = (float) s / segs;
+            float f1 = (float) (s + 1) / segs;
+            float a0 = startA + f0 * arcSpan;
+            float a1 = startA + f1 * arcSpan;
+
+            float w0 = 0.24f * Mth.sin(f0 * (float) Math.PI);
+            float w1 = 0.24f * Mth.sin(f1 * (float) Math.PI);
+            float rIn0 = 1.15f - w0 * 0.4f, rOut0 = 1.15f + w0;
+            float rIn1 = 1.15f - w1 * 0.4f, rOut1 = 1.15f + w1;
+
+            float alpha = 0.72f * (0.4f + 0.6f * Mth.sin((f0 + f1) * 0.5f * (float) Math.PI));
+            vc.addVertex(m, Mth.cos(a0) * rIn0,  0f, Mth.sin(a0) * rIn0).setColor(0.55f, 0.92f, 1.0f, alpha * 0.45f);
+            vc.addVertex(m, Mth.cos(a0) * rOut0, 0f, Mth.sin(a0) * rOut0).setColor(0.88f, 0.98f, 1.0f, alpha);
+            vc.addVertex(m, Mth.cos(a1) * rOut1, 0f, Mth.sin(a1) * rOut1).setColor(0.88f, 0.98f, 1.0f, alpha);
+            vc.addVertex(m, Mth.cos(a1) * rIn1,  0f, Mth.sin(a1) * rIn1).setColor(0.55f, 0.92f, 1.0f, alpha * 0.45f);
+        }
+        poseStack.popPose();
+    }
+
+    private void renderLastBreathPillars(float time, PoseStack poseStack, MultiBufferSource bufferSource) {
+        VertexConsumer vc = bufferSource.getBuffer(net.ganyusbathwater.oririmod.client.render.ModRenderTypes.getAdditiveFlare());
+        Matrix4f m = poseStack.last().pose();
+        for (int i = 0; i < 4; i++) {
+            float a = -time * 0.032f + i * (float) (Math.PI * 0.5);
+            float px = Mth.cos(a) * 1.78f;
+            float pz = Mth.sin(a) * 1.78f;
+            float tx = -Mth.sin(a) * 0.08f;
+            float tz =  Mth.cos(a) * 0.08f;
+            float h = 3.6f + 0.35f * Mth.sin(time * 0.12f + i);
+
+            vc.addVertex(m, px - tx, 0.05f, pz - tz).setColor(0.45f, 0.88f, 1.0f, 0.55f);
+            vc.addVertex(m, px + tx, 0.05f, pz + tz).setColor(0.45f, 0.88f, 1.0f, 0.55f);
+            vc.addVertex(m, px + tx * 0.25f, h, pz + tz * 0.25f).setColor(0.88f, 0.98f, 1.0f, 0.05f);
+            vc.addVertex(m, px - tx * 0.25f, h, pz - tz * 0.25f).setColor(0.88f, 0.98f, 1.0f, 0.05f);
         }
     }
 }

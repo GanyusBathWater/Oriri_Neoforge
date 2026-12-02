@@ -1,5 +1,6 @@
 package net.ganyusbathwater.oririmod.client.render.world.haze;
 
+import net.ganyusbathwater.oririmod.block.custom.DenseFogSourceBlock;
 import net.ganyusbathwater.oririmod.block.custom.FogSourceBlock;
 import net.ganyusbathwater.oririmod.block.custom.VolumeFogSourceBlock;
 import net.ganyusbathwater.oririmod.block.entity.FogSourceBlockEntity;
@@ -25,9 +26,11 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Sliding-window terrain heightfield &amp; local {@link FogSourceBlock} patch cache.
@@ -104,6 +107,8 @@ public final class GroundHazeGrid {
     private final List<LocalFogPatch> activeLocalPatches = new ArrayList<>();
     private final Map<Long, VolumeFogPatch> volumePatches = new HashMap<>();
     private final List<VolumeFogPatch> activeVolumePatches = new ArrayList<>();
+    private final Set<Long> scratchSeenLocalKeys = new HashSet<>();
+    private final Set<Long> scratchSeenVolumeKeys = new HashSet<>();
     private final BlockPos.MutableBlockPos scratchPos = new BlockPos.MutableBlockPos();
     private long lastAnchorCacheVersion = -1L;
     private int localRefreshCursor = 0;
@@ -115,13 +120,14 @@ public final class GroundHazeGrid {
     private int lastVolumeBakeCellX = Integer.MIN_VALUE;
     private int lastVolumeBakeCellZ = Integer.MIN_VALUE;
 
-    // Reusable unified heightfield composite grid (radius 144 -> 289x289, covers full ~140-block crater!)
-    public static final int COMP_RADIUS = 144;
+    // Reusable unified heightfield composite grid (radius 192 -> 385x385, extends well into Distant Horizons LOD range!)
+    public static final int COMP_RADIUS = 192;
     public static final int COMP_SIZE = COMP_RADIUS * 2 + 1;
     private static final int COMP_CELLS = COMP_SIZE * COMP_SIZE;
     private final LocalCompositeGrid localCompositeGrid = new LocalCompositeGrid();
     private final VolumeCompositeGrid volumeCompositeGrid = new VolumeCompositeGrid();
     private float[] compColorW;
+    private float[] compDenseMaxTopY;
     private float[] volColorW;
 
     /**
@@ -145,6 +151,7 @@ public final class GroundHazeGrid {
         public final float[] fogHeight = new float[COMP_CELLS];
         public final float[] maskAlpha = new float[COMP_CELLS];
         public final float[] edgeFade = new float[COMP_CELLS];
+        public final float[] denseWeight = new float[COMP_CELLS];
         public final float[] r = new float[COMP_CELLS];
         public final float[] g = new float[COMP_CELLS];
         public final float[] b = new float[COMP_CELLS];
@@ -189,6 +196,7 @@ public final class GroundHazeGrid {
         public float[] g;
         public float[] b;
         public int[] packedLight;
+        public boolean[] solidWall;
 
         void ensureAllocated() {
             if (bottomY != null) return;
@@ -200,6 +208,7 @@ public final class GroundHazeGrid {
             g = new float[COMP_CELLS];
             b = new float[COMP_CELLS];
             packedLight = new int[COMP_CELLS];
+            solidWall = new boolean[COMP_CELLS];
         }
 
         void clear() {
@@ -229,6 +238,7 @@ public final class GroundHazeGrid {
         public final float[] bottomY;
         public final float[] topY;
         public final float[] alphaMask;
+        public final boolean[] solidWall;
         public final int[] packedLight;
         long lastSeenTick;
         int lightRefreshTick;
@@ -248,6 +258,7 @@ public final class GroundHazeGrid {
             this.bottomY = new float[n];
             this.topY = new float[n];
             this.alphaMask = new float[n];
+            this.solidWall = new boolean[n];
             this.packedLight = new int[n];
         }
     }
@@ -256,33 +267,38 @@ public final class GroundHazeGrid {
         public final BlockPos sourcePos;
         public final int density;
         public final FogSourceBlock.FogColor color;
+        public final boolean dense;
         public final float radius;
         public final float baseAlpha;
         public final int gridSize;
         public final int originX;
         public final int originZ;
         public final float[] smoothY;
-        public final float[] alphaMask;    // baseAlpha * smooth radial fade
-        public final float[] openEdgeFade; // 1.0 inside & against solid walls; smoothly 0.0 at open drop-offs/edges
+        public final float[] fluidHeight;  // non-null for dense fluid-basin fog: exact level-surface thickness per cell
+        public final float[] alphaMask;    // pure emitter optical density (baseAlpha)
+        public final float[] openEdgeFade; // spatial coverage mask (radial * shoreline/edge fade; 1.0 against solid walls)
         public final boolean[] solidWall;  // true for unvisited rising walls (enables flush wall hugging)
         public final byte[] wallDist;      // 1 = adjacent to solid wall, 2 = 2 blocks away, 3 = open interior
         public final boolean[] narrowAlley; // true if walls flank opposite sides (ensures dense puff fill in 1-block alleys)
         public final int[] packedLight;
+        public float baseSurfaceY;         // fluid sea-level top Y for dense patches
         long lastSeenTick;
         int lightRefreshTick;
         int geoRefreshTick;
 
-        LocalFogPatch(BlockPos sourcePos, int density, FogSourceBlock.FogColor color, int gridSize, int originX, int originZ) {
+        LocalFogPatch(BlockPos sourcePos, int density, FogSourceBlock.FogColor color, boolean dense, int gridSize, int originX, int originZ) {
             this.sourcePos = sourcePos.immutable();
             this.density = density;
             this.color = color;
-            this.radius = FogSourceBlock.getRadiusForDensity(density);
-            this.baseAlpha = FogSourceBlock.getAlphaForDensity(density);
+            this.dense = dense;
+            this.radius = dense ? DenseFogSourceBlock.getDenseRadiusForDensity(density) : FogSourceBlock.getRadiusForDensity(density);
+            this.baseAlpha = dense ? DenseFogSourceBlock.getDenseAlphaForDensity(density) : FogSourceBlock.getAlphaForDensity(density);
             this.gridSize = gridSize;
             this.originX = originX;
             this.originZ = originZ;
             int n = gridSize * gridSize;
             this.smoothY = new float[n];
+            this.fluidHeight = dense ? new float[n] : null;
             this.alphaMask = new float[n];
             this.openEdgeFade = new float[n];
             this.solidWall = new boolean[n];
@@ -448,7 +464,7 @@ public final class GroundHazeGrid {
         }
 
         // 4. Discover & maintain local FogSourceBlock + VolumeFogSourceBlock + chunk-attached FogAnchors
-        int localScanRadius = Math.max(clampedRadius + 28, COMP_RADIUS + 8);
+        int localScanRadius = Math.max(clampedRadius + 28, COMP_RADIUS + 28);
         long anchorVer = ClientFogAnchorCache.getVersion();
         if ((tickCounter & 3) == 0 || geometryChanged || anchorVer != lastAnchorCacheVersion) {
             lastAnchorCacheVersion = anchorVer;
@@ -1067,6 +1083,9 @@ public final class GroundHazeGrid {
         int maxCz = (Mth.floor(camZ) + scanRadius) >> 4;
         double maxDistSq = (double) scanRadius * scanRadius;
 
+        scratchSeenLocalKeys.clear();
+        scratchSeenVolumeKeys.clear();
+
         for (int cx = minCx; cx <= maxCx; cx++) {
             for (int cz = minCz; cz <= maxCz; cz++) {
                 LevelChunk chunk = level.getChunkSource().getChunkNow(cx, cz);
@@ -1081,7 +1100,7 @@ public final class GroundHazeGrid {
                     double dx = pos.getX() + 0.5 - camX;
                     double dy = pos.getY() + 0.5 - camY;
                     double dz = pos.getZ() + 0.5 - camZ;
-                    if (dx * dx + dz * dz > maxDistSq || Math.abs(dy) > 148.0) {
+                    if (dx * dx + dz * dz > maxDistSq || Math.abs(dy) > 220.0) {
                         continue;
                     }
 
@@ -1093,9 +1112,12 @@ public final class GroundHazeGrid {
                     int density = state.getValue(FogSourceBlock.DENSITY);
                     FogSourceBlock.FogColor color = state.getValue(FogSourceBlock.COLOR);
                     if (state.getBlock() instanceof VolumeFogSourceBlock) {
+                        scratchSeenVolumeKeys.add(pos.asLong());
                         registerActiveVolumeEmitter(level, pos, density, color);
                     } else {
-                        registerActiveLocalEmitter(level, pos, density, color);
+                        boolean isDense = state.getBlock() instanceof DenseFogSourceBlock;
+                        scratchSeenLocalKeys.add(pos.asLong());
+                        registerActiveLocalEmitter(level, pos, density, color, isDense);
                     }
                 }
 
@@ -1107,15 +1129,57 @@ public final class GroundHazeGrid {
                     double dx = pos.getX() + 0.5 - camX;
                     double dy = pos.getY() + 0.5 - camY;
                     double dz = pos.getZ() + 0.5 - camZ;
-                    if (dx * dx + dz * dz > maxDistSq || Math.abs(dy) > 148.0) {
+                    if (dx * dx + dz * dz > maxDistSq || Math.abs(dy) > 220.0) {
                         continue;
                     }
                     if (anchor.isVolume()) {
-                        registerActiveVolumeEmitter(level, pos, anchor.density(), anchor.color());
+                        if (scratchSeenVolumeKeys.add(pos.asLong())) {
+                            registerActiveVolumeEmitter(level, pos, anchor.density(), anchor.color());
+                        }
                     } else {
-                        registerActiveLocalEmitter(level, pos, anchor.density(), anchor.color());
+                        if (scratchSeenLocalKeys.add(pos.asLong())) {
+                            registerActiveLocalEmitter(level, pos, anchor.density(), anchor.color(), anchor.isDense());
+                        }
                     }
                 }
+            }
+        }
+
+        // Distant Horizons / far-voxel persistence: retain already-built patches whose vanilla chunk unloaded
+        // (chunk == null) so fog keeps rendering seamlessly over Distant Horizons LOD terrain beyond vanilla
+        // render distance, while broken blocks inside loaded chunks still disappear immediately!
+        for (Map.Entry<Long, LocalFogPatch> entry : localPatches.entrySet()) {
+            if (scratchSeenLocalKeys.contains(entry.getKey())) {
+                continue;
+            }
+            LocalFogPatch patch = entry.getValue();
+            BlockPos pos = patch.sourcePos;
+            double dx = pos.getX() + 0.5 - camX;
+            double dy = pos.getY() + 0.5 - camY;
+            double dz = pos.getZ() + 0.5 - camZ;
+            if (dx * dx + dz * dz > maxDistSq || Math.abs(dy) > 220.0) {
+                continue;
+            }
+            if (level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) {
+                patch.lastSeenTick = tickCounter;
+                activeLocalPatches.add(patch);
+            }
+        }
+        for (Map.Entry<Long, VolumeFogPatch> entry : volumePatches.entrySet()) {
+            if (scratchSeenVolumeKeys.contains(entry.getKey())) {
+                continue;
+            }
+            VolumeFogPatch patch = entry.getValue();
+            BlockPos pos = patch.sourcePos;
+            double dx = pos.getX() + 0.5 - camX;
+            double dy = pos.getY() + 0.5 - camY;
+            double dz = pos.getZ() + 0.5 - camZ;
+            if (dx * dx + dz * dz > maxDistSq || Math.abs(dy) > 220.0) {
+                continue;
+            }
+            if (level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) {
+                patch.lastSeenTick = tickCounter;
+                activeVolumePatches.add(patch);
             }
         }
 
@@ -1135,18 +1199,18 @@ public final class GroundHazeGrid {
             volumeRenderDirty = true;
         }
 
-        if (localPatches.size() > activeLocalPatches.size() + 24) {
+        if (localPatches.size() > activeLocalPatches.size() + 48) {
             Iterator<Map.Entry<Long, LocalFogPatch>> it = localPatches.entrySet().iterator();
             while (it.hasNext()) {
-                if (tickCounter - it.next().getValue().lastSeenTick > 120) {
+                if (tickCounter - it.next().getValue().lastSeenTick > 240) {
                     it.remove();
                 }
             }
         }
-        if (volumePatches.size() > activeVolumePatches.size() + 24) {
+        if (volumePatches.size() > activeVolumePatches.size() + 48) {
             Iterator<Map.Entry<Long, VolumeFogPatch>> it = volumePatches.entrySet().iterator();
             while (it.hasNext()) {
-                if (tickCounter - it.next().getValue().lastSeenTick > 120) {
+                if (tickCounter - it.next().getValue().lastSeenTick > 240) {
                     it.remove();
                 }
             }
@@ -1168,6 +1232,17 @@ public final class GroundHazeGrid {
         activeVolumePatches.add(patch);
     }
 
+    private static boolean isPatchRegionLoaded(ClientLevel level, int originX, int originZ, int gridSize, BlockPos centerPos) {
+        var src = level.getChunkSource();
+        int maxX = originX + gridSize - 1;
+        int maxZ = originZ + gridSize - 1;
+        return src.hasChunk(centerPos.getX() >> 4, centerPos.getZ() >> 4)
+                && src.hasChunk(originX >> 4, originZ >> 4)
+                && src.hasChunk(maxX >> 4, originZ >> 4)
+                && src.hasChunk(originX >> 4, maxZ >> 4)
+                && src.hasChunk(maxX >> 4, maxZ >> 4);
+    }
+
     private void refreshOneStaleVolumePatch(ClientLevel level) {
         int count = activeVolumePatches.size();
         if (count == 0) return;
@@ -1178,6 +1253,9 @@ public final class GroundHazeGrid {
                 volumeRefreshCursor = 0;
             }
             VolumeFogPatch patch = activeVolumePatches.get(volumeRefreshCursor++);
+            if (!isPatchRegionLoaded(level, patch.originX, patch.originZ, patch.gridSize, patch.sourcePos)) {
+                continue;
+            }
             if ((tickCounter - patch.geoRefreshTick) >= 240) {
                 VolumeFogPatch rebuilt = buildVolumeFogPatch(level, patch.sourcePos, patch.density, patch.color);
                 rebuilt.lastSeenTick = tickCounter;
@@ -1237,6 +1315,7 @@ public final class GroundHazeGrid {
 
         Arrays.fill(vol.mask, 0.0F);
         Arrays.fill(vol.density, 0.0F);
+        Arrays.fill(vol.solidWall, false);
 
         int dirtyMinX = COMP_SIZE, dirtyMaxX = -1;
         int dirtyMinZ = COMP_SIZE, dirtyMaxZ = -1;
@@ -1257,16 +1336,21 @@ public final class GroundHazeGrid {
 
                 for (int gx = 0; gx < pSize; gx++) {
                     int pIdx = pRow + gx;
-                    float m = patch.alphaMask[pIdx];
-                    if (m <= 0.004F) continue;
-                    float bY = patch.bottomY[pIdx];
-                    float tY = patch.topY[pIdx];
-                    if (tY <= bY + 0.1F) continue;
-
                     int wx = patch.originX + gx;
                     int cx = wx - originX;
                     if (cx < 0 || cx >= COMP_SIZE) continue;
                     int cIdx = cRow + cx;
+
+                    float m = patch.alphaMask[pIdx];
+                    if (m <= 0.004F) {
+                        if (patch.solidWall[pIdx] && vol.mask[cIdx] <= 0.0F) {
+                            vol.solidWall[cIdx] = true;
+                        }
+                        continue;
+                    }
+                    float bY = patch.bottomY[pIdx];
+                    float tY = patch.topY[pIdx];
+                    if (tY <= bY + 0.1F) continue;
 
                     float existingM = vol.mask[cIdx];
                     if (existingM <= 0.0F) {
@@ -1274,6 +1358,7 @@ public final class GroundHazeGrid {
                         vol.topY[cIdx] = tY;
                         vol.density[cIdx] = patch.baseAlpha;
                         vol.mask[cIdx] = m;
+                        vol.solidWall[cIdx] = false;
                         vol.r[cIdx] = pr * m;
                         vol.g[cIdx] = pg * m;
                         vol.b[cIdx] = pb * m;
@@ -1410,7 +1495,8 @@ public final class GroundHazeGrid {
                 float allowMax = centerY + localHalfH;
 
                 if (!probeVolumeColumnSpan(level, wx, wz, prevMin, prevMax, allowMin, allowMax, srcY, minBuild, maxBuild, spanOut)) {
-                    // Completely blocked by a solid wall across the overlapping vertical band -> never leak through walls!
+                    // Completely blocked by a solid wall across the overlapping vertical band -> hug flush, never leak!
+                    patch.solidWall[nIdx] = true;
                     continue;
                 }
 
@@ -1422,6 +1508,32 @@ public final class GroundHazeGrid {
                 queueX[qTail] = nx;
                 queueZ[qTail] = nz;
                 qTail++;
+            }
+        }
+
+        // Mark ALL solid wall columns adjacent (8-neighbors, including diagonals & stepped walls) to visited room cells
+        for (int gz = 0; gz < size; gz++) {
+            int wz = oz + gz;
+            for (int gx = 0; gx < size; gx++) {
+                int idx = gz * size + gx;
+                if (visited[idx] || patch.solidWall[idx]) continue;
+                int wx = ox + gx;
+                for (int dz = -1; dz <= 1 && !patch.solidWall[idx]; dz++) {
+                    int nz = gz + dz;
+                    if (nz < 0 || nz >= size) continue;
+                    for (int dx = -1; dx <= 1; dx++) {
+                        if (dx == 0 && dz == 0) continue;
+                        int nx = gx + dx;
+                        if (nx < 0 || nx >= size) continue;
+                        int nIdx = nz * size + nx;
+                        if (!visited[nIdx]) continue;
+                        if (!probeVolumeColumnSpan(level, wx, wz, airMinArr[nIdx], airMaxArr[nIdx],
+                                rawBottom[nIdx], rawTop[nIdx], srcY, minBuild, maxBuild, spanOut)) {
+                            patch.solidWall[idx] = true;
+                            break;
+                        }
+                    }
+                }
             }
         }
 
@@ -1572,11 +1684,11 @@ public final class GroundHazeGrid {
         return getSolidFloorTopOffset(level, pos, state) < 0.0F;
     }
 
-    private void registerActiveLocalEmitter(ClientLevel level, BlockPos pos, int density, FogSourceBlock.FogColor color) {
+    private void registerActiveLocalEmitter(ClientLevel level, BlockPos pos, int density, FogSourceBlock.FogColor color, boolean isDense) {
         long key = pos.asLong();
         LocalFogPatch patch = localPatches.get(key);
-        if (patch == null || patch.density != density || patch.color != color) {
-            patch = buildLocalFogPatch(level, pos, density, color);
+        if (patch == null || patch.density != density || patch.color != color || patch.dense != isDense) {
+            patch = buildLocalFogPatch(level, pos, density, color, isDense);
             // Stagger initial refresh timers by position hash so large dungeons never refresh in lockstep
             int stagger = Math.floorMod(pos.hashCode(), 40);
             patch.lightRefreshTick = tickCounter - stagger;
@@ -1602,8 +1714,11 @@ public final class GroundHazeGrid {
                 localRefreshCursor = 0;
             }
             LocalFogPatch patch = activeLocalPatches.get(localRefreshCursor++);
+            if (!isPatchRegionLoaded(level, patch.originX, patch.originZ, patch.gridSize, patch.sourcePos)) {
+                continue;
+            }
             if ((tickCounter - patch.geoRefreshTick) >= 240) {
-                LocalFogPatch rebuilt = buildLocalFogPatch(level, patch.sourcePos, patch.density, patch.color);
+                LocalFogPatch rebuilt = buildLocalFogPatch(level, patch.sourcePos, patch.density, patch.color, patch.dense);
                 rebuilt.lastSeenTick = tickCounter;
                 rebuilt.lightRefreshTick = tickCounter;
                 rebuilt.geoRefreshTick = tickCounter;
@@ -1653,6 +1768,7 @@ public final class GroundHazeGrid {
 
         if (compColorW == null) {
             compColorW = new float[COMP_CELLS];
+            compDenseMaxTopY = new float[COMP_CELLS];
         }
 
         int originX = centerX - COMP_RADIUS;
@@ -1663,7 +1779,9 @@ public final class GroundHazeGrid {
         Arrays.fill(comp.smoothY, INVALID_Y);
         Arrays.fill(comp.maskAlpha, 0.0F);
         Arrays.fill(comp.edgeFade, 0.0F);
+        Arrays.fill(comp.denseWeight, 0.0F);
         Arrays.fill(comp.solidWall, false);
+        Arrays.fill(compDenseMaxTopY, -Float.MAX_VALUE);
 
         int dirtyMinX = COMP_SIZE, dirtyMaxX = -1;
         int dirtyMinZ = COMP_SIZE, dirtyMaxZ = -1;
@@ -1674,10 +1792,9 @@ public final class GroundHazeGrid {
             float pr = patch.color.r;
             float pg = patch.color.g;
             float pb = patch.color.b;
-            // Tall ~2.1-2.55 block soft volumetric height band: comfortably ABOVE standing eye height (1.62)
-            // so standing/walking on the floor uses true 3D per-pixel depth-slab integration (zero flat
-            // canopy plane under the eyes, zero horizon beam!) and wraps smoothly up the bottom 2 blocks of walls.
-            float pHeight = 2.05F + 0.10F * patch.density; // 2.15 .. 2.55 blocks
+            float pHeight = patch.dense
+                    ? DenseFogSourceBlock.getDenseHeightForDensity(patch.density) // 8 .. 16 blocks deep sea of clouds
+                    : (2.05F + 0.10F * patch.density);                            // 2.15 .. 2.55 blocks ground mist
             boolean patchHasOverflow = false;
 
             for (int gz = 0; gz < pSize; gz++) {
@@ -1701,18 +1818,25 @@ public final class GroundHazeGrid {
                         }
                         continue;
                     }
-                    float m = patch.alphaMask[pIdx];
-                    float e = patch.openEdgeFade[pIdx];
-                    if (m <= 0.004F || e <= 0.004F) continue;
+                    float den = patch.alphaMask[pIdx];
+                    float spatialMask = patch.openEdgeFade[pIdx];
+                    if (den <= 0.004F || spatialMask <= 0.004F) continue;
+
+                    float cellHeight = (patch.dense && patch.fluidHeight != null) ? patch.fluidHeight[pIdx] : pHeight;
+                    float pDenseW = patch.dense ? Mth.clamp(spatialMask * 2.5F, 0.0F, 1.0F) : 0.0F;
 
                     float existingM = comp.maskAlpha[cIdx];
+                    float w = den * spatialMask;
                     if (existingM <= 0.0F) {
                         comp.smoothY[cIdx] = sy;
-                        comp.fogHeight[cIdx] = pHeight;
-                        comp.maskAlpha[cIdx] = m;
-                        comp.edgeFade[cIdx] = e;
+                        comp.fogHeight[cIdx] = cellHeight;
+                        comp.maskAlpha[cIdx] = den;
+                        comp.edgeFade[cIdx] = spatialMask;
+                        comp.denseWeight[cIdx] = pDenseW;
                         comp.solidWall[cIdx] = false;
-                        float w = m * e;
+                        if (patch.dense) {
+                            compDenseMaxTopY[cIdx] = patch.baseSurfaceY;
+                        }
                         comp.r[cIdx] = pr * w;
                         comp.g[cIdx] = pg * w;
                         comp.b[cIdx] = pb * w;
@@ -1725,15 +1849,35 @@ public final class GroundHazeGrid {
                     } else if (Math.abs(sy - comp.smoothY[cIdx]) >= 3.0F) {
                         patchHasOverflow = true;
                     } else {
-                        float w = m * e;
-                        if (m > existingM) {
-                            comp.maskAlpha[cIdx] = m;
+                        float existingW = existingM * comp.edgeFade[cIdx];
+                        if (w > existingW) {
+                            comp.maskAlpha[cIdx] = den;
                             comp.smoothY[cIdx] = sy;
-                            comp.fogHeight[cIdx] = Math.max(comp.fogHeight[cIdx], pHeight);
                             comp.packedLight[cIdx] = patch.packedLight[pIdx];
                         }
-                        if (e > comp.edgeFade[cIdx]) {
-                            comp.edgeFade[cIdx] = e;
+                        if (patch.dense) {
+                            // Fuse overlapping dense cloud seas smoothly up to the basin sea level (no valley dip!)
+                            if (patch.baseSurfaceY > compDenseMaxTopY[cIdx]) {
+                                compDenseMaxTopY[cIdx] = patch.baseSurfaceY;
+                            }
+                            float maxFluidH = Math.max(0.45F, compDenseMaxTopY[cIdx] - comp.smoothY[cIdx]);
+                            float fusedH = Math.min(maxFluidH, comp.fogHeight[cIdx] + cellHeight);
+                            if (fusedH > comp.fogHeight[cIdx]) {
+                                comp.fogHeight[cIdx] = fusedH;
+                            }
+                            float fusedMask = Mth.clamp(comp.edgeFade[cIdx] + spatialMask, 0.0F, 1.0F);
+                            comp.edgeFade[cIdx] = fusedMask;
+                            float fusedDense = Mth.clamp(fusedMask * 2.5F, 0.0F, 1.0F);
+                            if (fusedDense > comp.denseWeight[cIdx]) {
+                                comp.denseWeight[cIdx] = fusedDense;
+                            }
+                        } else {
+                            if (cellHeight > comp.fogHeight[cIdx]) {
+                                comp.fogHeight[cIdx] = cellHeight;
+                            }
+                            if (spatialMask > comp.edgeFade[cIdx]) {
+                                comp.edgeFade[cIdx] = spatialMask;
+                            }
                         }
                         comp.r[cIdx] += pr * w;
                         comp.g[cIdx] += pg * w;
@@ -1765,7 +1909,9 @@ public final class GroundHazeGrid {
                 comp.g[cIdx] *= invW;
                 comp.b[cIdx] *= invW;
                 float sy = comp.smoothY[cIdx];
-                float topY = sy + comp.fogHeight[cIdx];
+                // Include generous billowing crest headroom for dense cloud sea tops
+                float wavePad = comp.denseWeight[cIdx] > 0.5F ? 2.4F : 0.0F;
+                float topY = sy + comp.fogHeight[cIdx] + wavePad;
                 if (sy < minY) minY = sy;
                 if (topY > maxTopY) maxTopY = topY;
             }
@@ -1781,14 +1927,17 @@ public final class GroundHazeGrid {
         comp.hasData = true;
     }
 
-    private LocalFogPatch buildLocalFogPatch(ClientLevel level, BlockPos sourcePos, int density, FogSourceBlock.FogColor color) {
+    private LocalFogPatch buildLocalFogPatch(ClientLevel level, BlockPos sourcePos, int density, FogSourceBlock.FogColor color, boolean dense) {
+        if (dense) {
+            return buildDenseFluidFogPatch(level, sourcePos, density, color);
+        }
         float radius = FogSourceBlock.getRadiusForDensity(density);
         int half = Mth.ceil(radius / LOCAL_CELL_STEP) + 2;
         int size = half * 2 + 1;
         int ox = sourcePos.getX() - half * LOCAL_CELL_STEP;
         int oz = sourcePos.getZ() - half * LOCAL_CELL_STEP;
 
-        LocalFogPatch patch = new LocalFogPatch(sourcePos, density, color, size, ox, oz);
+        LocalFogPatch patch = new LocalFogPatch(sourcePos, density, color, false, size, ox, oz);
         int n = size * size;
         float[] locRawY = new float[n];
         boolean[] visited = new boolean[n];
@@ -1855,7 +2004,8 @@ public final class GroundHazeGrid {
             }
         }
 
-        // Mark solid concave 90-degree inner-corner wall blocks so room corners fill flush with no notch
+        // Mark ALL physically solid wall blocks adjacent (8-neighbors, including diagonals, curved towers &
+        // jagged stepped walls) to any visited floor cell so walls never trigger false open-void bald holes
         for (int gz = 0; gz < size; gz++) {
             int wz = oz + gz * LOCAL_CELL_STEP;
             for (int gx = 0; gx < size; gx++) {
@@ -1863,36 +2013,33 @@ public final class GroundHazeGrid {
                 if (visited[idx] || patch.solidWall[idx]) continue;
 
                 int wx = ox + gx * LOCAL_CELL_STEP;
-                for (int dz = -1; dz <= 1; dz += 2) {
+                for (int dz = -1; dz <= 1 && !patch.solidWall[idx]; dz++) {
                     int nz = gz + dz;
                     if (nz < 0 || nz >= size) continue;
-                    for (int dx = -1; dx <= 1; dx += 2) {
+                    for (int dx = -1; dx <= 1; dx++) {
+                        if (dx == 0 && dz == 0) continue;
                         int nx = gx + dx;
                         if (nx < 0 || nx >= size) continue;
-                        int diagIdx = nz * size + nx;
-                        if (!visited[diagIdx]) continue;
-                        if (patch.solidWall[gz * size + nx] && patch.solidWall[nz * size + gx]) {
-                            float ny = sampleLocalFloorY(level, wx, Mth.floor(locRawY[diagIdx]), wz);
-                            if (ny <= INVALID_Y + 1.0F || (ny > DEEP_DROP_Y + 1.0F && (ny - locRawY[diagIdx]) > LOCAL_STEP_CLIMB_MAX)) {
-                                patch.solidWall[idx] = true;
-                            }
+                        int nIdx = nz * size + nx;
+                        if (!visited[nIdx]) continue;
+                        float ny = sampleLocalFloorY(level, wx, Mth.floor(locRawY[nIdx]), wz);
+                        if (ny <= INVALID_Y + 1.0F || (ny > DEEP_DROP_Y + 1.0F && (ny - locRawY[nIdx]) > LOCAL_STEP_CLIMB_MAX)) {
+                            patch.solidWall[idx] = true;
                             break;
                         }
                     }
-                    if (patch.solidWall[idx]) break;
                 }
             }
         }
 
-        // Two-pass bilateral height smoothing FIRST so openDist can detect any sharp elevation
-        // discontinuities (on both raw and smoothed heights) and fade them cleanly to 0 opacity
+        // Two-pass bilateral height smoothing
         float[] smoothPass1 = new float[n];
         Arrays.fill(smoothPass1, INVALID_Y);
         bilateralSmoothLocalPass(locRawY, smoothPass1, visited, size, 1.0F);
         bilateralSmoothLocalPass(smoothPass1, patch.smoothY, visited, size, 1.0F);
 
-        // Distance-field openEdgeFade: 0.0 on open drop-offs, deep holes, abrupt descents, and any
-        // height discontinuity >= 2.0 blocks, while keeping 1.0 right against physically solid walls!
+        // Distance-field openEdgeFade: 0.0 ONLY on true open drop-offs / deep holes, while staying 1.0
+        // right against all solid walls (flat, 90-deg corners, diagonal & stepped rocks)!
         float[] openDist = new float[n];
         for (int gz = 0; gz < size; gz++) {
             for (int gx = 0; gx < size; gx++) {
@@ -1902,7 +2049,6 @@ public final class GroundHazeGrid {
                     continue;
                 }
                 float cy = locRawY[idx];
-                float sy = patch.smoothY[idx];
                 boolean touchesOpenVoid = false;
                 for (int dz = -1; dz <= 1 && !touchesOpenVoid; dz++) {
                     int nz = gz + dz;
@@ -1923,9 +2069,8 @@ public final class GroundHazeGrid {
                                 touchesOpenVoid = true;
                                 break;
                             }
-                        } else if (Math.abs(locRawY[nIdx] - cy) >= 2.0F
-                                || Math.abs(patch.smoothY[nIdx] - sy) >= 2.0F) {
-                            // Height jump that would split a quad -> dissolve smoothly to 0 instead of hard edge!
+                        } else if ((cy - locRawY[nIdx]) >= 2.6F) {
+                            // True steep cliff drop-off -> dissolve smoothly to 0
                             touchesOpenVoid = true;
                             break;
                         }
@@ -1979,10 +2124,14 @@ public final class GroundHazeGrid {
                         + (wz - sourcePos.getZ()) * (wz - sourcePos.getZ()));
                 float radialT = Mth.clamp(1.0F - (dist / radius), 0.0F, 1.0F);
                 float radialFade = radialT * radialT * (3.0F - 2.0F * radialT);
-                patch.alphaMask[idx] = patch.baseAlpha * radialFade;
 
                 float edgeT = Mth.clamp(openDist[idx] / 4.0F, 0.0F, 1.0F);
-                patch.openEdgeFade[idx] = edgeT * edgeT * (3.0F - 2.0F * edgeT);
+                float edgeFade = edgeT * edgeT * (3.0F - 2.0F * edgeT);
+
+                // Keep optical density pure in alphaMask and combine spatial presence (radial + cliff fade)
+                // into openEdgeFade so outer edges smoothly dissolve to zero opacity!
+                patch.alphaMask[idx] = patch.baseAlpha;
+                patch.openEdgeFade[idx] = radialFade * edgeFade;
 
                 // Compute distance to nearest solid wall so puffs right beside a 1-block wall stay compact
                 // (hugging the wall flush without ever poking through into an adjacent room!)
@@ -2019,6 +2168,274 @@ public final class GroundHazeGrid {
         }
 
         return patch;
+    }
+
+    /**
+     * Builds a physically level, fluid-basin Sea of Clouds patch for {@link DenseFogSourceBlock}.
+     * <ul>
+     *   <li>Maintains a horizontal fluid surface level {@code baseSurfaceY = centerFloor + baseHeight}
+     *       so dense fog NEVER climbs up terraced crater walls or forms wave-like spikes.</li>
+     *   <li>Flows smoothly over floor rocks, curbs, and ledges below the surface level while stopping
+     *       cleanly at 1-block-thick dungeon walls &amp; pillars (zero cross-wall bleed).</li>
+     *   <li>Marks ALL 8-neighbor solid walls (flat, 90&deg; corners, diagonal &amp; jagged pillars)
+     *       for 100% flush wall hugging with zero bald gaps around rough rock walls.</li>
+     *   <li>Applies a smooth gravity slump across the outer 55% of radius so open fog edges slope
+     *       downward toward the ground like heavy vapor instead of ending as a hard cliff wall.</li>
+     * </ul>
+     */
+    private LocalFogPatch buildDenseFluidFogPatch(ClientLevel level, BlockPos sourcePos, int density, FogSourceBlock.FogColor color) {
+        float radius = DenseFogSourceBlock.getDenseRadiusForDensity(density);
+        float baseHeight = DenseFogSourceBlock.getDenseHeightForDensity(density);
+        int half = Mth.ceil(radius / LOCAL_CELL_STEP) + 2;
+        int size = half * 2 + 1;
+        int ox = sourcePos.getX() - half * LOCAL_CELL_STEP;
+        int oz = sourcePos.getZ() - half * LOCAL_CELL_STEP;
+
+        LocalFogPatch patch = new LocalFogPatch(sourcePos, density, color, true, size, ox, oz);
+        int n = size * size;
+        float[] locRawY = new float[n];
+        float[] locCeilY = new float[n];
+        int[] airMinArr = new int[n];
+        int[] airMaxArr = new int[n];
+        boolean[] visited = new boolean[n];
+        Arrays.fill(locRawY, INVALID_Y);
+
+        int minBuild = level.getMinBuildHeight();
+        int maxBuild = level.getMaxBuildHeight() - 1;
+
+        float centerFloor = sampleLocalFloorY(level, sourcePos.getX(), sourcePos.getY(), sourcePos.getZ());
+        if (centerFloor <= DEEP_DROP_Y + 1.0F) {
+            centerFloor = sourcePos.getY();
+        }
+        float maxSurfaceY = centerFloor + baseHeight;
+        patch.baseSurfaceY = maxSurfaceY;
+        int minFloorAllow = Math.max(minBuild, Mth.floor(centerFloor) - 10);
+
+        float[] spanOut = new float[4]; // [0]=floorY, [1]=ceilY, [2]=airMin, [3]=airMax
+        int seedY = Mth.clamp(Mth.floor(centerFloor), minBuild, maxBuild);
+        if (!probeDenseFluidColumn(level, sourcePos.getX(), sourcePos.getZ(),
+                seedY, Math.min(maxBuild, Mth.ceil(maxSurfaceY)), minFloorAllow, maxSurfaceY, minBuild, maxBuild, spanOut)) {
+            spanOut[0] = centerFloor;
+            spanOut[1] = maxSurfaceY;
+            spanOut[2] = seedY;
+            spanOut[3] = Math.min(maxBuild, Mth.ceil(maxSurfaceY));
+        }
+
+        int[] queueX = new int[n];
+        int[] queueZ = new int[n];
+        int qHead = 0, qTail = 0;
+
+        int centerIdx = half * size + half;
+        visited[centerIdx] = true;
+        locRawY[centerIdx] = spanOut[0];
+        locCeilY[centerIdx] = spanOut[1];
+        airMinArr[centerIdx] = (int) spanOut[2];
+        airMaxArr[centerIdx] = (int) spanOut[3];
+        queueX[qTail] = half;
+        queueZ[qTail] = half;
+        qTail++;
+
+        final int[] dirX = { 1, -1, 0, 0 };
+        final int[] dirZ = { 0, 0, 1, -1 };
+
+        while (qHead < qTail) {
+            int cx = queueX[qHead];
+            int cz = queueZ[qHead];
+            qHead++;
+            int cIdx = cz * size + cx;
+            int prevMin = airMinArr[cIdx];
+            int prevMax = airMaxArr[cIdx];
+
+            for (int d = 0; d < 4; d++) {
+                int nx = cx + dirX[d];
+                int nz = cz + dirZ[d];
+                if (nx < 0 || nx >= size || nz < 0 || nz >= size) continue;
+                int nIdx = nz * size + nx;
+                if (visited[nIdx]) continue;
+
+                int wx = ox + nx * LOCAL_CELL_STEP;
+                int wz = oz + nz * LOCAL_CELL_STEP;
+                float dist = Mth.sqrt((wx - sourcePos.getX()) * (wx - sourcePos.getX())
+                        + (wz - sourcePos.getZ()) * (wz - sourcePos.getZ()));
+                if (dist > radius + 0.5F) continue;
+
+                float radialT = Mth.clamp((1.0F - (dist / radius)) / 0.55F, 0.0F, 1.0F);
+                float grav = radialT * radialT * (3.0F - 2.0F * radialT);
+                float localSurfaceY = centerFloor + baseHeight * (0.08F + 0.92F * (float) Math.pow(grav, 0.80));
+
+                if (!probeDenseFluidColumn(level, wx, wz, prevMin, prevMax, minFloorAllow, localSurfaceY, minBuild, maxBuild, spanOut)) {
+                    patch.solidWall[nIdx] = true;
+                    continue;
+                }
+                if (spanOut[1] - spanOut[0] <= 0.08F) {
+                    // Rising slope gently pokes out above the cloud sea -> smooth dry shoreline
+                    continue;
+                }
+
+                visited[nIdx] = true;
+                locRawY[nIdx] = spanOut[0];
+                locCeilY[nIdx] = spanOut[1];
+                airMinArr[nIdx] = (int) spanOut[2];
+                airMaxArr[nIdx] = (int) spanOut[3];
+                queueX[qTail] = nx;
+                queueZ[qTail] = nz;
+                qTail++;
+            }
+        }
+
+        // Mark ALL physically solid wall blocks adjacent (8-neighbors, including diagonals, curved towers
+        // and jagged stepped rock pillars) to any visited cloud-sea column for 100% flush wall hugging
+        for (int gz = 0; gz < size; gz++) {
+            int wz = oz + gz * LOCAL_CELL_STEP;
+            for (int gx = 0; gx < size; gx++) {
+                int idx = gz * size + gx;
+                if (visited[idx] || patch.solidWall[idx]) continue;
+
+                int wx = ox + gx * LOCAL_CELL_STEP;
+                float dist = Mth.sqrt((wx - sourcePos.getX()) * (wx - sourcePos.getX())
+                        + (wz - sourcePos.getZ()) * (wz - sourcePos.getZ()));
+                if (dist > radius + 1.5F) continue;
+
+                float radialT = Mth.clamp((1.0F - (dist / radius)) / 0.55F, 0.0F, 1.0F);
+                float grav = radialT * radialT * (3.0F - 2.0F * radialT);
+                float localSurfaceY = centerFloor + baseHeight * (0.08F + 0.92F * (float) Math.pow(grav, 0.80));
+
+                for (int dz = -1; dz <= 1 && !patch.solidWall[idx]; dz++) {
+                    int nz = gz + dz;
+                    if (nz < 0 || nz >= size) continue;
+                    for (int dx = -1; dx <= 1; dx++) {
+                        if (dx == 0 && dz == 0) continue;
+                        int nx = gx + dx;
+                        if (nx < 0 || nx >= size) continue;
+                        int nIdx = nz * size + nx;
+                        if (!visited[nIdx]) continue;
+                        if (!probeDenseFluidColumn(level, wx, wz, airMinArr[nIdx], airMaxArr[nIdx],
+                                minFloorAllow, localSurfaceY, minBuild, maxBuild, spanOut)) {
+                            patch.solidWall[idx] = true;
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+
+        // Write exact level-surface thickness, gravity-slumped outer mask, shoreline fade & lighting
+        for (int gz = 0; gz < size; gz++) {
+            int wz = oz + gz * LOCAL_CELL_STEP;
+            for (int gx = 0; gx < size; gx++) {
+                int idx = gz * size + gx;
+                if (!visited[idx]) {
+                    patch.smoothY[idx] = INVALID_Y;
+                    patch.fluidHeight[idx] = 0.0F;
+                    patch.alphaMask[idx] = 0.0F;
+                    patch.openEdgeFade[idx] = 0.0F;
+                    continue;
+                }
+
+                int wx = ox + gx * LOCAL_CELL_STEP;
+                float dist = Mth.sqrt((wx - sourcePos.getX()) * (wx - sourcePos.getX())
+                        + (wz - sourcePos.getZ()) * (wz - sourcePos.getZ()));
+                float radialT = Mth.clamp((1.0F - (dist / radius)) / 0.55F, 0.0F, 1.0F);
+                float grav = radialT * radialT * (3.0F - 2.0F * radialT);
+                float localSurfaceY = centerFloor + baseHeight * (0.08F + 0.92F * (float) Math.pow(grav, 0.80));
+
+                float floorY = locRawY[idx];
+                float effTopY = Math.min(locCeilY[idx], localSurfaceY);
+                float thickness = effTopY - floorY;
+                if (thickness <= 0.08F || grav <= 0.004F) {
+                    patch.smoothY[idx] = INVALID_Y;
+                    patch.fluidHeight[idx] = 0.0F;
+                    patch.alphaMask[idx] = 0.0F;
+                    patch.openEdgeFade[idx] = 0.0F;
+                    continue;
+                }
+
+                // Soft shoreline feathering wherever rising crater slopes thin the cloud sea toward 0
+                float shoreT = Mth.clamp(thickness / 2.2F, 0.0F, 1.0F);
+                float shoreFade = shoreT * shoreT * (3.0F - 2.0F * shoreT);
+
+                // Keep exact floorY so (floorY + fluidHeight == effTopY) stays mathematically flat under bilinear GPU filtering!
+                patch.smoothY[idx] = floorY;
+                patch.fluidHeight[idx] = Math.max(0.45F, thickness);
+                patch.alphaMask[idx] = patch.baseAlpha;
+                patch.openEdgeFade[idx] = grav * shoreFade;
+
+                int sampleY = Mth.clamp(Mth.floor(floorY + Math.min(2.5F, thickness * 0.5F)), minBuild, maxBuild);
+                scratchPos.set(wx, sampleY, wz);
+                patch.packedLight[idx] = sampleLocalPackedLight(level, scratchPos);
+            }
+        }
+
+        return patch;
+    }
+
+    private boolean probeDenseFluidColumn(
+            ClientLevel level,
+            int wx,
+            int wz,
+            int prevMin,
+            int prevMax,
+            int minFloorAllow,
+            float maxSurfaceY,
+            int minBuild,
+            int maxBuild,
+            float[] out) {
+        int lo = Math.max(minBuild, Math.max(prevMin, minFloorAllow));
+        int hi = Math.min(maxBuild, Math.min(prevMax, Mth.ceil(maxSurfaceY)));
+        if (lo > hi) {
+            return false;
+        }
+
+        // Search from lowest connected air upward so heavy vapor flows under bridges/arches and over
+        // stepped floor rocks while NEVER climbing onto roofs or leaking through solid 1-block walls
+        int seedY = Integer.MIN_VALUE;
+        for (int cy = lo; cy <= hi; cy++) {
+            if (isVolumePassable(level, wx, cy, wz)) {
+                seedY = cy;
+                break;
+            }
+        }
+        if (seedY == Integer.MIN_VALUE) {
+            return false;
+        }
+
+        int floorScanMin = Math.max(minBuild, minFloorAllow);
+        float floorY = floorScanMin;
+        int airMin = floorScanMin;
+        for (int cy = seedY - 1; cy >= floorScanMin; cy--) {
+            scratchPos.set(wx, cy, wz);
+            BlockState st = level.getBlockState(scratchPos);
+            if (!st.getFluidState().isEmpty()) {
+                floorY = cy + 0.88F;
+                airMin = cy + 1;
+                break;
+            }
+            float topOff = getSolidFloorTopOffset(level, scratchPos, st);
+            if (topOff >= 0.0F) {
+                floorY = cy + topOff;
+                airMin = cy + 1;
+                break;
+            }
+        }
+
+        int ceilScanMax = Math.min(maxBuild, Mth.ceil(maxSurfaceY));
+        float ceilY = maxSurfaceY;
+        int airMax = ceilScanMax;
+        for (int cy = seedY + 1; cy <= ceilScanMax; cy++) {
+            scratchPos.set(wx, cy, wz);
+            BlockState st = level.getBlockState(scratchPos);
+            if (!isVolumePassableState(level, scratchPos, st)) {
+                ceilY = cy + 0.85F;
+                airMax = cy - 1;
+                break;
+            }
+        }
+
+        out[0] = floorY;
+        out[1] = ceilY;
+        out[2] = airMin;
+        out[3] = airMax;
+        return true;
     }
 
     private static void bilateralSmoothLocalPass(float[] srcY, float[] dstY, boolean[] visited, int size, float centerWeight) {

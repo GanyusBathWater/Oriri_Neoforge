@@ -71,33 +71,22 @@ public class VisualDebugSelectionScreen extends Screen {
                 }
         ));
 
-        this.addRenderableWidget(new SanctuaryButton(
+        boolean circlesOn = net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.isDebugPreviewEnabled();
+        final SanctuaryButton[] circlesButtonRef = new SanctuaryButton[1];
+        circlesButtonRef[0] = new SanctuaryButton(
                 btnX, startY + 78, btnW, 20,
-                Component.literal("Preview All 6 Elemental Circles"),
-                ButtonTone.EMERALD,
+                Component.literal("Preview All 6 Circles: " + (circlesOn ? "ON" : "OFF")),
+                circlesOn ? ButtonTone.EMERALD : ButtonTone.NEUTRAL,
                 () -> {
                     Minecraft mc = Minecraft.getInstance();
                     if (mc.player != null) {
-                        var playerPos = mc.player.position();
-                        var elements = net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.values();
-                        for (int i = 0; i < elements.length; i++) {
-                            double angle = (Math.PI * 2.0 * i) / elements.length;
-                            var offset = new net.minecraft.world.phys.Vec3(Math.cos(angle) * 5.2, 0.0, Math.sin(angle) * 5.2);
-                            var inward = offset.scale(-1.0).normalize();
-                            // Vertical 3D Portal Gate + Ground Seal pair for each of the 6 elements
-                            net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.addCircle(
-                                    playerPos.add(offset).add(0, 2.0, 0), inward, elements[i],
-                                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
-                                    1.65f, 160, 24);
-                            net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.addCircle(
-                                    playerPos.add(offset).add(0, 0.12, 0), new net.minecraft.world.phys.Vec3(0, 1, 0), elements[i],
-                                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
-                                    1.65f, 160, 24);
-                        }
+                        boolean newState = net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.toggleDebugPreview(mc.player.position());
+                        circlesButtonRef[0].setMessage(Component.literal("Preview All 6 Circles: " + (newState ? "ON" : "OFF")));
+                        circlesButtonRef[0].setTone(newState ? ButtonTone.EMERALD : ButtonTone.NEUTRAL);
                     }
-                    this.onClose();
                 }
-        ));
+        );
+        this.addRenderableWidget(circlesButtonRef[0]);
 
         this.addRenderableWidget(new SanctuaryButton(
                 this.width / 2 - 44,

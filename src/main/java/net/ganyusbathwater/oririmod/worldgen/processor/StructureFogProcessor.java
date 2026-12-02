@@ -2,6 +2,7 @@ package net.ganyusbathwater.oririmod.worldgen.processor;
 
 import com.mojang.serialization.MapCodec;
 import net.ganyusbathwater.oririmod.attachment.ModAttachments;
+import net.ganyusbathwater.oririmod.block.custom.DenseFogSourceBlock;
 import net.ganyusbathwater.oririmod.block.custom.FogSourceBlock;
 import net.ganyusbathwater.oririmod.block.custom.VolumeFogSourceBlock;
 import net.ganyusbathwater.oririmod.network.NetworkHandler;
@@ -103,9 +104,10 @@ public class StructureFogProcessor extends StructureProcessor {
             FogSourceBlock.FogColor color = state.getValue(FogSourceBlock.COLOR);
             boolean waterlogged = state.getValue(FogSourceBlock.WATERLOGGED);
             boolean isVolume = state.getBlock() instanceof VolumeFogSourceBlock;
+            boolean isDense = state.getBlock() instanceof DenseFogSourceBlock;
 
             List<BlockPos> supports = pickStructuralSupports(origin, isVolume, solidBlocks, solidMap);
-            FogAnchor anchor = new FogAnchor(origin, density, color, isVolume, supports);
+            FogAnchor anchor = new FogAnchor(origin, density, color, isVolume, isDense, supports);
 
             ChunkAccess chunk = level.getChunk(origin);
             ChunkFogAnchors chunkAnchors = chunk.getData(ModAttachments.FOG_ANCHORS);

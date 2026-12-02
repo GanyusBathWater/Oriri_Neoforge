@@ -50,6 +50,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 simpleBlock(ModBlocks.VOLUME_FOG_SOURCE.get(),
                                 models().getBuilder("volume_fog_source")
                                                 .texture("particle", modLoc("item/volume_fog_source")));
+                simpleBlock(ModBlocks.DENSE_FOG_SOURCE.get(),
+                                models().getBuilder("dense_fog_source")
+                                                .texture("particle", modLoc("item/dense_fog_source")));
 
                 simpleBlockWithItem(ModBlocks.SOUL_HARVESTER.get(), models().withExistingParent("soul_harvester", modLoc("block/cube_bottom_top_inner"))
                         .texture("side", modLoc("block/soul_harvester_side_inactive"))
@@ -304,6 +307,10 @@ public class ModBlockStateProvider extends BlockStateProvider {
                                         .texture("particle", modLoc("block/forcefield_emitter")));
                 simpleBlock(ModBlocks.PROTECTION_FORCEFIELD_EMITTER.get(),
                                 models().getBuilder("protection_forcefield_emitter")
+                                        .parent(new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile("minecraft:builtin/entity"))
+                                        .texture("particle", modLoc("block/forcefield_emitter")));
+                simpleBlock(ModBlocks.ANTI_GRIEF_FORCEFIELD_EMITTER.get(),
+                                models().getBuilder("anti_grief_forcefield_emitter")
                                         .parent(new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile("minecraft:builtin/entity"))
                                         .texture("particle", modLoc("block/forcefield_emitter")));
                 simpleBlock(ModBlocks.MODIFIER_FORCEFIELD_EMITTER.get(),

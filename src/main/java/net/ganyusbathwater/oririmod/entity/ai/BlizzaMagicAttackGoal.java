@@ -290,6 +290,19 @@ public class BlizzaMagicAttackGoal extends Goal {
                 boolean fastFall = blizza.isPhase2() || godsTrial || castDuringStorm;
                 int rings = castDuringStorm ? 3 : ((blizza.isPhase2() || godsTrial) ? 5 : 4);
                 blizza.playSound(SoundEvents.GLASS_PLACE, 1.6f, 0.7f);
+                // Casting portal in front of Blizza + overhead icicle summoning seal above target
+                Vec3 lookDir = new Vec3(target.getX() - blizza.getX(), 0.0, target.getZ() - blizza.getZ());
+                lookDir = (lookDir.lengthSqr() > 1e-4) ? lookDir.normalize() : new Vec3(0, 0, 1);
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                        serverLevel, blizza.position().add(lookDir.scale(1.25)).add(0, 1.45, 0), lookDir,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.WATER,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
+                        1.45f, 28, 8);
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                        serverLevel, target.position().add(0, 8.2, 0), new Vec3(0, -1, 0),
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.WATER,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                        4.5f, 44, 10);
                 IcicleStormUtil.unleashBoss(
                         serverLevel, target.blockPosition(), blizza,
                         fastFall, rings, 9.0f, 2);

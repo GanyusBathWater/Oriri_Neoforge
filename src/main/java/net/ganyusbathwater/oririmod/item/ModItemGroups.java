@@ -74,6 +74,7 @@ public class ModItemGroups {
                         output.accept(ModBlocks.TELEPORTER_BLOCK);
                         output.accept(ModBlocks.FOG_SOURCE);
                         output.accept(ModBlocks.VOLUME_FOG_SOURCE);
+                        output.accept(ModBlocks.DENSE_FOG_SOURCE);
 
                         // ===== ELDER PINE =====
                         output.accept(ModBlocks.ELDER_PINE_LOG);
@@ -374,6 +375,7 @@ public class ModItemGroups {
                         output.accept(ModBlocks.REPELLENT_FORCEFIELD_EMITTER);
                         output.accept(ModBlocks.ATTRACTING_FORCEFIELD_EMITTER);
                         output.accept(ModBlocks.PROTECTION_FORCEFIELD_EMITTER);
+                        output.accept(ModBlocks.ANTI_GRIEF_FORCEFIELD_EMITTER);
                         output.accept(ModBlocks.MODIFIER_FORCEFIELD_EMITTER);
 
                         output.accept(ModBlocks.UPGRADED_OAK_SAPLING);

@@ -91,6 +91,7 @@ public class BlizzaEntity extends Monster implements GeoEntity, IOririBoss {
     // ── State ─────────────────────────────────────────────────────────────
     private boolean isPhase2 = false;
     private boolean phase2Spawned = false;
+    private final java.util.List<java.util.UUID> summonedMobUuids = new java.util.ArrayList<>();
     private boolean isDefeated = false;
     private boolean lastBreathUsed = false;
     private int lastBreathTicks = 0;
@@ -318,6 +319,13 @@ public class BlizzaEntity extends Monster implements GeoEntity, IOririBoss {
         this.getNavigation().stop();
         this.triggerAnim("attack_controller", "blizza_magic_2");
         this.playSound(SoundEvents.AMETHYST_BLOCK_CHIME, 1.8f, 0.7f);
+        if (this.level() instanceof ServerLevel sl) {
+            net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                    sl, this.position().add(0, 0.10, 0), new Vec3(0, 1, 0),
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.WATER,
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                    FROST_NOVA_RADIUS, FROST_NOVA_CHARGE_TICKS + 4, 8);
+        }
     }
 
     private void executeFrostNova() {
@@ -434,6 +442,7 @@ public class BlizzaEntity extends Monster implements GeoEntity, IOririBoss {
             stray.getPersistentData().putBoolean("IsNoxusMob", true);
             stray.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 100, 0));
             serverLevel.addFreshEntity(stray);
+            IOririBoss.trackSummonedMob(this, stray, summonedMobUuids);
             NetworkHandler.sendElementalCircle(
                     serverLevel, new Vec3(stray.getX(), stray.getY() + 0.08, stray.getZ()), new Vec3(0, 1, 0),
                     net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.WATER,
@@ -591,6 +600,9 @@ public class BlizzaEntity extends Monster implements GeoEntity, IOririBoss {
         this.getNavigation().stop();
         this.triggerAnim("attack_controller", "stop");
         this.triggerAnim("hurt_controller", "stop");
+        if (this.level() instanceof ServerLevel sl) {
+            IOririBoss.despawnSummonedMobs(sl, this, summonedMobUuids);
+        }
     }
 
     private void tickDefeatSequence() {
@@ -614,6 +626,7 @@ public class BlizzaEntity extends Monster implements GeoEntity, IOririBoss {
                         SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.5f, 0.7f);
                 dropBlizzaLoot(serverLevel);
             }
+            IOririBoss.despawnSummonedMobs(serverLevel, this, summonedMobUuids);
             this.discard();
         }
     }
@@ -898,6 +911,7 @@ public class BlizzaEntity extends Monster implements GeoEntity, IOririBoss {
         tag.putInt("LastAttack", lastAttack);
         tag.putInt("NovaCooldown", novaCooldown);
         tag.putInt("IceArmorTimer", iceArmorTimer);
+        IOririBoss.saveSummonedMobs(tag, summonedMobUuids);
     }
 
     @Override
@@ -917,6 +931,7 @@ public class BlizzaEntity extends Monster implements GeoEntity, IOririBoss {
         this.entityData.set(DATA_DEFEATED, isDefeated);
         this.entityData.set(DATA_ICE_ARMOR, iceArmorTimer > 0);
         this.entityData.set(DATA_LAST_BREATH, lastBreathTicks > 0);
+        IOririBoss.loadSummonedMobs(tag, summonedMobUuids);
         if (lastBreathTicks > 0 && !isDefeated) {
             this.setAttackType(ATTACK_LAST_BREATH);
         }

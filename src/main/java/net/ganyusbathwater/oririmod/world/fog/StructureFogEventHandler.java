@@ -54,10 +54,9 @@ public final class StructureFogEventHandler {
 
     @SubscribeEvent
     public static void onChunkUnload(ChunkEvent.Unload event) {
-        if (event.getLevel().isClientSide()) {
-            ChunkPos pos = event.getChunk().getPos();
-            ClientFogAnchorCache.removeChunk(pos.x, pos.z);
-        }
+        // Intentionally retain client fog anchors across vanilla chunk unloads so distant voxel
+        // renderers (e.g. Distant Horizons) continue displaying structure fog beyond vanilla
+        // render distance. Anchors are cleared on disconnect/dimension change or overwritten on resync.
     }
 
     @SubscribeEvent

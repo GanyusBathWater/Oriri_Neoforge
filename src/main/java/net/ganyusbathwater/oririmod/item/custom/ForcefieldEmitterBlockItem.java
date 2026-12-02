@@ -52,6 +52,7 @@ public class ForcefieldEmitterBlockItem extends BlockItem implements GeoItem {
         if (name.contains("repellent")) net.ganyusbathwater.oririmod.util.TooltipHelper.addAbility(tooltipComponents, "tooltip.oririmod.repellent.desc");
         else if (name.contains("attracting")) net.ganyusbathwater.oririmod.util.TooltipHelper.addAbility(tooltipComponents, "tooltip.oririmod.attracting.desc");
         else if (name.contains("protection")) net.ganyusbathwater.oririmod.util.TooltipHelper.addAbility(tooltipComponents, "tooltip.oririmod.protection.desc");
+        else if (name.contains("anti_grief")) net.ganyusbathwater.oririmod.util.TooltipHelper.addAbility(tooltipComponents, "tooltip.oririmod.anti_grief.desc");
         else if (name.contains("modifier")) net.ganyusbathwater.oririmod.util.TooltipHelper.addAbility(tooltipComponents, "tooltip.oririmod.modifier.desc");
     }
 

@@ -237,6 +237,7 @@ public class ModBlockLootTableProvider extends BlockLootSubProvider {
         add(ModBlocks.REPELLENT_FORCEFIELD_EMITTER.get(), block -> createForcefieldEmitterTable(block));
         add(ModBlocks.ATTRACTING_FORCEFIELD_EMITTER.get(), block -> createForcefieldEmitterTable(block));
         add(ModBlocks.PROTECTION_FORCEFIELD_EMITTER.get(), block -> createForcefieldEmitterTable(block));
+        add(ModBlocks.ANTI_GRIEF_FORCEFIELD_EMITTER.get(), block -> createForcefieldEmitterTable(block));
         add(ModBlocks.MODIFIER_FORCEFIELD_EMITTER.get(), block -> createForcefieldEmitterTable(block));
         dropSelf(ModBlocks.TELEPORTER_BLOCK.get());
         dropSelf(ModBlocks.ABYSS_CROWN_LOG.get());

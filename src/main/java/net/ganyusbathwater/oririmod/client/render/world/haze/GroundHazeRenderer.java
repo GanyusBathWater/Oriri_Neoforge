@@ -69,10 +69,10 @@ public final class GroundHazeRenderer {
             ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "ground_haze");
 
     private static final float INVALID_Y_CUTOFF = GroundHazeGrid.INVALID_Y_CUTOFF;
-    private static final int MAP_SIZE = GroundHazeGrid.COMP_SIZE; // 289 (144-block radius)
+    private static final int MAP_SIZE = GroundHazeGrid.COMP_SIZE; // 385 (192-block radius, extends into Distant Horizons LODs)
     private static final int MAP_CELLS = MAP_SIZE * MAP_SIZE;
-    private static final float LOCAL_FAR_FADE_START = 122.0F;
-    private static final float LOCAL_FAR_FADE_END = 142.0F;
+    private static final float LOCAL_FAR_FADE_START = 168.0F;
+    private static final float LOCAL_FAR_FADE_END = 190.0F;
 
     private static final GroundHazeGrid GRID = new GroundHazeGrid();
 
@@ -123,7 +123,9 @@ public final class GroundHazeRenderer {
     private static float[] tmpR;
     private static float[] tmpG;
     private static float[] tmpB;
+    private static float[] tmpDense;
     private static boolean[] tmpValid;
+    private static boolean[] tmpSolidWall;
 
     private static volatile boolean pendingGpuReset = false;
 
@@ -140,6 +142,7 @@ public final class GroundHazeRenderer {
 
     public static void onShaderRegistered(ShaderInstance shader) {
         groundHazeShader = shader;
+        DistantHorizonsFogCompat.ensureInitialized();
         OririMod.LOGGER.info("[OririMod] ground_haze volumetric heightfield shader registered successfully.");
     }
 
@@ -179,9 +182,11 @@ public final class GroundHazeRenderer {
             Player player = mc.player;
             Item fogItem = ModBlocks.FOG_SOURCE.asItem();
             Item volItem = ModBlocks.VOLUME_FOG_SOURCE.asItem();
+            Item denseItem = ModBlocks.DENSE_FOG_SOURCE.asItem();
             boolean holdingFog = player != null
                     && (player.getMainHandItem().is(fogItem) || player.getOffhandItem().is(fogItem)
-                    || player.getMainHandItem().is(volItem) || player.getOffhandItem().is(volItem));
+                    || player.getMainHandItem().is(volItem) || player.getOffhandItem().is(volItem)
+                    || player.getMainHandItem().is(denseItem) || player.getOffhandItem().is(denseItem));
             if (holdingFog) {
                 List<GroundHazeGrid.LocalFogPatch> groundPatches = GRID.getActiveLocalPatches();
                 List<GroundHazeGrid.VolumeFogPatch> volPatches = GRID.getActiveVolumePatches();
@@ -220,6 +225,8 @@ public final class GroundHazeRenderer {
             return;
         }
         hasValidMatrices = false;
+        DistantHorizonsFogCompat.ensureInitialized();
+        DistantHorizonsFogCompat.beginFrame();
 
         ShaderInstance shader = groundHazeShader;
         if (shader == null) {
@@ -318,15 +325,18 @@ public final class GroundHazeRenderer {
                 GlStateManager.SourceFactor.SRC_ALPHA, GlStateManager.DestFactor.ONE_MINUS_SRC_ALPHA,
                 GlStateManager.SourceFactor.ZERO, GlStateManager.DestFactor.ONE);
         RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, Mth.clamp(configDensity, 0.0F, 1.5F));
+        boolean hasDhDepth = DistantHorizonsFogCompat.hasValidDhDepth();
         RenderSystem.setShaderTexture(0, noiseTex);
         RenderSystem.setShaderTexture(1, depthCopyTex);
         RenderSystem.setShaderTexture(2, groundMapHasData ? geoTexId : 0);
         RenderSystem.setShaderTexture(3, groundMapHasData ? colTexId : 0);
         RenderSystem.setShaderTexture(4, volumeMapHasData ? volGeoTexId : 0);
         RenderSystem.setShaderTexture(5, volumeMapHasData ? volColTexId : 0);
+        RenderSystem.setShaderTexture(6, hasDhDepth ? DistantHorizonsFogCompat.getDhDepthTextureId() : 0);
 
         Uniform uInvProjMat = shader.getUniform("InvProjMat");
         Uniform uInvViewMat = shader.getUniform("InvViewMat");
+        Uniform uDhInvProjMat = shader.getUniform("DhInvProjMat");
         Uniform uDepthBufSize = shader.getUniform("DepthBufferSize");
         Uniform uCamWorldPos = shader.getUniform("CamWorldPos");
         Uniform uMapRelOrigin = shader.getUniform("MapRelOrigin");
@@ -336,6 +346,7 @@ public final class GroundHazeRenderer {
         Uniform uVolYBounds = shader.getUniform("VolYBounds");
         Uniform uHasGroundFog = shader.getUniform("HasGroundFog");
         Uniform uHasVolumeFog = shader.getUniform("HasVolumeFog");
+        Uniform uHasDhDepth = shader.getUniform("HasDhDepth");
         Uniform uFogTime = shader.getUniform("FogTime");
 
         if (uInvProjMat != null) {
@@ -345,6 +356,9 @@ public final class GroundHazeRenderer {
         if (uInvViewMat != null) {
             INV_VIEW.set(LAST_MODEL_VIEW).invert();
             uInvViewMat.set(INV_VIEW);
+        }
+        if (uDhInvProjMat != null) {
+            uDhInvProjMat.set(hasDhDepth ? DistantHorizonsFogCompat.getDhInvProjection() : IDENTITY_MAT);
         }
         if (uDepthBufSize != null) {
             uDepthBufSize.set((float) mainTarget.width, (float) mainTarget.height);
@@ -385,6 +399,9 @@ public final class GroundHazeRenderer {
         if (uHasVolumeFog != null) {
             uHasVolumeFog.set(volumeMapHasData ? 1.0F : 0.0F);
         }
+        if (uHasDhDepth != null) {
+            uHasDhDepth.set(hasDhDepth ? 1.0F : 0.0F);
+        }
         if (uFogTime != null) {
             uFogTime.set(timeSeconds);
         }
@@ -416,6 +433,7 @@ public final class GroundHazeRenderer {
             RenderSystem.setShaderTexture(3, 0);
             RenderSystem.setShaderTexture(4, 0);
             RenderSystem.setShaderTexture(5, 0);
+            RenderSystem.setShaderTexture(6, 0);
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             RenderSystem.defaultBlendFunc();
             RenderSystem.disableBlend();
@@ -438,7 +456,9 @@ public final class GroundHazeRenderer {
         tmpR = new float[MAP_CELLS];
         tmpG = new float[MAP_CELLS];
         tmpB = new float[MAP_CELLS];
+        tmpDense = new float[MAP_CELLS];
         tmpValid = new boolean[MAP_CELLS];
+        tmpSolidWall = new boolean[MAP_CELLS];
         geoUploadBuf = BufferUtils.createFloatBuffer(MAP_CELLS * 4);
         colUploadBuf = BufferUtils.createByteBuffer(MAP_CELLS * 4);
     }
@@ -488,8 +508,10 @@ public final class GroundHazeRenderer {
         mapOriginZ = oZ;
 
         Arrays.fill(tmpValid, false);
+        Arrays.fill(tmpSolidWall, false);
         Arrays.fill(tmpMask, 0.0F);
         Arrays.fill(tmpDen, 0.0F);
+        Arrays.fill(tmpDense, 0.0F);
 
         int activeMinX = MAP_SIZE, activeMaxX = -1;
         int activeMinZ = MAP_SIZE, activeMaxZ = -1;
@@ -580,10 +602,12 @@ public final class GroundHazeRenderer {
             float[] lH = localComp.fogHeight;
             float[] lDen = localComp.maskAlpha;
             float[] lEdge = localComp.edgeFade;
+            float[] lDense = localComp.denseWeight;
             float[] lR = localComp.r;
             float[] lG = localComp.g;
             float[] lB = localComp.b;
             int[] lLight = localComp.packedLight;
+            boolean[] lSolidWall = localComp.solidWall;
 
             for (int cz = localComp.dirtyMinZ; cz <= localComp.dirtyMaxZ; cz++) {
                 float dz = (cz + 0.5F) - center;
@@ -593,7 +617,12 @@ public final class GroundHazeRenderer {
                     float den = lDen[idx];
                     float edge = lEdge[idx];
                     float sy = lY[idx];
-                    if (den <= 0.004F || edge <= 0.004F || sy <= INVALID_Y_CUTOFF) continue;
+                    if (den <= 0.004F || edge <= 0.004F || sy <= INVALID_Y_CUTOFF) {
+                        if (lSolidWall[idx] && !tmpValid[idx]) {
+                            tmpSolidWall[idx] = true;
+                        }
+                        continue;
+                    }
 
                     float dx = (cx + 0.5F) - center;
                     float dist = Mth.sqrt(dx * dx + dz * dz);
@@ -612,13 +641,16 @@ public final class GroundHazeRenderer {
                     float lg = applyLightG(lG[idx], light, nightFactor, shaderActive);
                     float lb = applyLightB(lB[idx], light, nightFactor, shaderActive);
                     float fh = lH[idx];
+                    float dWeight = lDense[idx];
 
-                    if (!tmpValid[idx] || den * mask >= tmpDen[idx] * tmpMask[idx]) {
+                    if (!tmpValid[idx] || dWeight > tmpDense[idx] || den * mask >= tmpDen[idx] * tmpMask[idx]) {
                         tmpValid[idx] = true;
+                        tmpSolidWall[idx] = false;
                         tmpFloorY[idx] = sy;
                         tmpFogH[idx] = fh;
                         tmpDen[idx] = den;
                         tmpMask[idx] = mask;
+                        tmpDense[idx] = dWeight;
                         tmpR[idx] = lr;
                         tmpG[idx] = lg;
                         tmpB[idx] = lb;
@@ -628,7 +660,8 @@ public final class GroundHazeRenderer {
                     if (cz < activeMinZ) activeMinZ = cz;
                     if (cz > activeMaxZ) activeMaxZ = cz;
                     if (sy < minY) minY = sy;
-                    if (sy + fh > maxTopY) maxTopY = sy + fh;
+                    float topWithWave = sy + fh + (dWeight > 0.5F ? 2.4F : 0.0F);
+                    if (topWithWave > maxTopY) maxTopY = topWithWave;
                 }
             }
         }
@@ -658,8 +691,10 @@ public final class GroundHazeRenderer {
         volOriginZ = volComp.originZ;
 
         Arrays.fill(tmpValid, false);
+        Arrays.fill(tmpSolidWall, false);
         Arrays.fill(tmpMask, 0.0F);
         Arrays.fill(tmpDen, 0.0F);
+        Arrays.fill(tmpDense, 0.0F);
 
         int activeMinX = MAP_SIZE, activeMaxX = -1;
         int activeMinZ = MAP_SIZE, activeMaxZ = -1;
@@ -677,6 +712,7 @@ public final class GroundHazeRenderer {
         float[] gArr = volComp.g;
         float[] bColArr = volComp.b;
         int[] lArr = volComp.packedLight;
+        boolean[] vSolidWall = volComp.solidWall;
 
         for (int cz = volComp.dirtyMinZ; cz <= volComp.dirtyMaxZ; cz++) {
             float dz = (cz + 0.5F) - center;
@@ -684,7 +720,12 @@ public final class GroundHazeRenderer {
             for (int cx = volComp.dirtyMinX; cx <= volComp.dirtyMaxX; cx++) {
                 int idx = row + cx;
                 float m = mArr[idx];
-                if (m <= 0.004F) continue;
+                if (m <= 0.004F) {
+                    if (vSolidWall[idx] && !tmpValid[idx]) {
+                        tmpSolidWall[idx] = true;
+                    }
+                    continue;
+                }
                 float by = bArr[idx];
                 float ty = tArr[idx];
                 float vh = ty - by;
@@ -704,6 +745,7 @@ public final class GroundHazeRenderer {
 
                 int light = lArr[idx];
                 tmpValid[idx] = true;
+                tmpSolidWall[idx] = false;
                 tmpFloorY[idx] = by;
                 tmpFogH[idx] = vh;
                 tmpDen[idx] = dArr[idx];
@@ -751,7 +793,7 @@ public final class GroundHazeRenderer {
                 int idx = row + x;
                 if (tmpValid[idx]) continue;
 
-                float sumY = 0, sumH = 0, sumD = 0, sumR = 0, sumG = 0, sumB = 0;
+                float sumY = 0, sumH = 0, sumD = 0, sumR = 0, sumG = 0, sumB = 0, sumDense = 0;
                 int cnt = 0;
                 for (int dz = -1; dz <= 1; dz++) {
                     int nz = z + dz;
@@ -769,6 +811,7 @@ public final class GroundHazeRenderer {
                         sumR += tmpR[nIdx];
                         sumG += tmpG[nIdx];
                         sumB += tmpB[nIdx];
+                        sumDense += tmpDense[nIdx];
                         cnt++;
                     }
                 }
@@ -780,6 +823,7 @@ public final class GroundHazeRenderer {
                     tmpR[idx] = sumR * inv;
                     tmpG[idx] = sumG * inv;
                     tmpB[idx] = sumB * inv;
+                    tmpDense[idx] = sumDense * inv;
                 }
             }
         }
@@ -789,8 +833,10 @@ public final class GroundHazeRenderer {
         geoUploadBuf.clear();
         colUploadBuf.clear();
         for (int i = 0; i < MAP_CELLS; i++) {
-            float m = tmpMask[i];
-            if (tmpValid[i] || tmpDen[i] > 0.0F) {
+            // Encode -1.0F wall sentinel into RGBA16F channel A on solidWall texels so the shader's
+            // sampleWallTightMask hugs 1-block walls & 90-deg concave corners flush with ZERO cross-wall bleed
+            float m = (!tmpValid[i] && tmpSolidWall[i]) ? -1.0F : tmpMask[i];
+            if (tmpValid[i] || tmpDen[i] > 0.0F || tmpSolidWall[i]) {
                 geoUploadBuf.put(tmpFloorY[i] - baseY);
                 geoUploadBuf.put(tmpFogH[i]);
                 geoUploadBuf.put(tmpDen[i]);
@@ -799,7 +845,7 @@ public final class GroundHazeRenderer {
                 colUploadBuf.put((byte) Mth.clamp(Math.round(tmpR[i] * 255.0F), 0, 255));
                 colUploadBuf.put((byte) Mth.clamp(Math.round(tmpG[i] * 255.0F), 0, 255));
                 colUploadBuf.put((byte) Mth.clamp(Math.round(tmpB[i] * 255.0F), 0, 255));
-                colUploadBuf.put((byte) 255);
+                colUploadBuf.put((byte) Mth.clamp(Math.round(tmpDense[i] * 255.0F), 0, 255));
             } else {
                 geoUploadBuf.put(0.0F);
                 geoUploadBuf.put(2.0F);
@@ -809,7 +855,7 @@ public final class GroundHazeRenderer {
                 colUploadBuf.put((byte) 220);
                 colUploadBuf.put((byte) 230);
                 colUploadBuf.put((byte) 242);
-                colUploadBuf.put((byte) 255);
+                colUploadBuf.put((byte) 0);
             }
         }
         geoUploadBuf.flip();
@@ -1018,6 +1064,15 @@ public final class GroundHazeRenderer {
                     pos.getX() + 0.15, pos.getY() + 0.15, pos.getZ() + 0.15,
                     pos.getX() + 0.85, pos.getY() + 0.85, pos.getZ() + 0.85,
                     p.color.r, p.color.g, p.color.b, 0.90F);
+            if (p.dense) {
+                // Distinct lower thick slab indicator for Dense Fog Source (Sea of Clouds)
+                LevelRenderer.renderLineBox(
+                        poseStack,
+                        lineVc,
+                        pos.getX() + 0.04, pos.getY() + 0.04, pos.getZ() + 0.04,
+                        pos.getX() + 0.96, pos.getY() + 0.50, pos.getZ() + 0.96,
+                        1.0F, 1.0F, 1.0F, 0.90F);
+            }
         }
         // Double-box wireframe distinguishes 3D Volume Fog Sources from ground Fog Sources at a glance
         for (int i = 0; i < volPatches.size(); i++) {

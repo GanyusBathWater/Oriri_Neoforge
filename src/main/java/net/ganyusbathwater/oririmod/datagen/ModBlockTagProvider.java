@@ -438,6 +438,7 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.REPELLENT_FORCEFIELD_EMITTER.get())
                                 .add(ModBlocks.ATTRACTING_FORCEFIELD_EMITTER.get())
                                 .add(ModBlocks.PROTECTION_FORCEFIELD_EMITTER.get())
+                                .add(ModBlocks.ANTI_GRIEF_FORCEFIELD_EMITTER.get())
                                 .add(ModBlocks.MODIFIER_FORCEFIELD_EMITTER.get())
                                 .add(ModBlocks.COBBLED_SCARLET_DEEPSLATE_SLAB.get())
                                 .add(ModBlocks.COBBLED_SCARLET_DEEPSLATE_STAIRS.get())
@@ -588,6 +589,7 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.REPELLENT_FORCEFIELD_EMITTER.get())
                                 .add(ModBlocks.ATTRACTING_FORCEFIELD_EMITTER.get())
                                 .add(ModBlocks.PROTECTION_FORCEFIELD_EMITTER.get())
+                                .add(ModBlocks.ANTI_GRIEF_FORCEFIELD_EMITTER.get())
                                 .add(ModBlocks.MODIFIER_FORCEFIELD_EMITTER.get())
                                 .add(ModBlocks.SOUL_HARVESTER.get());
 

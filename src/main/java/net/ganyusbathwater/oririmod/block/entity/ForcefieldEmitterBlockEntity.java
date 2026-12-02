@@ -43,6 +43,7 @@ public class ForcefieldEmitterBlockEntity extends BlockEntity implements GeoBloc
     // Loaded-chunk attracting emitters (server) + client-side protection mirror for smooth client prediction
     private static final Map<Level, Set<BlockPos>> ATTRACTING_EMITTERS = new WeakHashMap<>();
     private static final Map<Level, Set<BlockPos>> CLIENT_PROTECTION_EMITTERS = new WeakHashMap<>();
+    private static final Map<Level, Set<BlockPos>> CLIENT_ANTI_GRIEF_EMITTERS = new WeakHashMap<>();
 
     public ForcefieldEmitterBlockEntity(BlockPos pos, BlockState state) {
         super(ModBlockEntities.FORCEFIELD_EMITTER.get(), pos, state);
@@ -99,6 +100,8 @@ public class ForcefieldEmitterBlockEntity extends BlockEntity implements GeoBloc
             } else {
                 Set<BlockPos> clientSet = CLIENT_PROTECTION_EMITTERS.get(level);
                 if (clientSet != null) clientSet.remove(getBlockPos());
+                Set<BlockPos> clientAntiGrief = CLIENT_ANTI_GRIEF_EMITTERS.get(level);
+                if (clientAntiGrief != null) clientAntiGrief.remove(getBlockPos());
             }
         }
     }
@@ -113,10 +116,11 @@ public class ForcefieldEmitterBlockEntity extends BlockEntity implements GeoBloc
             } else {
                 set.remove(getBlockPos());
             }
-        } else if (getVariant() == ForcefieldVariant.PROTECTION) {
+        } else if (getVariant() == ForcefieldVariant.PROTECTION || getVariant() == ForcefieldVariant.ANTI_GRIEF) {
             ProtectionFieldSavedData data = ProtectionFieldSavedData.get(serverLevel);
+            boolean antiGrief = getVariant() == ForcefieldVariant.ANTI_GRIEF;
             if (isActive()) {
-                data.addEmitter(getBlockPos());
+                data.addEmitter(getBlockPos(), antiGrief);
             } else {
                 data.removeEmitter(getBlockPos());
             }
@@ -125,8 +129,10 @@ public class ForcefieldEmitterBlockEntity extends BlockEntity implements GeoBloc
 
     private void syncClientRegistration() {
         if (level == null || !level.isClientSide) return;
-        if (getVariant() == ForcefieldVariant.PROTECTION) {
-            Set<BlockPos> set = CLIENT_PROTECTION_EMITTERS.computeIfAbsent(level, k -> new HashSet<>());
+        if (getVariant() == ForcefieldVariant.PROTECTION || getVariant() == ForcefieldVariant.ANTI_GRIEF) {
+            Map<Level, Set<BlockPos>> map = (getVariant() == ForcefieldVariant.ANTI_GRIEF)
+                    ? CLIENT_ANTI_GRIEF_EMITTERS : CLIENT_PROTECTION_EMITTERS;
+            Set<BlockPos> set = map.computeIfAbsent(level, k -> new HashSet<>());
             if (isActive()) {
                 set.add(getBlockPos().immutable());
             } else {
@@ -144,61 +150,91 @@ public class ForcefieldEmitterBlockEntity extends BlockEntity implements GeoBloc
         return false;
     }
 
+    /** Returns true if any Protection OR Anti-Grief emitter covers {@code targetPos} (used for mobs, meteors, explosions, etc.). */
     public static boolean isProtectionNearby(Level level, BlockPos targetPos) {
         return isProtectionNearby(level, targetPos, null);
     }
 
+    /** Returns true if any Protection OR Anti-Grief emitter (excluding {@code excludePos}) covers {@code targetPos}. */
     public static boolean isProtectionNearby(Level level, BlockPos targetPos, @Nullable BlockPos excludePos) {
+        return isEmitterNearby(level, targetPos, excludePos, true);
+    }
+
+    /** Returns true ONLY if a full Protection emitter covers {@code targetPos} (Anti-Grief emitters allow player actions). */
+    public static boolean isFullProtectionNearby(Level level, BlockPos targetPos) {
+        return isFullProtectionNearby(level, targetPos, null);
+    }
+
+    /** Returns true ONLY if a full Protection emitter (excluding {@code excludePos}) covers {@code targetPos}. */
+    public static boolean isFullProtectionNearby(Level level, BlockPos targetPos, @Nullable BlockPos excludePos) {
+        return isEmitterNearby(level, targetPos, excludePos, false);
+    }
+
+    private static boolean isEmitterNearby(Level level, BlockPos targetPos, @Nullable BlockPos excludePos, boolean includeAntiGrief) {
         if (level == null || targetPos == null) return false;
 
         if (level instanceof ServerLevel serverLevel) {
             ProtectionFieldSavedData data = ProtectionFieldSavedData.get(serverLevel);
             if (data.isEmpty()) return false;
 
-            List<BlockPos> stale = null;
-            boolean protectedFound = false;
-
-            for (BlockPos pos : data.getEmitters()) {
-                if (pos.equals(excludePos)) continue;
-                if (pos.distSqr(targetPos) <= PROTECTION_RADIUS_SQ) {
-                    // Self-heal if the emitter chunk is currently loaded and the block was replaced externally (e.g. /setblock)
-                    if (serverLevel.isLoaded(pos)) {
-                        BlockState st = serverLevel.getBlockState(pos);
-                        if (!(st.getBlock() instanceof ForcefieldEmitterBlock fb) || fb.getVariant() != ForcefieldVariant.PROTECTION) {
-                            if (stale == null) stale = new ArrayList<>();
-                            stale.add(pos);
-                            continue;
-                        }
-                        if (serverLevel.getBlockEntity(pos) instanceof ForcefieldEmitterBlockEntity be && !be.isActive()) {
-                            if (stale == null) stale = new ArrayList<>();
-                            stale.add(pos);
-                            continue;
-                        }
-                    }
-                    protectedFound = true;
-                    break;
-                }
+            if (checkServerEmitterSet(serverLevel, data, data.getEmitters(), ForcefieldVariant.PROTECTION, targetPos, excludePos)) {
+                return true;
             }
-
-            if (stale != null) {
-                for (BlockPos s : stale) {
-                    data.removeEmitter(s);
-                }
-            }
-            return protectedFound;
+            return includeAntiGrief && checkServerEmitterSet(
+                    serverLevel, data, data.getAntiGriefEmitters(), ForcefieldVariant.ANTI_GRIEF, targetPos, excludePos);
         } else {
-            Set<BlockPos> set = CLIENT_PROTECTION_EMITTERS.get(level);
-            if (set == null || set.isEmpty()) return false;
-            for (BlockPos pos : set) {
-                if (pos.equals(excludePos)) continue;
-                if (pos.distSqr(targetPos) <= PROTECTION_RADIUS_SQ) return true;
+            if (checkClientSet(CLIENT_PROTECTION_EMITTERS.get(level), targetPos, excludePos)) {
+                return true;
             }
-            return false;
+            return includeAntiGrief && checkClientSet(CLIENT_ANTI_GRIEF_EMITTERS.get(level), targetPos, excludePos);
         }
     }
 
+    private static boolean checkServerEmitterSet(ServerLevel serverLevel, ProtectionFieldSavedData data,
+                                                 Set<BlockPos> positions, ForcefieldVariant expectedVariant,
+                                                 BlockPos targetPos, @Nullable BlockPos excludePos) {
+        if (positions.isEmpty()) return false;
+        List<BlockPos> stale = null;
+        boolean found = false;
+        for (BlockPos pos : positions) {
+            if (pos.equals(excludePos)) continue;
+            if (pos.distSqr(targetPos) <= PROTECTION_RADIUS_SQ) {
+                if (serverLevel.isLoaded(pos)) {
+                    BlockState st = serverLevel.getBlockState(pos);
+                    if (!(st.getBlock() instanceof ForcefieldEmitterBlock fb) || fb.getVariant() != expectedVariant) {
+                        if (stale == null) stale = new ArrayList<>();
+                        stale.add(pos);
+                        continue;
+                    }
+                    if (serverLevel.getBlockEntity(pos) instanceof ForcefieldEmitterBlockEntity be && !be.isActive()) {
+                        if (stale == null) stale = new ArrayList<>();
+                        stale.add(pos);
+                        continue;
+                    }
+                }
+                found = true;
+                break;
+            }
+        }
+        if (stale != null) {
+            for (BlockPos s : stale) {
+                data.removeEmitter(s);
+            }
+        }
+        return found;
+    }
+
+    private static boolean checkClientSet(@Nullable Set<BlockPos> set, BlockPos targetPos, @Nullable BlockPos excludePos) {
+        if (set == null || set.isEmpty()) return false;
+        for (BlockPos pos : set) {
+            if (pos.equals(excludePos)) continue;
+            if (pos.distSqr(targetPos) <= PROTECTION_RADIUS_SQ) return true;
+        }
+        return false;
+    }
+
     /**
-     * Returns true if any active Protective Forcefield Emitter's 32-block shield overlaps
+     * Returns true if any active Protective or Anti-Grief Forcefield Emitter's 32-block shield overlaps
      * the sphere of radius {@code areaRadius} around {@code center}.
      */
     public static boolean isProtectionOverlappingArea(Level level, BlockPos center, double areaRadius) {
@@ -212,12 +248,22 @@ public class ForcefieldEmitterBlockEntity extends BlockEntity implements GeoBloc
             for (BlockPos pos : data.getEmitters()) {
                 if (pos.distSqr(center) <= combinedSq) return true;
             }
+            for (BlockPos pos : data.getAntiGriefEmitters()) {
+                if (pos.distSqr(center) <= combinedSq) return true;
+            }
             return false;
         } else {
             Set<BlockPos> set = CLIENT_PROTECTION_EMITTERS.get(level);
-            if (set == null || set.isEmpty()) return false;
-            for (BlockPos pos : set) {
-                if (pos.distSqr(center) <= combinedSq) return true;
+            if (set != null) {
+                for (BlockPos pos : set) {
+                    if (pos.distSqr(center) <= combinedSq) return true;
+                }
+            }
+            Set<BlockPos> antiGrief = CLIENT_ANTI_GRIEF_EMITTERS.get(level);
+            if (antiGrief != null) {
+                for (BlockPos pos : antiGrief) {
+                    if (pos.distSqr(center) <= combinedSq) return true;
+                }
             }
             return false;
         }

@@ -64,7 +64,9 @@ public final class BossMagicCircleClientState {
 
     private static final int MAX_ACTIVE_CIRCLES = 220;
     private static final List<ActiveCircle> ACTIVE = new CopyOnWriteArrayList<>();
+    private static final List<ActiveCircle> DEBUG_PREVIEW = new CopyOnWriteArrayList<>();
     private static final Map<String, ChargingCircle> CHARGING = new ConcurrentHashMap<>();
+    private static boolean debugPreviewEnabled = false;
 
     // Subtle distance-attenuated boss camera shake state
     private static long shakeStartMs = 0L;
@@ -143,9 +145,41 @@ public final class BossMagicCircleClientState {
 
     public static void clearAll() {
         ACTIVE.clear();
+        DEBUG_PREVIEW.clear();
+        debugPreviewEnabled = false;
         CHARGING.clear();
         shakeEndMs = 0L;
         shakeStrength = 0.0f;
+    }
+
+    public static boolean isDebugPreviewEnabled() {
+        return debugPreviewEnabled;
+    }
+
+    public static List<ActiveCircle> getDebugPreviewCircles() {
+        return DEBUG_PREVIEW;
+    }
+
+    public static boolean toggleDebugPreview(Vec3 origin) {
+        debugPreviewEnabled = !debugPreviewEnabled;
+        DEBUG_PREVIEW.clear();
+        if (debugPreviewEnabled && origin != null) {
+            Minecraft mc = Minecraft.getInstance();
+            long startTick = (mc.level != null) ? mc.level.getGameTime() : 0L;
+            var elements = ElementalMagicCircleType.values();
+            for (int i = 0; i < elements.length; i++) {
+                double angle = (Math.PI * 2.0 * i) / elements.length;
+                Vec3 offset = new Vec3(Math.cos(angle) * 5.2, 0.0, Math.sin(angle) * 5.2);
+                Vec3 inward = offset.scale(-1.0).normalize();
+                DEBUG_PREVIEW.add(new ActiveCircle(
+                        origin.add(offset).add(0, 2.0, 0), inward, elements[i],
+                        ElementalMagicCircleType.Mode.PORTAL_GATE, 1.65f, startTick, 1_000_000, 24));
+                DEBUG_PREVIEW.add(new ActiveCircle(
+                        origin.add(offset).add(0, 0.12, 0), new Vec3(0, 1, 0), elements[i],
+                        ElementalMagicCircleType.Mode.GROUND_SEAL, 1.65f, startTick, 1_000_000, 24));
+            }
+        }
+        return debugPreviewEnabled;
     }
 
     // ── Camera Shake ──────────────────────────────────────────────────────────

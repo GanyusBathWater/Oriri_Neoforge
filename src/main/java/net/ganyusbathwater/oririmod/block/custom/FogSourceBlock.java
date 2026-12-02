@@ -140,7 +140,10 @@ public class FogSourceBlock extends Block implements SimpleWaterloggedBlock, Ent
 
     @Override
     protected VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        return context.isHoldingItem(ModBlocks.FOG_SOURCE.asItem()) ? Shapes.block() : Shapes.empty();
+        return (context.isHoldingItem(ModBlocks.FOG_SOURCE.asItem())
+                || context.isHoldingItem(ModBlocks.VOLUME_FOG_SOURCE.asItem())
+                || context.isHoldingItem(ModBlocks.DENSE_FOG_SOURCE.asItem()))
+                ? Shapes.block() : Shapes.empty();
     }
 
     @Override

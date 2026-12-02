@@ -21,6 +21,7 @@ public class ProtectionFieldSavedData extends SavedData {
     private static final String DATA_NAME = "oririmod_protection_emitters";
 
     private final Set<BlockPos> emitters = new HashSet<>();
+    private final Set<BlockPos> antiGriefEmitters = new HashSet<>();
 
     public ProtectionFieldSavedData() {
     }
@@ -40,28 +41,46 @@ public class ProtectionFieldSavedData extends SavedData {
                 data.emitters.add(BlockPos.of(packed).immutable());
             }
         }
+        if (tag.contains("AntiGriefPositions")) {
+            long[] raw = tag.getLongArray("AntiGriefPositions");
+            for (long packed : raw) {
+                data.antiGriefEmitters.add(BlockPos.of(packed).immutable());
+            }
+        }
         return data;
     }
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        long[] packed = new long[emitters.size()];
-        int idx = 0;
-        for (BlockPos pos : emitters) {
-            packed[idx++] = pos.asLong();
-        }
-        tag.put("Positions", new LongArrayTag(packed));
+        tag.put("Positions", new LongArrayTag(packPositions(emitters)));
+        tag.put("AntiGriefPositions", new LongArrayTag(packPositions(antiGriefEmitters)));
         return tag;
     }
 
+    private static long[] packPositions(Set<BlockPos> set) {
+        long[] packed = new long[set.size()];
+        int idx = 0;
+        for (BlockPos pos : set) {
+            packed[idx++] = pos.asLong();
+        }
+        return packed;
+    }
+
     public void addEmitter(BlockPos pos) {
-        if (emitters.add(pos.immutable())) {
+        addEmitter(pos, false);
+    }
+
+    public void addEmitter(BlockPos pos, boolean antiGrief) {
+        Set<BlockPos> target = antiGrief ? antiGriefEmitters : emitters;
+        if (target.add(pos.immutable())) {
             setDirty();
         }
     }
 
     public void removeEmitter(BlockPos pos) {
-        if (emitters.remove(pos)) {
+        boolean removed = emitters.remove(pos);
+        removed |= antiGriefEmitters.remove(pos);
+        if (removed) {
             setDirty();
         }
     }
@@ -70,7 +89,11 @@ public class ProtectionFieldSavedData extends SavedData {
         return Collections.unmodifiableSet(emitters);
     }
 
+    public Set<BlockPos> getAntiGriefEmitters() {
+        return Collections.unmodifiableSet(antiGriefEmitters);
+    }
+
     public boolean isEmpty() {
-        return emitters.isEmpty();
+        return emitters.isEmpty() && antiGriefEmitters.isEmpty();
     }
 }

@@ -34,6 +34,7 @@ public class ModBlockEntities {
                     ModBlocks.REPELLENT_FORCEFIELD_EMITTER.get(),
                     ModBlocks.ATTRACTING_FORCEFIELD_EMITTER.get(),
                     ModBlocks.PROTECTION_FORCEFIELD_EMITTER.get(),
+                    ModBlocks.ANTI_GRIEF_FORCEFIELD_EMITTER.get(),
                     ModBlocks.MODIFIER_FORCEFIELD_EMITTER.get()).build(null));
 
     public static final Supplier<BlockEntityType<ModSignBlockEntity>> MOD_SIGN = BLOCK_ENTITIES.register(
@@ -85,7 +86,8 @@ public class ModBlockEntities {
             "fog_source",
             () -> BlockEntityType.Builder.of(FogSourceBlockEntity::new,
                     ModBlocks.FOG_SOURCE.get(),
-                    ModBlocks.VOLUME_FOG_SOURCE.get()).build(null));
+                    ModBlocks.VOLUME_FOG_SOURCE.get(),
+                    ModBlocks.DENSE_FOG_SOURCE.get()).build(null));
 
     public static void register(IEventBus eventBus) {
         BLOCK_ENTITIES.register(eventBus);

@@ -52,8 +52,9 @@ public final class BossMagicCircleRenderer {
         BossMagicCircleClientState.cleanExpired(gameTime);
 
         List<BossMagicCircleClientState.ActiveCircle> circles = BossMagicCircleClientState.getActiveCircles();
+        List<BossMagicCircleClientState.ActiveCircle> debugCircles = BossMagicCircleClientState.getDebugPreviewCircles();
         var chargingCircles = BossMagicCircleClientState.getChargingCircles();
-        if (circles.isEmpty() && chargingCircles.isEmpty()) return;
+        if (circles.isEmpty() && debugCircles.isEmpty() && chargingCircles.isEmpty()) return;
 
         float pt = event.getPartialTick().getGameTimeDeltaPartialTick(mc.isPaused());
         PoseStack poseStack = event.getPoseStack();
@@ -74,6 +75,13 @@ public final class BossMagicCircleRenderer {
                     c.radius, elapsed, c.durationTicks, c.buildTicks);
         }
 
+        for (BossMagicCircleClientState.ActiveCircle c : debugCircles) {
+            if (c.center.distanceToSqr(camPos) > MAX_RENDER_DIST_SQ) continue;
+            float elapsed = Math.max(0f, (gameTime - c.startTick) + pt);
+            renderCircle(poseStack, buffers, c.center, c.normal, c.element, c.mode,
+                    c.radius, elapsed, 1_000_000, c.buildTicks);
+        }
+
         for (BossMagicCircleClientState.ChargingCircle cc : chargingCircles) {
             if (cc.center.distanceToSqr(camPos) > MAX_RENDER_DIST_SQ) continue;
             float elapsed = Math.max(0f, (gameTime - cc.startTick) + pt);
@@ -83,6 +91,7 @@ public final class BossMagicCircleRenderer {
         }
 
         poseStack.popPose();
+        buffers.endBatch(ModRenderTypes.getAdditiveFlare());
     }
 
     /**
@@ -150,11 +159,32 @@ public final class BossMagicCircleRenderer {
         ProceduralMagicCircleGeometry.emitLayer3D(vc, mat, tpl.outerBand(),
                 center, u, v, n, depthUnit, scaleMod, outerSpin, outerBuild, el, 0.92f * fadeAlpha);
 
+        // Delicate outer shimmer pulse framing the perimeter (clear of rune bands and medallions)
+        if (outerBuild > 0.35f && dissolveT < 0.5f) {
+            float pulseAlpha = (1.0f - dissolveT * 2.0f) * fadeAlpha;
+            float pulseAngle = elapsedTicks * 0.085f;
+            float pulseSpan = 0.65f;
+            float pulseRad = scaleMod * 1.015f;
+            drawArcStrip(vc, mat, center, u, v, n, depthUnit * 1.05f, pulseRad, baseW * 0.52f,
+                    pulseAngle, pulseAngle + pulseSpan, 14, sR, sG, sB, cR, cG, cB, 0.32f * pulseAlpha);
+            drawArcStrip(vc, mat, center, u, v, n, depthUnit * 1.05f, pulseRad, baseW * 0.52f,
+                    pulseAngle + PI, pulseAngle + PI + pulseSpan, 14, sR, sG, sB, cR, cG, cB, 0.32f * pulseAlpha);
+            drawDiamondFlare(vc, mat, center, u, v, n, depthUnit * 1.08f,
+                    Mth.cos(pulseAngle + pulseSpan) * pulseRad,
+                    Mth.sin(pulseAngle + pulseSpan) * pulseRad,
+                    baseW * 1.6f, cR, cG, cB, 0.68f * pulseAlpha);
+            drawDiamondFlare(vc, mat, center, u, v, n, depthUnit * 1.08f,
+                    Mth.cos(pulseAngle + PI + pulseSpan) * pulseRad,
+                    Mth.sin(pulseAngle + PI + pulseSpan) * pulseRad,
+                    baseW * 1.6f, cR, cG, cB, 0.68f * pulseAlpha);
+        }
+
         // Layer 2: Counter-rotating interlaced star/wreath/wave lattice + rune medallions & glyphs
         float midBuild = easeOutCubic(Mth.clamp((buildT - 0.16f) / 0.58f, 0f, 1f));
         float innerScale = radius * (1.0f - 0.18f * dissolveT * dissolveT);
+        float midPulseAlpha = (0.92f + 0.08f * Mth.sin(elapsedTicks * 0.14f)) * fadeAlpha;
         ProceduralMagicCircleGeometry.emitLayer3D(vc, mat, tpl.midLattice(),
-                center, u, v, n, 0.0f, innerScale, midSpin, midBuild, el, 0.96f * fadeAlpha);
+                center, u, v, n, 0.0f, innerScale, midSpin, midBuild, el, midPulseAlpha);
 
         // Layer 3: Sculpted central elemental emblem (16-ray Sun, Void Rose, 3-Tongue Flame, Wave-Crest, Crag, Oak Leaf)
         float coreBuild = easeOutCubic(Mth.clamp((buildT - 0.34f) / 0.56f, 0f, 1f));
@@ -191,7 +221,7 @@ public final class BossMagicCircleRenderer {
                 for (int i = 0; i < brackets; i++) {
                     float a0 = bracketSpin + (TWO_PI * i) / brackets;
                     drawArcStrip(vc, mat, center, u, v, n, depthOff, frontRad, baseW * 0.72f,
-                            a0, a0 + span, 8, sR, sG, sB, cR, cG, cB, 0.68f * fadeAlpha);
+                            a0, a0 + span, 16, sR, sG, sB, cR, cG, cB, 0.68f * fadeAlpha);
                     // Tiny bright diamond spark anchoring each bracket tip
                     drawDiamondFlare(vc, mat, center, u, v, n, depthOff,
                             Mth.cos(a0) * frontRad, Mth.sin(a0) * frontRad,
@@ -200,11 +230,6 @@ public final class BossMagicCircleRenderer {
                             Mth.cos(a0 + span) * frontRad, Mth.sin(a0 + span) * frontRad,
                             baseW * 2.5f, cR, cG, cB, 0.85f * fadeAlpha);
                 }
-
-                // Subtle thin inner-core depth ring framing ONLY the center emblem (r = 0.36)
-                drawArcStrip(vc, mat, center, u, v, n, depthOff * 0.55f, radius * 0.36f * gateT, baseW * 0.45f,
-                        outerSpin * 1.2f, outerSpin * 1.2f + TWO_PI, 20,
-                        sR, sG, sB, cR, cG, cB, 0.32f * fadeAlpha);
 
                 // Colossal SKY_GATE light-shaft ribbons descending toward the arena
                 if (mode == ElementalMagicCircleType.Mode.SKY_GATE && radius >= 5.0f) {

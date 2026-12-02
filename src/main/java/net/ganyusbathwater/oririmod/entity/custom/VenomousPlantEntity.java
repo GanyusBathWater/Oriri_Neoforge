@@ -211,20 +211,6 @@ public class VenomousPlantEntity extends Monster implements GeoEntity {
         if (attackAnimTick > 0) {
             attackAnimTick++;
 
-            // Telegraph: etch NATURE portal open 8 ticks BEFORE spitting thorns!
-            if (attackAnimTick == 2 && this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
-                LivingEntity target = this.getTarget();
-                if (target != null && target.isAlive()) {
-                    Vec3 mouth = this.position().add(0, 1.2, 0);
-                    Vec3 dir = target.position().add(0, target.getBbHeight() * 0.5, 0).subtract(mouth).normalize();
-                    net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
-                            sl, mouth.add(dir.scale(0.55)), dir,
-                            net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
-                            net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
-                            0.78f, 18, 7);
-                }
-            }
-
             // Fire projectile at exactly 0.5 s (tick 10)
             if (attackAnimTick == PROJECTILE_FIRE_TICK) {
                 LivingEntity target = this.getTarget();

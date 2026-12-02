@@ -101,6 +101,16 @@ public class ModRecipeProvider extends RecipeProvider implements IConditionBuild
                                 .requires(ModBlocks.JADE_BLOCK)
                                 .unlockedBy("has_jade_block", has(ModBlocks.JADE_BLOCK)).save(recipeOutput);
 
+                ShapedRecipeBuilder.shaped(RecipeCategory.MISC, ModBlocks.ANTI_GRIEF_FORCEFIELD_EMITTER.get())
+                                .pattern("FJF")
+                                .pattern("JPJ")
+                                .pattern("FJF")
+                                .define('F', ModItems.FLUORITE_CRYSTAL.get())
+                                .define('J', ModItems.JADE.get())
+                                .define('P', ModBlocks.PROTECTION_FORCEFIELD_EMITTER.get())
+                                .unlockedBy("has_protection_forcefield_emitter", has(ModBlocks.PROTECTION_FORCEFIELD_EMITTER.get()))
+                                .save(recipeOutput);
+
                 stairBuilder(ModBlocks.JADE_STAIRS.get(), Ingredient.of(ModBlocks.JADE_BLOCK))
                                 .unlockedBy("has_jade_block", has(ModBlocks.JADE_BLOCK)).save(recipeOutput);
                 slab(recipeOutput, RecipeCategory.BUILDING_BLOCKS, ModBlocks.JADE_SLAB.get(),

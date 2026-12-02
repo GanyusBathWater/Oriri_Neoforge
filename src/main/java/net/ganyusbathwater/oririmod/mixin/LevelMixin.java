@@ -34,7 +34,10 @@ public abstract class LevelMixin {
     ) {
         Level level = (Level) (Object) this;
         if (!level.isClientSide && !ForcefieldProtectionContext.isAuthorized(pos)) {
-            if (ForcefieldEmitterBlockEntity.isProtectionNearby(level, pos)) {
+            boolean blocked = ForcefieldProtectionContext.isPlayerActionAuthorized()
+                    ? ForcefieldEmitterBlockEntity.isFullProtectionNearby(level, pos)
+                    : ForcefieldEmitterBlockEntity.isProtectionNearby(level, pos);
+            if (blocked) {
                 cir.setReturnValue(false);
             }
         }
@@ -51,7 +54,10 @@ public abstract class LevelMixin {
         if (!level.isClientSide && !ForcefieldProtectionContext.isAuthorized(pos)) {
             // Allow placing a new ForcefieldEmitterBlock ONLY if no OTHER protection emitter already covers pos
             BlockPos excludeSelfIfNewEmitter = (state.getBlock() instanceof ForcefieldEmitterBlock) ? pos : null;
-            if (ForcefieldEmitterBlockEntity.isProtectionNearby(level, pos, excludeSelfIfNewEmitter)) {
+            boolean blocked = ForcefieldProtectionContext.isPlayerActionAuthorized()
+                    ? ForcefieldEmitterBlockEntity.isFullProtectionNearby(level, pos, excludeSelfIfNewEmitter)
+                    : ForcefieldEmitterBlockEntity.isProtectionNearby(level, pos, excludeSelfIfNewEmitter);
+            if (blocked) {
                 BlockState current = level.getBlockState(pos);
                 if (current.getBlock() != state.getBlock()) {
                     // Block ALL block placement, destruction, carving, fire, fluids, pistons, endermen, etc.

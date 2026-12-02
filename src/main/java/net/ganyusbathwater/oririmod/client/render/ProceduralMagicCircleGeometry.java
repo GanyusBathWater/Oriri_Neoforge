@@ -266,6 +266,10 @@ public final class ProceduralMagicCircleGeometry {
             addDualRing(mid, mx, my, 0.078f, 0.009f, 28, 0.95f);
             addRing(mid, mx, my, 0.062f, 0.0045f, 20, TIER_SECONDARY, 0.65f);
             addMedallionGlyph(mid, mx, my, 0.044f, m, 0.0075f);
+            // Radial compass hairline linking medallion to central sun halo
+            addRadialTick(mid, a, 0.295f, 0.372f, 0.0045f, TIER_SECONDARY, 0.55f);
+            // Vertex rosette at hexagram tips
+            addStarlet(mid, Mth.cos(a) * 0.745f, Mth.sin(a) * 0.745f, 0.026f, 0.0045f, TIER_CORE, 0.90f);
         }
 
         // Central 16-Ray Blazing Sun Emblem (r = 0..0.28)
@@ -281,6 +285,8 @@ public final class ProceduralMagicCircleGeometry {
                 // Sharp straight tapered solar spike (r = 0.115 -> 0.215)
                 addTaperedRadialSpike(core, baseA, 0.112f, 0.215f, 0.012f, TIER_CORE, 0.90f);
             }
+            // Delicate secondary corona needle between main rays
+            addTaperedRadialSpike(core, baseA + (PI / 16f), 0.114f, 0.158f, 0.0045f, TIER_SECONDARY, 0.65f);
         }
 
         return new CircleTemplate(outer, mid, core);
@@ -314,20 +320,33 @@ public final class ProceduralMagicCircleGeometry {
         }
         addRuneScriptBand(outer, 0.720f, 0.805f, 40, 202, 0.0075f, 0.90f);
 
-        // Double-line Interlaced Pentagram (r = 0.825, top tip at 90°, mitered corners)
+        // Double-line Interlaced Pentagram (r = 0.825, top tip at 90°, mitered corners) + inner eclipse ring
         addDoubleStar(mid, 0f, 0f, 0.825f, 5, 2, HALF_PI, 0.022f, 0.0085f, 0.96f);
+        addRing(mid, 0f, 0f, 0.345f, 0.0045f, 44, TIER_SECONDARY, 0.48f);
 
         // 5 Alcove Rune Medallions (r = 0.505, radius 0.070) in the 5 pockets between pentagram points
         for (int m = 0; m < 5; m++) {
+            float tipA = HALF_PI + m * (TWO_PI / 5f);
+            addStarlet(mid, Mth.cos(tipA) * 0.825f, Mth.sin(tipA) * 0.825f, 0.028f, 0.0045f, TIER_CORE, 0.92f);
+
             float a = HALF_PI + (m + 0.5f) * (TWO_PI / 5f);
             float mx = Mth.cos(a) * 0.505f;
             float my = Mth.sin(a) * 0.505f;
             addDualRing(mid, mx, my, 0.070f, 0.009f, 26, 0.95f);
             addMedallionGlyph(mid, mx, my, 0.040f, m + 1, 0.0075f);
+            addRadialTick(mid, a, 0.350f, 0.432f, 0.0045f, TIER_SECONDARY, 0.55f);
         }
 
         // Central Abyssal Void Cluster (faithful to darkness_element_symbole.png: central core + 8 asymmetric hooked void-clouds + magenta sparks)
         addDetailedDarknessEmblem(core);
+        // Subtle antimatter splinters & fracture hairlines orbiting the shattered core
+        for (int s = 0; s < 8; s++) {
+            float sa = (TWO_PI * s) / 8f + 0.22f;
+            addDiamond(core, Mth.cos(sa) * 0.278f, Mth.sin(sa) * 0.278f, 0.0085f, TIER_SECONDARY, 0.72f);
+            if ((s & 1) == 0) {
+                addRadialTick(core, sa + 0.15f, 0.255f, 0.305f, 0.0035f, TIER_SECONDARY, 0.48f);
+            }
+        }
 
         return new CircleTemplate(outer, mid, core);
     }
@@ -353,9 +372,18 @@ public final class ProceduralMagicCircleGeometry {
             addArcRuneCluster(outer, segCenterA, 0.665f, 0.24f, 4, 400 + k, 0.0065f);
         }
 
-        // Blazing Hexagram (r = 0.785)
+        // Blazing Hexagram (r = 0.785) + inner sanctuary hairline & vertex rosettes
         addDualPolygon(mid, 0f, 0f, 0.785f, 3, HALF_PI, 0.014f, 0.98f);
         addDualPolygon(mid, 0f, 0f, 0.785f, 3, -HALF_PI, 0.014f, 0.98f);
+        addRing(mid, 0f, 0f, 0.335f, 0.0045f, 48, TIER_SECONDARY, 0.45f);
+        for (int h = 0; h < 6; h++) {
+            float ha = HALF_PI + h * (PI / 3f);
+            addStarlet(mid, Mth.cos(ha) * 0.785f, Mth.sin(ha) * 0.785f, 0.026f, 0.0045f, TIER_CORE, 0.92f);
+            // Rising ember sparks in the 6 hexagram pockets
+            float ea = ha + (PI / 6f);
+            addDiamond(mid, Mth.cos(ea) * 0.565f, Mth.sin(ea) * 0.565f, 0.012f, TIER_CORE, 0.85f);
+            addDiamond(mid, Mth.cos(ea + 0.09f) * 0.515f, Mth.sin(ea + 0.09f) * 0.515f, 0.007f, TIER_SECONDARY, 0.75f);
+        }
 
         // 4 Prominent Rune Medallions matching fire_ground.png: (0, +0.39), (-0.34, -0.20), (+0.34, -0.20), (0, -0.45)
         float[][] fireMedallions = {
@@ -399,7 +427,9 @@ public final class ProceduralMagicCircleGeometry {
             float mx = Mth.cos(a) * 0.565f;
             float my = Mth.sin(a) * 0.565f;
             addDualRing(mid, mx, my, 0.080f, 0.010f, 28, 0.96f);
+            addRing(mid, mx, my, 0.102f, 0.0040f, 24, TIER_SECONDARY, 0.45f);
             addMedallionGlyph(mid, mx, my, 0.046f, q, 0.0075f);
+            addRadialTick(mid, a, 0.370f, 0.482f, 0.0045f, TIER_SECONDARY, 0.52f);
 
             // Sweeping crescent wave-blade connecting medallion q to q+1 (outer + inner curved arcs meeting at tips!)
             float aStart = a + 0.18f;
@@ -422,6 +452,10 @@ public final class ProceduralMagicCircleGeometry {
             }
             addMiteredPolylineDual(mid, oxs, oys, segs + 1, false, 0.0105f, 0.95f);
             addMiteredPolylineDual(mid, ixs, iys, segs + 1, false, 0.0085f, 0.86f);
+            // Tiny trailing droplet beads along each wave crest
+            float midA = 0.5f * (aStart + aEnd);
+            addDiamond(mid, Mth.cos(midA - 0.16f) * 0.675f, Mth.sin(midA - 0.16f) * 0.675f, 0.009f, TIER_CORE, 0.88f);
+            addDiamond(mid, Mth.cos(midA + 0.16f) * 0.675f, Mth.sin(midA + 0.16f) * 0.675f, 0.009f, TIER_CORE, 0.88f);
         }
 
         // Inner Double Sanctuary Ring (r = 0.425 & 0.365)
@@ -486,6 +520,13 @@ public final class ProceduralMagicCircleGeometry {
         addDualPolygon(mid, 0f, 0f, 0.525f, 4, PI / 12f, 0.011f, 0.88f);
         addDualPolygon(mid, 0f, 0f, 0.525f, 4, -PI / 12f, 0.011f, 0.88f);
         addDualRing(mid, 0f, 0f, 0.305f, 0.013f, 48, 0.96f);
+        addRing(mid, 0f, 0f, 0.275f, 0.0045f, 40, TIER_SECONDARY, 0.42f);
+        // Chamfered corner-starlets & mineral-crystal cross-ties on hexagon vertices
+        for (int v = 0; v < 6; v++) {
+            float va = (PI / 6f) + v * (PI / 3f);
+            addStarlet(mid, Mth.cos(va) * 0.575f, Mth.sin(va) * 0.575f, 0.024f, 0.0045f, TIER_CORE, 0.88f);
+            addRadialTick(mid, va, 0.312f, 0.475f, 0.0045f, TIER_SECONDARY, 0.52f);
+        }
 
         // 4 Cardinal Amber Double-Medallions (r = 0.595, radius 0.092)
         for (int q = 0; q < 4; q++) {
@@ -565,8 +606,15 @@ public final class ProceduralMagicCircleGeometry {
             float my = Mth.sin(a) * 0.535f;
             addDualRing(mid, mx, my, 0.076f, 0.010f, 26, 0.96f);
             addStarlet(mid, mx, my, 0.044f, 0.008f, TIER_CORE, 0.94f);
+            addRadialTick(mid, a, 0.360f, 0.455f, 0.0045f, TIER_SECONDARY, 0.55f);
+
+            // 4-petal botanical blossom tucked at the 45-deg diagonal gaps outside the wreath
+            float ba = a + (PI * 0.25f);
+            addStarlet(mid, Mth.cos(ba) * 0.648f, Mth.sin(ba) * 0.648f, 0.026f, 0.0055f, TIER_CORE, 0.90f);
+            addDiamond(mid, Mth.cos(ba) * 0.395f, Mth.sin(ba) * 0.395f, 0.010f, TIER_SECONDARY, 0.78f);
         }
         addDualRing(mid, 0f, 0f, 0.355f, 0.011f, 52, 0.95f);
+        addRing(mid, 0f, 0f, 0.325f, 0.0040f, 44, TIER_SECONDARY, 0.42f);
 
         // Central Sculpted Veined Oak Leaf (faithful to nature_element_symbole.png: filled glowing lobes separated by negative-space stem & veins)
         addDetailedNatureOakLeaf(core);
@@ -800,6 +848,16 @@ public final class ProceduralMagicCircleGeometry {
         float halfH = 0.42f * (rOuter - rInner);
         float halfCharW = halfH * 0.58f;
 
+        // Fine astronomical degree-tick ring along outer edge of rune band
+        int tickCount = 72;
+        for (int t = 0; t < tickCount; t++) {
+            float ta = (TWO_PI * t) / tickCount;
+            boolean major = (t % 6 == 0);
+            float tLen = major ? (rOuter - rInner) * 0.18f : (rOuter - rInner) * 0.09f;
+            addRadialTick(m, ta, rOuter - tLen, rOuter, strokeW * (major ? 0.65f : 0.40f),
+                    major ? TIER_CORE : TIER_SECONDARY, alpha * (major ? 0.72f : 0.42f));
+        }
+
         for (int i = 0; i < count; i++) {
             float ang = (TWO_PI * i) / count;
             // Local tangent basis at angle: radial out = (cos, sin), tangent = (-sin, cos)
@@ -807,9 +865,14 @@ public final class ProceduralMagicCircleGeometry {
             float tx = -ry, ty = rx;
             float cx = rx * midR, cy = ry * midR;
 
-            int glyphType = Math.floorMod(seed * 31 + i * 17 + (i / 3) * 7, 8);
+            int glyphType = Math.floorMod(seed * 31 + i * 17 + (i / 3) * 7, 10);
             emitRuneGlyphOriented(m, cx, cy, tx * halfCharW, ty * halfCharW, rx * halfH, ry * halfH,
                     glyphType, strokeW, alpha);
+            // Word-group divider dots every 4th rune
+            if (i % 4 == 0) {
+                float divA = ang + (PI / count);
+                addDiamond(m, Mth.cos(divA) * midR, Mth.sin(divA) * midR, strokeW * 1.45f, TIER_CORE, alpha * 0.85f);
+            }
         }
     }
 
@@ -867,10 +930,24 @@ public final class ProceduralMagicCircleGeometry {
                 addOrientedStroke(m, cx, cy, ux, uy, vx, vy, -0.65f,  0.9f,  0.65f, -0.9f, w, TIER_CORE, alpha);
                 addOrientedStroke(m, cx, cy, ux, uy, vx, vy, -0.65f, -0.9f,  0.65f,  0.9f, w, TIER_CORE, alpha);
             }
-            default -> { // Tiwaz / Spear-up rune
+            case 7 -> { // Tiwaz / Spear-up rune
                 addOrientedStroke(m, cx, cy, ux, uy, vx, vy,  0.0f, -1.0f,  0.0f, 0.95f, w, TIER_CORE, alpha);
                 addOrientedStroke(m, cx, cy, ux, uy, vx, vy,  0.0f,  0.95f, -0.7f, 0.25f, w, TIER_PRIMARY, alpha);
                 addOrientedStroke(m, cx, cy, ux, uy, vx, vy,  0.0f,  0.95f,  0.7f, 0.25f, w, TIER_PRIMARY, alpha);
+            }
+            case 8 -> { // Ingwaz / Lantern-diamond rune
+                addOrientedStroke(m, cx, cy, ux, uy, vx, vy,  0.0f,  0.95f,  0.6f,  0.15f, w, TIER_CORE, alpha);
+                addOrientedStroke(m, cx, cy, ux, uy, vx, vy,  0.6f,  0.15f,  0.0f, -0.65f, w, TIER_PRIMARY, alpha);
+                addOrientedStroke(m, cx, cy, ux, uy, vx, vy,  0.0f, -0.65f, -0.6f,  0.15f, w, TIER_PRIMARY, alpha);
+                addOrientedStroke(m, cx, cy, ux, uy, vx, vy, -0.6f,  0.15f,  0.0f,  0.95f, w, TIER_CORE, alpha);
+                addDiamond(m, cx - vx * 0.85f, cy - vy * 0.85f, w * 1.35f, TIER_CORE, alpha);
+            }
+            default -> { // Berkano / Twin-peak rune with serif
+                addOrientedStroke(m, cx, cy, ux, uy, vx, vy, -0.55f, -1.0f, -0.55f, 1.0f, w, TIER_CORE, alpha);
+                addOrientedStroke(m, cx, cy, ux, uy, vx, vy, -0.55f,  1.0f,  0.55f, 0.50f, w, TIER_PRIMARY, alpha);
+                addOrientedStroke(m, cx, cy, ux, uy, vx, vy,  0.55f,  0.50f, -0.55f, 0.0f, w, TIER_PRIMARY, alpha);
+                addOrientedStroke(m, cx, cy, ux, uy, vx, vy, -0.55f,  0.0f,  0.55f, -0.50f, w, TIER_PRIMARY, alpha);
+                addOrientedStroke(m, cx, cy, ux, uy, vx, vy,  0.55f, -0.50f, -0.55f, -1.0f, w, TIER_CORE, alpha);
             }
         }
     }
@@ -886,7 +963,15 @@ public final class ProceduralMagicCircleGeometry {
     }
 
     private static void addMedallionGlyph(LayerMesh m, float cx, float cy, float size, int variant, float w) {
-        emitRuneGlyphOriented(m, cx, cy, size * 0.75f, 0f, 0f, size, variant % 8, w, 0.98f);
+        addRing(m, cx, cy, size * 1.18f, w * 0.45f, 16, TIER_SECONDARY, 0.55f);
+        for (int k = 0; k < 4; k++) {
+            float ka = k * HALF_PI;
+            addLine(m,
+                    cx + Mth.cos(ka) * (size * 1.08f), cy + Mth.sin(ka) * (size * 1.08f),
+                    cx + Mth.cos(ka) * (size * 1.32f), cy + Mth.sin(ka) * (size * 1.32f),
+                    w * 0.45f, TIER_CORE, 0.72f);
+        }
+        emitRuneGlyphOriented(m, cx, cy, size * 0.75f, 0f, 0f, size, variant % 10, w, 0.98f);
     }
 
     private static void addWavyRadialRay(LayerMesh m, float baseAngle, float rStart, float rEnd,
@@ -1209,47 +1294,39 @@ public final class ProceduralMagicCircleGeometry {
         for (int side = -1; side <= 1; side += 2) {
             float sx = side;
 
-            // 1. Basal lobe (below horizontal cross-vein)
-            float[] bX = new float[14];
-            float[] bY = new float[14];
+            // 1. Basal lobe (below horizontal cross-vein; zero duplicate consecutive vertices!)
+            float[] bX = new float[12];
+            float[] bY = new float[12];
             int bi = 0;
-            bX[bi] = sx * 0.012f; bY[bi] = -0.202f; bi++;
-            bi = sampleCubicArc(sx * 0.012f, -0.202f, sx * 0.078f, -0.202f, sx * 0.118f, -0.168f, sx * 0.088f, -0.142f, 10, false, bX, bY, bi);
-            bX[bi] = sx * 0.088f; bY[bi] = -0.142f; bi++;
+            bi = sampleCubicArc(sx * 0.012f, -0.202f, sx * 0.078f, -0.202f, sx * 0.118f, -0.168f, sx * 0.088f, -0.142f, 10, true, bX, bY, bi);
             bX[bi] = sx * 0.012f; bY[bi] = -0.142f; bi++;
             addOakLobePlate(core, bX, bY, bi, side > 0);
 
             // 2. Lower-mid lobe (between horizontal cross-vein and lower diagonal vein)
-            float[] m1X = new float[14];
-            float[] m1Y = new float[14];
+            float[] m1X = new float[12];
+            float[] m1Y = new float[12];
             int m1i = 0;
             m1X[m1i] = sx * 0.012f; m1Y[m1i] = -0.126f; m1i++;
-            m1X[m1i] = sx * 0.094f; m1Y[m1i] = -0.126f; m1i++;
-            m1i = sampleCubicArc(sx * 0.094f, -0.126f, sx * 0.155f, -0.095f, sx * 0.162f, -0.035f, sx * 0.115f, -0.015f, 10, false, m1X, m1Y, m1i);
-            m1X[m1i] = sx * 0.115f; m1Y[m1i] = -0.015f; m1i++;
+            m1i = sampleCubicArc(sx * 0.094f, -0.126f, sx * 0.155f, -0.095f, sx * 0.162f, -0.035f, sx * 0.115f, -0.015f, 9, true, m1X, m1Y, m1i);
             m1X[m1i] = sx * 0.012f; m1Y[m1i] = -0.078f; m1i++;
             addOakLobePlate(core, m1X, m1Y, m1i, side > 0);
 
             // 3. Upper-mid lobe (between lower and upper diagonal veins)
-            float[] m2X = new float[14];
-            float[] m2Y = new float[14];
+            float[] m2X = new float[12];
+            float[] m2Y = new float[12];
             int m2i = 0;
             m2X[m2i] = sx * 0.012f; m2Y[m2i] = -0.060f; m2i++;
-            m2X[m2i] = sx * 0.122f; m2Y[m2i] =  0.002f; m2i++;
-            m2i = sampleCubicArc(sx * 0.122f,  0.002f, sx * 0.158f,  0.035f, sx * 0.148f,  0.095f, sx * 0.105f,  0.118f, 10, false, m2X, m2Y, m2i);
-            m2X[m2i] = sx * 0.105f; m2Y[m2i] =  0.118f; m2i++;
+            m2i = sampleCubicArc(sx * 0.122f,  0.002f, sx * 0.158f,  0.035f, sx * 0.148f,  0.095f, sx * 0.105f,  0.118f, 9, true, m2X, m2Y, m2i);
             m2X[m2i] = sx * 0.012f; m2Y[m2i] =  0.038f; m2i++;
             addOakLobePlate(core, m2X, m2Y, m2i, side > 0);
 
             // 4. Apex crown lobe (above upper diagonal vein up to leaf tip)
-            float[] aX = new float[16];
-            float[] aY = new float[16];
+            float[] aX = new float[14];
+            float[] aY = new float[14];
             int ai = 0;
             aX[ai] = sx * 0.012f; aY[ai] = 0.056f; ai++;
-            aX[ai] = sx * 0.102f; aY[ai] = 0.132f; ai++;
-            ai = sampleCubicArc(sx * 0.102f, 0.132f, sx * 0.105f, 0.178f, sx * 0.072f, 0.210f, sx * 0.048f, 0.205f, 6, false, aX, aY, ai);
-            ai = sampleCubicArc(sx * 0.048f, 0.205f, sx * 0.035f, 0.235f, sx * 0.018f, 0.252f, sx * 0.005f, 0.252f, 6, false, aX, aY, ai);
-            aX[ai] = sx * 0.005f; aY[ai] = 0.252f; ai++;
+            ai = sampleCubicArc(sx * 0.102f, 0.132f, sx * 0.105f, 0.178f, sx * 0.072f, 0.210f, sx * 0.048f, 0.205f, 5, false, aX, aY, ai);
+            ai = sampleCubicArc(sx * 0.048f, 0.205f, sx * 0.035f, 0.235f, sx * 0.018f, 0.252f, sx * 0.005f, 0.252f, 6, true, aX, aY, ai);
             aX[ai] = sx * 0.012f; aY[ai] = 0.185f; ai++;
             addOakLobePlate(core, aX, aY, ai, side > 0);
         }
@@ -1346,22 +1423,24 @@ public final class ProceduralMagicCircleGeometry {
         float len = Mth.sqrt(dx * dx + dy * dy);
         if (len < 1e-4f) return;
         float nx = -dy / len, ny = dx / len;
-        int segs = 6;
-        float[] axs = new float[segs + 1];
-        float[] ays = new float[segs + 1];
-        float[] bxs = new float[segs + 1];
-        float[] bys = new float[segs + 1];
-        axs[0] = x0; ays[0] = y0;
-        bxs[0] = x0; bys[0] = y0;
-        for (int s = 1; s <= segs; s++) {
+        int segs = 14;
+        int total = segs * 2;
+        float[] xs = new float[total];
+        float[] ys = new float[total];
+        xs[0] = x0;
+        ys[0] = y0;
+        xs[segs] = x1;
+        ys[segs] = y1;
+        for (int s = 1; s < segs; s++) {
             float f = (float) s / segs;
             float cx = Mth.lerp(f, x0, x1);
             float cy = Mth.lerp(f, y0, y1);
             float w = Mth.sin(f * PI) * maxBulge;
-            axs[s] = cx + nx * w; ays[s] = cy + ny * w;
-            bxs[s] = cx - nx * w; bys[s] = cy - ny * w;
+            xs[s] = cx + nx * w;
+            ys[s] = cy + ny * w;
+            xs[total - s] = cx - nx * w;
+            ys[total - s] = cy - ny * w;
         }
-        addMiteredPolylineDual(m, axs, ays, segs + 1, false, strokeW, alpha);
-        addMiteredPolylineDual(m, bxs, bys, segs + 1, false, strokeW, alpha);
+        addMiteredPolylineDual(m, xs, ys, total, true, strokeW, alpha);
     }
 }
