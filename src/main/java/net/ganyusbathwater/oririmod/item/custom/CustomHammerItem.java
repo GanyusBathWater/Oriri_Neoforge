@@ -44,4 +44,19 @@ public class CustomHammerItem extends MaceItem implements ModRarityCarrier {
     public boolean isEnchantable(ItemStack stack) {
         return true;
     }
+
+    @Override
+    public void appendHoverText(ItemStack stack, TooltipContext context, java.util.List<net.minecraft.network.chat.Component> tooltipComponents, net.minecraft.world.item.TooltipFlag tooltipFlag) {
+        String descriptionId = this.getDescriptionId();
+        net.minecraft.locale.Language language = net.minecraft.locale.Language.getInstance();
+        String abilityKey = descriptionId.replace("item", "tooltip") + ".ability";
+        if (language.has(abilityKey)) {
+            net.ganyusbathwater.oririmod.util.TooltipHelper.addAbility(tooltipComponents, abilityKey);
+        }
+        String loreKey = descriptionId + ".lore";
+        if (language.has(loreKey)) {
+            net.ganyusbathwater.oririmod.util.TooltipHelper.addLore(tooltipComponents, loreKey);
+        }
+        super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
+    }
 }

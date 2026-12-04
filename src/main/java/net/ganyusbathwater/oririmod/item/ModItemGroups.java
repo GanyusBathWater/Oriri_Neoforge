@@ -579,6 +579,7 @@ public class ModItemGroups {
                         output.accept(ModItems.LAMIA_SPAWN_EGG);
                         output.accept(ModItems.DEVIARTRAS_SPAWN_EGG);
                         output.accept(ModItems.PATIENTIA_SPAWN_EGG);
+                        output.accept(ModItems.PANDEMONIUS_SPAWN_EGG);
                         output.accept(ModItems.LOADED_BLAZE_SPAWN_EGG);
                         output.accept(ModItems.REX_ARANEA_SPAWN_EGG);
                         output.accept(ModItems.FAIRY_SPAWN_EGG);

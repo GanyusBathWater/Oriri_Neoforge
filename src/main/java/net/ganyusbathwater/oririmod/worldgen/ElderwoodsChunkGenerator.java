@@ -2623,7 +2623,8 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
                         } else if (isSavannaColumn && CALICHE != null && y >= surfaceY - 16 && y >= 0) {
                             stoneState = CALICHE;
                         } else if ((scarletSolidBase || scarletBorderActive) && (!isBeachColumn || y < surfaceY - 12)
-                                && y >= colScarletBottomY - 3) {
+                                && y >= colScarletBottomY - 3
+                                && (isScarletColumn || (ebs != null && ebs.isScarletCaveAt(worldX, y, worldZ)))) {
                             boolean placeScarlet = scarletSolidBase;
                             if (scarletBorderActive) {
                                 double dither = (net.ganyusbathwater.oririmod.util.FastNoise.fbm3D(

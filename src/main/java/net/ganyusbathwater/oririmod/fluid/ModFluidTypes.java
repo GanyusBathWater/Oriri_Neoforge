@@ -1,7 +1,9 @@
 package net.ganyusbathwater.oririmod.fluid;
 
 import net.ganyusbathwater.oririmod.OririMod;
+import net.minecraft.sounds.SoundEvents;
 import net.neoforged.bus.api.IEventBus;
+import net.neoforged.neoforge.common.SoundActions;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.registries.DeferredHolder;
 import net.neoforged.neoforge.registries.DeferredRegister;
@@ -25,7 +27,10 @@ public final class ModFluidTypes {
                                         .canSwim(false)
                                         .canPushEntity(false)
                                         .canHydrate(false)
-                                        .pathType(null)));
+                                        .pathType(null)
+                                        .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL_LAVA)
+                                        .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY_LAVA)
+                                        .sound(SoundActions.FLUID_VAPORIZE, SoundEvents.LAVA_EXTINGUISH)));
 
         public static final DeferredHolder<FluidType, FluidType> BLOOD_WATER_TYPE = FLUID_TYPES.register("blood_water",
                         () -> new FluidType(FluidType.Properties.create()

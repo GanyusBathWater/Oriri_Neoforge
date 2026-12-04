@@ -17,10 +17,4 @@ public class PandorasBladeItem extends CustomSwordItem {
         pTarget.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 1));
         return super.hurtEnemy(pStack, pTarget, pAttacker);
     }
-
-    @Override
-    public void appendHoverText(ItemStack pStack, net.minecraft.world.item.Item.TooltipContext pContext, java.util.List<net.minecraft.network.chat.Component> pTooltipComponents, net.minecraft.world.item.TooltipFlag pIsAdvanced) {
-        super.appendHoverText(pStack, pContext, pTooltipComponents, pIsAdvanced);
-        net.ganyusbathwater.oririmod.util.TooltipHelper.addAbility(pTooltipComponents, "tooltip.oririmod.pandoras_blade");
-    }
 }

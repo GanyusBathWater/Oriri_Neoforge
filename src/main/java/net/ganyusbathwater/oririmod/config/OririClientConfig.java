@@ -52,8 +52,8 @@ public class OririClientConfig {
                     .comment("Opacity multiplier for atmospheric ground haze (0.0 = hidden, 1.0 = default, 2.0 = dense).")
                     .defineInRange("groundHazeDensity", 1.0D, 0.0D, 2.0D);
             groundHazeRadius = b
-                    .comment("Horizontal radius in blocks around the player for terrain ground haze (lower values improve FPS on low-end GPUs).")
-                    .defineInRange("groundHazeRadius", 44, 24, 64);
+                    .comment("Horizontal radius in blocks around the player for high-resolution near terrain ground haze (far terrain haze automatically extends across Distant Horizons).")
+                    .defineInRange("groundHazeRadius", 80, 24, 192);
             b.pop();
 
             b.comment("Player Essence cosmetic visual preferences").push("cosmetics");
@@ -80,7 +80,7 @@ public class OririClientConfig {
     }
 
     public static int getGroundHazeRadius() {
-        return SPEC.isLoaded() ? CLIENT.groundHazeRadius.get() : 44;
+        return SPEC.isLoaded() ? CLIENT.groundHazeRadius.get() : 80;
     }
 
     public static CosmeticHelmetMode getCosmeticHelmetMode() {

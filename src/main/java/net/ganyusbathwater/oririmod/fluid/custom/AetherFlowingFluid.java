@@ -10,6 +10,7 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
@@ -128,15 +129,42 @@ public abstract class AetherFlowingFluid extends BaseFlowingFluid {
         level.levelEvent(1501, pos, 0);
     }
 
-    public static final class Source extends BaseFlowingFluid.Source {
+    public static final class Source extends AetherFlowingFluid {
         public Source(Properties properties) {
             super(properties);
         }
+
+        @Override
+        public int getAmount(FluidState state) {
+            return 8;
+        }
+
+        @Override
+        public boolean isSource(FluidState state) {
+            return true;
+        }
     }
 
-    public static final class Flowing extends BaseFlowingFluid.Flowing {
+    public static final class Flowing extends AetherFlowingFluid {
         public Flowing(Properties properties) {
             super(properties);
+            registerDefaultState(getStateDefinition().any().setValue(LEVEL, 7));
+        }
+
+        @Override
+        protected void createFluidStateDefinition(StateDefinition.Builder<Fluid, FluidState> builder) {
+            super.createFluidStateDefinition(builder);
+            builder.add(LEVEL);
+        }
+
+        @Override
+        public int getAmount(FluidState state) {
+            return state.getValue(LEVEL);
+        }
+
+        @Override
+        public boolean isSource(FluidState state) {
+            return false;
         }
     }
 }

@@ -43,13 +43,23 @@ public final class AetherLiquidBlock extends LiquidBlock {
     }
 
     @Override
+    public void onPlace(BlockState state, Level level, BlockPos pos, BlockState oldState, boolean movedByPiston) {
+        super.onPlace(state, level, pos, oldState, movedByPiston);
+        if (!level.isClientSide && !tryConvertOnContact(level, pos)) {
+            level.scheduleTick(pos, state.getFluidState().getType(), this.fluid.getTickDelay(level));
+        }
+    }
+
+    @Override
     public void neighborChanged(BlockState state, Level level, BlockPos pos, Block neighborBlock, BlockPos neighborPos, boolean movedByPiston) {
         super.neighborChanged(state, level, pos, neighborBlock, neighborPos, movedByPiston);
 
         if (level.isClientSide) return;
 
         // Sofort-Reaktion zusätzlich behalten
-        tryConvertOnContact(level, pos);
+        if (!tryConvertOnContact(level, pos)) {
+            level.scheduleTick(pos, state.getFluidState().getType(), this.fluid.getTickDelay(level));
+        }
     }
 
     private static boolean isWater(Fluid f) {

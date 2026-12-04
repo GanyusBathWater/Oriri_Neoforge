@@ -69,10 +69,15 @@ public final class GroundHazeRenderer {
             ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "ground_haze");
 
     private static final float INVALID_Y_CUTOFF = GroundHazeGrid.INVALID_Y_CUTOFF;
-    private static final int MAP_SIZE = GroundHazeGrid.COMP_SIZE; // 385 (192-block radius, extends into Distant Horizons LODs)
+    private static final int MAP_SIZE = GroundHazeGrid.COMP_SIZE; // 385 (192-block radius, 1 block/texel)
     private static final int MAP_CELLS = MAP_SIZE * MAP_SIZE;
+    private static final int FAR_MAP_SIZE = GroundHazeGrid.FAR_GRID_SIZE; // 129 (512-block radius @ 8 blocks/texel!)
+    private static final int FAR_MAP_CELLS = FAR_MAP_SIZE * FAR_MAP_SIZE;
+    private static final int FAR_CELL_STEP = GroundHazeGrid.FAR_CELL_STEP; // 8
     private static final float LOCAL_FAR_FADE_START = 168.0F;
     private static final float LOCAL_FAR_FADE_END = 190.0F;
+    private static final float HORIZON_FADE_START = 392.0F;
+    private static final float HORIZON_FADE_END = 476.0F;
 
     private static final GroundHazeGrid GRID = new GroundHazeGrid();
 
@@ -100,7 +105,7 @@ public final class GroundHazeRenderer {
     private static int uploadedGroundNightBucket = Integer.MIN_VALUE;
     private static boolean uploadedGroundShaderActive = false;
 
-    // Layer B (3D Floating / Room-Filling Volume) 289x289 GPU textures (Sampler4 = RGBA16F, Sampler5 = RGBA8)
+    // Layer B (3D Floating / Room-Filling Volume) 385x385 GPU textures (Sampler4 = RGBA16F, Sampler5 = RGBA8)
     private static int volGeoTexId = 0;
     private static int volColTexId = 0;
     private static boolean volumeMapHasData = false;
@@ -112,6 +117,36 @@ public final class GroundHazeRenderer {
     private static int uploadedVolumeVersion = -1;
     private static int uploadedVolNightBucket = Integer.MIN_VALUE;
     private static boolean uploadedVolShaderActive = false;
+
+    // Layer C (Far-Horizon Distant Horizons Ground/Biome/Dense LOD) 129x129 @ 8 blocks (Sampler7/Sampler8)
+    private static int farGeoTexId = 0;
+    private static int farColTexId = 0;
+    private static boolean farGroundMapHasData = false;
+    private static int farOriginX = 0;
+    private static int farOriginZ = 0;
+    private static float farBaseY = 0.0F;
+    private static float farMinFogY = 0.0F;
+    private static float farMaxFogTopY = 0.0F;
+    private static int uploadedFarSurfaceVersion = -1;
+    private static int uploadedFarLocalVersion = -1;
+    private static int uploadedFarNightBucket = Integer.MIN_VALUE;
+    private static boolean uploadedFarShaderActive = false;
+    private static int uploadedFarRadius = -1;
+
+    // Layer D (Far-Horizon Distant Horizons 3D Volume LOD) 129x129 @ 8 blocks (Sampler9/Sampler10)
+    private static int farVolGeoTexId = 0;
+    private static int farVolColTexId = 0;
+    private static boolean farVolumeMapHasData = false;
+    private static int farVolOriginX = 0;
+    private static int farVolOriginZ = 0;
+    private static float farVolBaseY = 0.0F;
+    private static float farVolMinY = 0.0F;
+    private static float farVolMaxTopY = 0.0F;
+    private static int uploadedFarVolumeVersion = -1;
+    private static int uploadedFarVolNightBucket = Integer.MIN_VALUE;
+    private static boolean uploadedFarVolShaderActive = false;
+    private static int uploadedFarVolCellX = Integer.MIN_VALUE;
+    private static int uploadedFarVolCellZ = Integer.MIN_VALUE;
 
     // Shared reusable native upload buffers & staging arrays (zero per-frame GC!)
     private static FloatBuffer geoUploadBuf = null;
@@ -245,14 +280,21 @@ public final class GroundHazeRenderer {
         }
 
         boolean hasSurface = GRID.hasActiveSurfaceHaze();
+        boolean hasFarSurface = GRID.hasActiveFarSurfaceHaze();
         GroundHazeGrid.LocalCompositeGrid localComp = GRID.getLocalCompositeGrid();
         GroundHazeGrid.VolumeCompositeGrid volComp = GRID.getVolumeCompositeGrid();
+        List<GroundHazeGrid.LocalFogPatch> farLocalPatches = GRID.getActiveFarLocalPatches();
+        List<GroundHazeGrid.VolumeFogPatch> farVolPatches = GRID.getActiveFarVolumePatches();
         boolean hasGroundSource = hasSurface || localComp.hasData;
         boolean hasVolumeSource = volComp.hasData;
+        boolean hasFarGroundSource = hasFarSurface || !farLocalPatches.isEmpty();
+        boolean hasFarVolumeSource = !farVolPatches.isEmpty();
 
-        if (!hasGroundSource && !hasVolumeSource) {
+        if (!hasGroundSource && !hasVolumeSource && !hasFarGroundSource && !hasFarVolumeSource) {
             groundMapHasData = false;
             volumeMapHasData = false;
+            farGroundMapHasData = false;
+            farVolumeMapHasData = false;
             return;
         }
 
@@ -262,8 +304,9 @@ public final class GroundHazeRenderer {
         float nightFactor = GRID.getNightFactor();
         int nightBucket = Math.round(nightFactor * 40.0F);
         boolean shaderActive = ShaderDetector.isShaderActive();
+        int clampedNearRadius = Mth.clamp(OririClientConfig.getGroundHazeRadius(), 24, 144);
 
-        // Update Layer A (Ground-Hugging) GPU textures only when terrain/patches/lighting change
+        // Update Layer A (Near Ground-Hugging 385x385) GPU textures only when terrain/patches/lighting change
         if (hasGroundSource) {
             int sVer = GRID.getSurfaceMeshVersion();
             int lVer = GRID.getLocalMeshVersion();
@@ -273,7 +316,7 @@ public final class GroundHazeRenderer {
                     || nightBucket != uploadedGroundNightBucket
                     || shaderActive != uploadedGroundShaderActive) {
                 rebuildAndUploadGroundHeightfield(hasSurface, localComp, camPos, nightFactor, shaderActive,
-                        OririClientConfig.getGroundHazeRadius());
+                        clampedNearRadius);
                 uploadedSurfaceVersion = sVer;
                 uploadedLocalVersion = lVer;
                 uploadedGroundNightBucket = nightBucket;
@@ -283,7 +326,7 @@ public final class GroundHazeRenderer {
             groundMapHasData = false;
         }
 
-        // Update Layer B (3D Floating / Room-Filling Volume) GPU textures only when volume patches/lighting change
+        // Update Layer B (Near 3D Volume 385x385) GPU textures only when volume patches/lighting change
         if (hasVolumeSource) {
             int vVer = GRID.getVolumeMeshVersion();
             if (volGeoTexId == 0 || volColTexId == 0
@@ -299,7 +342,51 @@ public final class GroundHazeRenderer {
             volumeMapHasData = false;
         }
 
-        if (!groundMapHasData && !volumeMapHasData) {
+        // Update Layer C (Far-Horizon 512-block DH Ground/Biome/Dense LOD 129x129)
+        if (hasFarGroundSource) {
+            int fsVer = GRID.getFarSurfaceMeshVersion();
+            int flVer = GRID.getFarLocalVersion();
+            if (farGeoTexId == 0 || farColTexId == 0
+                    || fsVer != uploadedFarSurfaceVersion
+                    || flVer != uploadedFarLocalVersion
+                    || nightBucket != uploadedFarNightBucket
+                    || shaderActive != uploadedFarShaderActive
+                    || clampedNearRadius != uploadedFarRadius) {
+                rebuildAndUploadFarGroundField(hasFarSurface, farLocalPatches, camPos, nightFactor, shaderActive,
+                        clampedNearRadius);
+                uploadedFarSurfaceVersion = fsVer;
+                uploadedFarLocalVersion = flVer;
+                uploadedFarNightBucket = nightBucket;
+                uploadedFarShaderActive = shaderActive;
+                uploadedFarRadius = clampedNearRadius;
+            }
+        } else {
+            farGroundMapHasData = false;
+        }
+
+        // Update Layer D (Far-Horizon 512-block DH 3D Volume LOD 129x129)
+        if (hasFarVolumeSource) {
+            int fvVer = GRID.getFarVolumeVersion();
+            int curFarCellX = Math.floorDiv(Mth.floor(camPos.x), FAR_CELL_STEP);
+            int curFarCellZ = Math.floorDiv(Mth.floor(camPos.z), FAR_CELL_STEP);
+            if (farVolGeoTexId == 0 || farVolColTexId == 0
+                    || fvVer != uploadedFarVolumeVersion
+                    || nightBucket != uploadedFarVolNightBucket
+                    || shaderActive != uploadedFarVolShaderActive
+                    || curFarCellX != uploadedFarVolCellX
+                    || curFarCellZ != uploadedFarVolCellZ) {
+                rebuildAndUploadFarVolumeField(farVolPatches, camPos, nightFactor, shaderActive);
+                uploadedFarVolumeVersion = fvVer;
+                uploadedFarVolNightBucket = nightBucket;
+                uploadedFarVolShaderActive = shaderActive;
+                uploadedFarVolCellX = curFarCellX;
+                uploadedFarVolCellZ = curFarCellZ;
+            }
+        } else {
+            farVolumeMapHasData = false;
+        }
+
+        if (!groundMapHasData && !volumeMapHasData && !farGroundMapHasData && !farVolumeMapHasData) {
             return;
         }
 
@@ -333,6 +420,10 @@ public final class GroundHazeRenderer {
         RenderSystem.setShaderTexture(4, volumeMapHasData ? volGeoTexId : 0);
         RenderSystem.setShaderTexture(5, volumeMapHasData ? volColTexId : 0);
         RenderSystem.setShaderTexture(6, hasDhDepth ? DistantHorizonsFogCompat.getDhDepthTextureId() : 0);
+        RenderSystem.setShaderTexture(7, farGroundMapHasData ? farGeoTexId : 0);
+        RenderSystem.setShaderTexture(8, farGroundMapHasData ? farColTexId : 0);
+        RenderSystem.setShaderTexture(9, farVolumeMapHasData ? farVolGeoTexId : 0);
+        RenderSystem.setShaderTexture(10, farVolumeMapHasData ? farVolColTexId : 0);
 
         Uniform uInvProjMat = shader.getUniform("InvProjMat");
         Uniform uInvViewMat = shader.getUniform("InvViewMat");
@@ -341,11 +432,19 @@ public final class GroundHazeRenderer {
         Uniform uCamWorldPos = shader.getUniform("CamWorldPos");
         Uniform uMapRelOrigin = shader.getUniform("MapRelOrigin");
         Uniform uVolRelOrigin = shader.getUniform("VolRelOrigin");
+        Uniform uFarRelOrigin = shader.getUniform("FarRelOrigin");
+        Uniform uFarVolRelOrigin = shader.getUniform("FarVolRelOrigin");
         Uniform uMapSize = shader.getUniform("MapSize");
+        Uniform uFarMapSize = shader.getUniform("FarMapSize");
+        Uniform uFarCellStep = shader.getUniform("FarCellStep");
         Uniform uFogYBounds = shader.getUniform("FogYBounds");
         Uniform uVolYBounds = shader.getUniform("VolYBounds");
+        Uniform uFarFogYBounds = shader.getUniform("FarFogYBounds");
+        Uniform uFarVolYBounds = shader.getUniform("FarVolYBounds");
         Uniform uHasGroundFog = shader.getUniform("HasGroundFog");
         Uniform uHasVolumeFog = shader.getUniform("HasVolumeFog");
+        Uniform uHasFarGround = shader.getUniform("HasFarGround");
+        Uniform uHasFarVolume = shader.getUniform("HasFarVolume");
         Uniform uHasDhDepth = shader.getUniform("HasDhDepth");
         Uniform uFogTime = shader.getUniform("FogTime");
 
@@ -380,12 +479,30 @@ public final class GroundHazeRenderer {
                     (float) (volBaseY - camPos.y),
                     (float) (volOriginZ - camPos.z));
         }
+        if (uFarRelOrigin != null) {
+            uFarRelOrigin.set(
+                    (float) (farOriginX - camPos.x),
+                    (float) (farBaseY - camPos.y),
+                    (float) (farOriginZ - camPos.z));
+        }
+        if (uFarVolRelOrigin != null) {
+            uFarVolRelOrigin.set(
+                    (float) (farVolOriginX - camPos.x),
+                    (float) (farVolBaseY - camPos.y),
+                    (float) (farVolOriginZ - camPos.z));
+        }
         if (uMapSize != null) {
             uMapSize.set((float) MAP_SIZE);
         }
+        if (uFarMapSize != null) {
+            uFarMapSize.set((float) FAR_MAP_SIZE);
+        }
+        if (uFarCellStep != null) {
+            uFarCellStep.set((float) FAR_CELL_STEP);
+        }
         if (uFogYBounds != null) {
             uFogYBounds.set(
-                    (float) (mapMinFogY - 0.45 - camPos.y),
+                    (float) (mapMinFogY - 0.55 - camPos.y),
                     (float) (mapMaxFogTopY + 0.15 - camPos.y));
         }
         if (uVolYBounds != null) {
@@ -393,11 +510,27 @@ public final class GroundHazeRenderer {
                     (float) (volMinY - 0.15 - camPos.y),
                     (float) (volMaxTopY + 0.15 - camPos.y));
         }
+        if (uFarFogYBounds != null) {
+            uFarFogYBounds.set(
+                    (float) (farMinFogY - 1.5 - camPos.y),
+                    (float) (farMaxFogTopY + 1.0 - camPos.y));
+        }
+        if (uFarVolYBounds != null) {
+            uFarVolYBounds.set(
+                    (float) (farVolMinY - 0.5 - camPos.y),
+                    (float) (farVolMaxTopY + 0.5 - camPos.y));
+        }
         if (uHasGroundFog != null) {
             uHasGroundFog.set(groundMapHasData ? 1.0F : 0.0F);
         }
         if (uHasVolumeFog != null) {
             uHasVolumeFog.set(volumeMapHasData ? 1.0F : 0.0F);
+        }
+        if (uHasFarGround != null) {
+            uHasFarGround.set(farGroundMapHasData ? 1.0F : 0.0F);
+        }
+        if (uHasFarVolume != null) {
+            uHasFarVolume.set(farVolumeMapHasData ? 1.0F : 0.0F);
         }
         if (uHasDhDepth != null) {
             uHasDhDepth.set(hasDhDepth ? 1.0F : 0.0F);
@@ -434,6 +567,10 @@ public final class GroundHazeRenderer {
             RenderSystem.setShaderTexture(4, 0);
             RenderSystem.setShaderTexture(5, 0);
             RenderSystem.setShaderTexture(6, 0);
+            RenderSystem.setShaderTexture(7, 0);
+            RenderSystem.setShaderTexture(8, 0);
+            RenderSystem.setShaderTexture(9, 0);
+            RenderSystem.setShaderTexture(10, 0);
             RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
             RenderSystem.defaultBlendFunc();
             RenderSystem.disableBlend();
@@ -463,11 +600,11 @@ public final class GroundHazeRenderer {
         colUploadBuf = BufferUtils.createByteBuffer(MAP_CELLS * 4);
     }
 
-    private static int createGeoTexture() {
+    private static int createGeoTexture(int size) {
         int id = GL11.glGenTextures();
         int prev = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, MAP_SIZE, MAP_SIZE, 0,
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL30.GL_RGBA16F, size, size, 0,
                 GL11.GL_RGBA, GL11.GL_FLOAT, (ByteBuffer) null);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
@@ -477,11 +614,11 @@ public final class GroundHazeRenderer {
         return id;
     }
 
-    private static int createColTexture() {
+    private static int createColTexture(int size) {
         int id = GL11.glGenTextures();
         int prev = GL11.glGetInteger(GL11.GL_TEXTURE_BINDING_2D);
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, id);
-        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, MAP_SIZE, MAP_SIZE, 0,
+        GL11.glTexImage2D(GL11.GL_TEXTURE_2D, 0, GL11.GL_RGBA8, size, size, 0,
                 GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, (ByteBuffer) null);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MIN_FILTER, GL11.GL_LINEAR);
         GL11.glTexParameteri(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_MAG_FILTER, GL11.GL_LINEAR);
@@ -499,8 +636,8 @@ public final class GroundHazeRenderer {
             boolean shaderActive,
             float maxSurfaceRadius) {
         ensureStagingArrays();
-        if (geoTexId == 0) geoTexId = createGeoTexture();
-        if (colTexId == 0) colTexId = createColTexture();
+        if (geoTexId == 0) geoTexId = createGeoTexture(MAP_SIZE);
+        if (colTexId == 0) colTexId = createColTexture(MAP_SIZE);
 
         int oX = localComp.hasData ? localComp.originX : (Mth.floor(camPos.x) - GroundHazeGrid.COMP_RADIUS);
         int oZ = localComp.hasData ? localComp.originZ : (Mth.floor(camPos.z) - GroundHazeGrid.COMP_RADIUS);
@@ -671,11 +808,11 @@ public final class GroundHazeRenderer {
             return;
         }
 
-        dilatePerimeterTexels(activeMinX, activeMaxX, activeMinZ, activeMaxZ);
+        dilatePerimeterTexels(MAP_SIZE, activeMinX, activeMaxX, activeMinZ, activeMaxZ);
         mapBaseY = (minY + maxTopY) * 0.5F;
         mapMinFogY = minY;
         mapMaxFogTopY = maxTopY;
-        uploadStagingBuffersToTextures(geoTexId, colTexId, mapBaseY);
+        uploadStagingBuffersToTextures(geoTexId, colTexId, MAP_SIZE, mapBaseY);
         groundMapHasData = true;
     }
 
@@ -684,8 +821,8 @@ public final class GroundHazeRenderer {
             float nightFactor,
             boolean shaderActive) {
         ensureStagingArrays();
-        if (volGeoTexId == 0) volGeoTexId = createGeoTexture();
-        if (volColTexId == 0) volColTexId = createColTexture();
+        if (volGeoTexId == 0) volGeoTexId = createGeoTexture(MAP_SIZE);
+        if (volColTexId == 0) volColTexId = createColTexture(MAP_SIZE);
 
         volOriginX = volComp.originX;
         volOriginZ = volComp.originZ;
@@ -768,27 +905,324 @@ public final class GroundHazeRenderer {
             return;
         }
 
-        dilatePerimeterTexels(activeMinX, activeMaxX, activeMinZ, activeMaxZ);
+        dilatePerimeterTexels(MAP_SIZE, activeMinX, activeMaxX, activeMinZ, activeMaxZ);
         volBaseY = (minY + maxTopY) * 0.5F;
         volMinY = minY;
         volMaxTopY = maxTopY;
-        uploadStagingBuffersToTextures(volGeoTexId, volColTexId, volBaseY);
+        uploadStagingBuffersToTextures(volGeoTexId, volColTexId, MAP_SIZE, volBaseY);
         volumeMapHasData = true;
     }
 
     /**
-     * 1-texel perimeter &amp; wall dilation: copies valid height/density/RGB into adjacent empty/wall texels
-     * while keeping {@code mask = 0.0} so bilinear interpolation stays 100% glitch-free right up to curved
-     * walls with ZERO bleed through 1-block thin walls.
+     * Builds &amp; uploads the 129x129 (8-block/texel, 512-block radius) Far-Horizon LOD map for
+     * Distant Horizons biome ground haze (Elderwoods, Elder Beach, Scarlet Swamp, Vile Plains,
+     * Elder Valley) AND distant cached Normal / Dense {@code FogSourceBlock}s.
+     * <p>
+     * Uses exact complementary inner crossfades ({@code (1-s) + s == 1}) against the near 385x385 map
+     * so there is zero seam and zero double-fogging anywhere from 0 to 476 blocks.
      */
-    private static void dilatePerimeterTexels(int activeMinX, int activeMaxX, int activeMinZ, int activeMaxZ) {
+    private static void rebuildAndUploadFarGroundField(
+            boolean hasFarSurface,
+            List<GroundHazeGrid.LocalFogPatch> farLocalPatches,
+            Vec3 camPos,
+            float nightFactor,
+            boolean shaderActive,
+            float nearSurfRadius) {
+        ensureStagingArrays();
+        if (farGeoTexId == 0) farGeoTexId = createGeoTexture(FAR_MAP_SIZE);
+        if (farColTexId == 0) farColTexId = createColTexture(FAR_MAP_SIZE);
+
+        int oX;
+        int oZ;
+        if (GRID.hasFarOrigin()) {
+            oX = GRID.getFarOriginWorldX();
+            oZ = GRID.getFarOriginWorldZ();
+        } else {
+            oX = (Math.floorDiv(Mth.floor(camPos.x), FAR_CELL_STEP) - GroundHazeGrid.FAR_HALF_CELLS) * FAR_CELL_STEP;
+            oZ = (Math.floorDiv(Mth.floor(camPos.z), FAR_CELL_STEP) - GroundHazeGrid.FAR_HALF_CELLS) * FAR_CELL_STEP;
+        }
+        farOriginX = oX;
+        farOriginZ = oZ;
+
+        Arrays.fill(tmpValid, 0, FAR_MAP_CELLS, false);
+        Arrays.fill(tmpSolidWall, 0, FAR_MAP_CELLS, false);
+        Arrays.fill(tmpMask, 0, FAR_MAP_CELLS, 0.0F);
+        Arrays.fill(tmpDen, 0, FAR_MAP_CELLS, 0.0F);
+        Arrays.fill(tmpDense, 0, FAR_MAP_CELLS, 0.0F);
+
+        int activeMinX = FAR_MAP_SIZE, activeMaxX = -1;
+        int activeMinZ = FAR_MAP_SIZE, activeMaxZ = -1;
+        float minY = Float.MAX_VALUE;
+        float maxTopY = -Float.MAX_VALUE;
+
+        float nearFadeInner = nearSurfRadius * 0.56F;
+        float nearFadeSpan = Math.max(8.0F, nearSurfRadius - nearFadeInner);
+        float horizonSpan = HORIZON_FADE_END - HORIZON_FADE_START;
+
+        // 1. Far Biome Surface Haze (vanilla + Distant Horizons LOD terrain out to 476 blocks!)
+        if (hasFarSurface) {
+            float[] fY = GRID.farSmoothY;
+            float[] fA = GRID.farSmoothAlpha;
+            float[] fR = GRID.farSmoothR;
+            float[] fG = GRID.farSmoothG;
+            float[] fB = GRID.farSmoothB;
+            float[] fL2 = GRID.farSmoothLayer2;
+            int[] fLights = GRID.farPackedLight;
+
+            for (int fz = 0; fz < FAR_MAP_SIZE; fz++) {
+                float wz = oZ + (fz + 0.5F) * FAR_CELL_STEP;
+                float dz = wz - (float) camPos.z;
+                int row = fz * FAR_MAP_SIZE;
+                for (int fx = 0; fx < FAR_MAP_SIZE; fx++) {
+                    int idx = row + fx;
+                    float sy = fY[idx];
+                    float sa = fA[idx];
+                    if (sy <= INVALID_Y_CUTOFF || sa <= 0.004F) continue;
+
+                    float wx = oX + (fx + 0.5F) * FAR_CELL_STEP;
+                    float dx = wx - (float) camPos.x;
+                    float dist = Mth.sqrt(dx * dx + dz * dz);
+                    if (dist <= nearFadeInner || dist >= HORIZON_FADE_END) continue;
+
+                    float inT = Mth.clamp((dist - nearFadeInner) / nearFadeSpan, 0.0F, 1.0F);
+                    float innerFade = inT * inT * (3.0F - 2.0F * inT);
+                    float outT = 1.0F - Mth.clamp((dist - HORIZON_FADE_START) / horizonSpan, 0.0F, 1.0F);
+                    float outerFade = outT * outT * (3.0F - 2.0F * outT);
+                    float mask = innerFade * outerFade;
+                    if (mask <= 0.004F) continue;
+
+                    float fh = Mth.clamp(fL2[idx] + 1.25F, 2.25F, 2.65F);
+                    int light = fLights[idx];
+                    tmpValid[idx] = true;
+                    tmpFloorY[idx] = sy;
+                    tmpFogH[idx] = fh;
+                    tmpDen[idx] = sa;
+                    tmpMask[idx] = mask;
+                    tmpR[idx] = applyLightR(fR[idx], light, nightFactor, shaderActive);
+                    tmpG[idx] = applyLightG(fG[idx], light, nightFactor, shaderActive);
+                    tmpB[idx] = applyLightB(fB[idx], light, nightFactor, shaderActive);
+
+                    if (fx < activeMinX) activeMinX = fx;
+                    if (fx > activeMaxX) activeMaxX = fx;
+                    if (fz < activeMinZ) activeMinZ = fz;
+                    if (fz > activeMaxZ) activeMaxZ = fz;
+                    if (sy < minY) minY = sy;
+                    if (sy + fh > maxTopY) maxTopY = sy + fh;
+                }
+            }
+        }
+
+        // 2. Distant cached Normal & Dense FogSourceBlocks (crossfading seamlessly from 168..190 -> 476 blocks!)
+        if (!farLocalPatches.isEmpty()) {
+            float localInnerSpan = LOCAL_FAR_FADE_END - LOCAL_FAR_FADE_START;
+            for (int p = 0; p < farLocalPatches.size(); p++) {
+                GroundHazeGrid.LocalFogPatch patch = farLocalPatches.get(p);
+                int pSize = patch.gridSize;
+                float pHeight = patch.dense
+                        ? net.ganyusbathwater.oririmod.block.custom.DenseFogSourceBlock.getDenseHeightForDensity(patch.density)
+                        : (2.05F + 0.10F * patch.density);
+
+                for (int gz = 0; gz < pSize; gz += 2) {
+                    int wz = patch.originZ + gz;
+                    int fz = Math.floorDiv(wz - oZ, FAR_CELL_STEP);
+                    if (fz < 0 || fz >= FAR_MAP_SIZE) continue;
+                    int pRow = gz * pSize;
+                    int fRow = fz * FAR_MAP_SIZE;
+                    float dz = (oZ + (fz + 0.5F) * FAR_CELL_STEP) - (float) camPos.z;
+
+                    for (int gx = 0; gx < pSize; gx += 2) {
+                        int pIdx = pRow + gx;
+                        float sy = patch.smoothY[pIdx];
+                        if (sy <= INVALID_Y_CUTOFF) continue;
+                        float den = patch.alphaMask[pIdx];
+                        float spatial = patch.openEdgeFade[pIdx];
+                        if (den <= 0.004F || spatial <= 0.004F) continue;
+
+                        int wx = patch.originX + gx;
+                        int fx = Math.floorDiv(wx - oX, FAR_CELL_STEP);
+                        if (fx < 0 || fx >= FAR_MAP_SIZE) continue;
+
+                        float dx = (oX + (fx + 0.5F) * FAR_CELL_STEP) - (float) camPos.x;
+                        float dist = Mth.sqrt(dx * dx + dz * dz);
+                        if (dist <= LOCAL_FAR_FADE_START || dist >= HORIZON_FADE_END) continue;
+
+                        float inT = Mth.clamp((dist - LOCAL_FAR_FADE_START) / localInnerSpan, 0.0F, 1.0F);
+                        float innerFade = inT * inT * (3.0F - 2.0F * inT);
+                        float outT = 1.0F - Mth.clamp((dist - HORIZON_FADE_START) / horizonSpan, 0.0F, 1.0F);
+                        float outerFade = outT * outT * (3.0F - 2.0F * outT);
+                        float mask = spatial * innerFade * outerFade;
+                        if (mask <= 0.004F) continue;
+
+                        float fh = (patch.dense && patch.fluidHeight != null) ? patch.fluidHeight[pIdx] : pHeight;
+                        float dWeight = patch.dense ? Mth.clamp(spatial * 2.5F, 0.0F, 1.0F) : 0.0F;
+                        int idx = fRow + fx;
+
+                        if (!tmpValid[idx] || dWeight > tmpDense[idx] || den * mask >= tmpDen[idx] * tmpMask[idx]) {
+                            int light = patch.packedLight[pIdx];
+                            tmpValid[idx] = true;
+                            tmpFloorY[idx] = sy;
+                            tmpFogH[idx] = fh;
+                            tmpDen[idx] = den;
+                            tmpMask[idx] = mask;
+                            tmpDense[idx] = dWeight;
+                            tmpR[idx] = applyLightR(patch.color.r, light, nightFactor, shaderActive);
+                            tmpG[idx] = applyLightG(patch.color.g, light, nightFactor, shaderActive);
+                            tmpB[idx] = applyLightB(patch.color.b, light, nightFactor, shaderActive);
+                        }
+                        if (fx < activeMinX) activeMinX = fx;
+                        if (fx > activeMaxX) activeMaxX = fx;
+                        if (fz < activeMinZ) activeMinZ = fz;
+                        if (fz > activeMaxZ) activeMaxZ = fz;
+                        if (sy < minY) minY = sy;
+                        float topWithWave = sy + fh + (dWeight > 0.5F ? 2.4F : 0.0F);
+                        if (topWithWave > maxTopY) maxTopY = topWithWave;
+                    }
+                }
+            }
+        }
+
+        if (activeMaxX < activeMinX || minY > maxTopY) {
+            farGroundMapHasData = false;
+            return;
+        }
+
+        dilatePerimeterTexels(FAR_MAP_SIZE, activeMinX, activeMaxX, activeMinZ, activeMaxZ);
+        farBaseY = (minY + maxTopY) * 0.5F;
+        farMinFogY = minY;
+        farMaxFogTopY = maxTopY;
+        uploadStagingBuffersToTextures(farGeoTexId, farColTexId, FAR_MAP_SIZE, farBaseY);
+        farGroundMapHasData = true;
+    }
+
+    /**
+     * Builds &amp; uploads the 129x129 (8-block/texel, 512-block radius) Far-Horizon LOD map for
+     * distant cached 3D {@code VolumeFogSourceBlock}s on Distant Horizons (168..476 blocks).
+     */
+    private static void rebuildAndUploadFarVolumeField(
+            List<GroundHazeGrid.VolumeFogPatch> farVolPatches,
+            Vec3 camPos,
+            float nightFactor,
+            boolean shaderActive) {
+        ensureStagingArrays();
+        if (farVolGeoTexId == 0) farVolGeoTexId = createGeoTexture(FAR_MAP_SIZE);
+        if (farVolColTexId == 0) farVolColTexId = createColTexture(FAR_MAP_SIZE);
+
+        int oX = (Math.floorDiv(Mth.floor(camPos.x), FAR_CELL_STEP) - GroundHazeGrid.FAR_HALF_CELLS) * FAR_CELL_STEP;
+        int oZ = (Math.floorDiv(Mth.floor(camPos.z), FAR_CELL_STEP) - GroundHazeGrid.FAR_HALF_CELLS) * FAR_CELL_STEP;
+        farVolOriginX = oX;
+        farVolOriginZ = oZ;
+
+        Arrays.fill(tmpValid, 0, FAR_MAP_CELLS, false);
+        Arrays.fill(tmpSolidWall, 0, FAR_MAP_CELLS, false);
+        Arrays.fill(tmpMask, 0, FAR_MAP_CELLS, 0.0F);
+        Arrays.fill(tmpDen, 0, FAR_MAP_CELLS, 0.0F);
+        Arrays.fill(tmpDense, 0, FAR_MAP_CELLS, 0.0F);
+
+        int activeMinX = FAR_MAP_SIZE, activeMaxX = -1;
+        int activeMinZ = FAR_MAP_SIZE, activeMaxZ = -1;
+        float minY = Float.MAX_VALUE;
+        float maxTopY = -Float.MAX_VALUE;
+
+        float localInnerSpan = LOCAL_FAR_FADE_END - LOCAL_FAR_FADE_START;
+        float horizonSpan = HORIZON_FADE_END - HORIZON_FADE_START;
+
+        for (int p = 0; p < farVolPatches.size(); p++) {
+            GroundHazeGrid.VolumeFogPatch patch = farVolPatches.get(p);
+            int pSize = patch.gridSize;
+            for (int gz = 0; gz < pSize; gz += 2) {
+                int wz = patch.originZ + gz;
+                int fz = Math.floorDiv(wz - oZ, FAR_CELL_STEP);
+                if (fz < 0 || fz >= FAR_MAP_SIZE) continue;
+                int pRow = gz * pSize;
+                int fRow = fz * FAR_MAP_SIZE;
+                float dz = (oZ + (fz + 0.5F) * FAR_CELL_STEP) - (float) camPos.z;
+
+                for (int gx = 0; gx < pSize; gx += 2) {
+                    int pIdx = pRow + gx;
+                    float m = patch.alphaMask[pIdx];
+                    if (m <= 0.004F) continue;
+                    float by = patch.bottomY[pIdx];
+                    float ty = patch.topY[pIdx];
+                    float vh = ty - by;
+                    if (vh <= 0.1F) continue;
+
+                    int wx = patch.originX + gx;
+                    int fx = Math.floorDiv(wx - oX, FAR_CELL_STEP);
+                    if (fx < 0 || fx >= FAR_MAP_SIZE) continue;
+
+                    float dx = (oX + (fx + 0.5F) * FAR_CELL_STEP) - (float) camPos.x;
+                    float dist = Mth.sqrt(dx * dx + dz * dz);
+                    if (dist <= LOCAL_FAR_FADE_START || dist >= HORIZON_FADE_END) continue;
+
+                    float inT = Mth.clamp((dist - LOCAL_FAR_FADE_START) / localInnerSpan, 0.0F, 1.0F);
+                    float innerFade = inT * inT * (3.0F - 2.0F * inT);
+                    float outT = 1.0F - Mth.clamp((dist - HORIZON_FADE_START) / horizonSpan, 0.0F, 1.0F);
+                    float outerFade = outT * outT * (3.0F - 2.0F * outT);
+                    float mask = m * innerFade * outerFade;
+                    if (mask <= 0.004F) continue;
+
+                    int idx = fRow + fx;
+                    if (!tmpValid[idx]) {
+                        int light = patch.packedLight[pIdx];
+                        tmpValid[idx] = true;
+                        tmpFloorY[idx] = by;
+                        tmpFogH[idx] = vh;
+                        tmpDen[idx] = patch.baseAlpha;
+                        tmpMask[idx] = mask;
+                        tmpR[idx] = applyLightR(patch.color.r, light, nightFactor, shaderActive);
+                        tmpG[idx] = applyLightG(patch.color.g, light, nightFactor, shaderActive);
+                        tmpB[idx] = applyLightB(patch.color.b, light, nightFactor, shaderActive);
+                    } else {
+                        float curTop = tmpFloorY[idx] + tmpFogH[idx];
+                        float newBot = Math.min(tmpFloorY[idx], by);
+                        float newTop = Math.max(curTop, ty);
+                        tmpFloorY[idx] = newBot;
+                        tmpFogH[idx] = newTop - newBot;
+                        if (mask > tmpMask[idx]) {
+                            int light = patch.packedLight[pIdx];
+                            tmpMask[idx] = mask;
+                            tmpDen[idx] = Math.max(tmpDen[idx], patch.baseAlpha);
+                            tmpR[idx] = applyLightR(patch.color.r, light, nightFactor, shaderActive);
+                            tmpG[idx] = applyLightG(patch.color.g, light, nightFactor, shaderActive);
+                            tmpB[idx] = applyLightB(patch.color.b, light, nightFactor, shaderActive);
+                        }
+                    }
+                    if (fx < activeMinX) activeMinX = fx;
+                    if (fx > activeMaxX) activeMaxX = fx;
+                    if (fz < activeMinZ) activeMinZ = fz;
+                    if (fz > activeMaxZ) activeMaxZ = fz;
+                    if (by < minY) minY = by;
+                    if (ty > maxTopY) maxTopY = ty;
+                }
+            }
+        }
+
+        if (activeMaxX < activeMinX || minY > maxTopY) {
+            farVolumeMapHasData = false;
+            return;
+        }
+
+        dilatePerimeterTexels(FAR_MAP_SIZE, activeMinX, activeMaxX, activeMinZ, activeMaxZ);
+        farVolBaseY = (minY + maxTopY) * 0.5F;
+        farVolMinY = minY;
+        farVolMaxTopY = maxTopY;
+        uploadStagingBuffersToTextures(farVolGeoTexId, farVolColTexId, FAR_MAP_SIZE, farVolBaseY);
+        farVolumeMapHasData = true;
+    }
+
+    /**
+     * 1-texel perimeter &amp; wall dilation: copies valid height/density/RGB into adjacent empty/wall texels
+     * while keeping {@code mask = 0.0} (or {@code -1.0} on solid walls) so bilinear interpolation stays
+     * 100% glitch-free right up to curved walls with ZERO bleed through 1-block thin walls.
+     */
+    private static void dilatePerimeterTexels(int size, int activeMinX, int activeMaxX, int activeMinZ, int activeMaxZ) {
         int dilMinX = Math.max(0, activeMinX - 1);
-        int dilMaxX = Math.min(MAP_SIZE - 1, activeMaxX + 1);
+        int dilMaxX = Math.min(size - 1, activeMaxX + 1);
         int dilMinZ = Math.max(0, activeMinZ - 1);
-        int dilMaxZ = Math.min(MAP_SIZE - 1, activeMaxZ + 1);
+        int dilMaxZ = Math.min(size - 1, activeMaxZ + 1);
 
         for (int z = dilMinZ; z <= dilMaxZ; z++) {
-            int row = z * MAP_SIZE;
+            int row = z * size;
             for (int x = dilMinX; x <= dilMaxX; x++) {
                 int idx = row + x;
                 if (tmpValid[idx]) continue;
@@ -797,12 +1231,12 @@ public final class GroundHazeRenderer {
                 int cnt = 0;
                 for (int dz = -1; dz <= 1; dz++) {
                     int nz = z + dz;
-                    if (nz < 0 || nz >= MAP_SIZE) continue;
-                    int nRow = nz * MAP_SIZE;
+                    if (nz < 0 || nz >= size) continue;
+                    int nRow = nz * size;
                     for (int dx = -1; dx <= 1; dx++) {
                         if (dx == 0 && dz == 0) continue;
                         int nx = x + dx;
-                        if (nx < 0 || nx >= MAP_SIZE) continue;
+                        if (nx < 0 || nx >= size) continue;
                         int nIdx = nRow + nx;
                         if (!tmpValid[nIdx]) continue;
                         sumY += tmpFloorY[nIdx];
@@ -829,10 +1263,11 @@ public final class GroundHazeRenderer {
         }
     }
 
-    private static void uploadStagingBuffersToTextures(int targetGeoTex, int targetColTex, float baseY) {
+    private static void uploadStagingBuffersToTextures(int targetGeoTex, int targetColTex, int size, float baseY) {
+        int cells = size * size;
         geoUploadBuf.clear();
         colUploadBuf.clear();
-        for (int i = 0; i < MAP_CELLS; i++) {
+        for (int i = 0; i < cells; i++) {
             // Encode -1.0F wall sentinel into RGBA16F channel A on solidWall texels so the shader's
             // sampleWallTightMask hugs 1-block walls & 90-deg concave corners flush with ZERO cross-wall bleed
             float m = (!tmpValid[i] && tmpSolidWall[i]) ? -1.0F : tmpMask[i];
@@ -873,11 +1308,11 @@ public final class GroundHazeRenderer {
         GL11.glPixelStorei(GL11.GL_UNPACK_ALIGNMENT, 4);
 
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, targetGeoTex);
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, MAP_SIZE, MAP_SIZE,
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, size, size,
                 GL11.GL_RGBA, GL11.GL_FLOAT, geoUploadBuf);
 
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, targetColTex);
-        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, MAP_SIZE, MAP_SIZE,
+        GL11.glTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, size, size,
                 GL11.GL_RGBA, GL11.GL_UNSIGNED_BYTE, colUploadBuf);
 
         GL11.glBindTexture(GL11.GL_TEXTURE_2D, prevTex);
@@ -1041,11 +1476,32 @@ public final class GroundHazeRenderer {
             GL11.glDeleteTextures(volColTexId);
             volColTexId = 0;
         }
+        if (farGeoTexId != 0) {
+            GL11.glDeleteTextures(farGeoTexId);
+            farGeoTexId = 0;
+        }
+        if (farColTexId != 0) {
+            GL11.glDeleteTextures(farColTexId);
+            farColTexId = 0;
+        }
+        if (farVolGeoTexId != 0) {
+            GL11.glDeleteTextures(farVolGeoTexId);
+            farVolGeoTexId = 0;
+        }
+        if (farVolColTexId != 0) {
+            GL11.glDeleteTextures(farVolColTexId);
+            farVolColTexId = 0;
+        }
         groundMapHasData = false;
         volumeMapHasData = false;
+        farGroundMapHasData = false;
+        farVolumeMapHasData = false;
         uploadedSurfaceVersion = -1;
         uploadedLocalVersion = -1;
         uploadedVolumeVersion = -1;
+        uploadedFarSurfaceVersion = -1;
+        uploadedFarLocalVersion = -1;
+        uploadedFarVolumeVersion = -1;
         releaseDepthCopy();
     }
 

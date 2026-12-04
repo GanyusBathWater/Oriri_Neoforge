@@ -182,6 +182,19 @@ public class ModEntityLootTableProvider extends EntityLootSubProvider {
                         .add(LootItem.lootTableItem(ModItems.ORAPHIM_BOW.get()))
                         .when(GodsTrialCondition.godsTrialActive())));
 
+        // Pandemonius: 1x Power Soul (100%), 2-4 Soul Shards (100%), 1x Ominous Trial Key (100%), 1x Soul Collector (25%)
+        this.add(ModEntities.PANDEMONIUS.get(), LootTable.lootTable()
+                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                        .add(LootItem.lootTableItem(ModItems.POWER_SOUL.get())))
+                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                        .add(LootItem.lootTableItem(ModItems.SOUL_SHARD.get())
+                                .apply(SetItemCountFunction.setCount(UniformGenerator.between(2.0F, 4.0F)))))
+                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                        .add(LootItem.lootTableItem(Items.OMINOUS_TRIAL_KEY)))
+                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                        .add(LootItem.lootTableItem(ModItems.SOUL_COLLECTOR.get()))
+                        .when(net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition.randomChance(0.25F))));
+
         // Noxus Cultist
         this.add(ModEntities.NOXUS_CULTIST.get(), LootTable.lootTable()
                 .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
@@ -223,7 +236,8 @@ public class ModEntityLootTableProvider extends EntityLootSubProvider {
                 ModEntities.BLIZZA.get(),
                 ModEntities.PATIENTIA.get(),
                 ModEntities.NOXUS_CULTIST.get(),
-                ModEntities.LAMIA.get()
+                ModEntities.LAMIA.get(),
+                ModEntities.PANDEMONIUS.get()
         );
     }
 }

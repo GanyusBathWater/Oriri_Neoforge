@@ -6,7 +6,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.component.DyedItemColor;
 import top.theillusivec4.curios.api.type.capability.ICurioItem;
 
-public class LamiaScaleItem extends Item implements ICurioItem {
+public class LamiaScaleItem extends CosmeticCurioItem {
 
     // Default nature emerald green for un-dyed scales
     public static final int DEFAULT_COLOR = 0x2D7A47;

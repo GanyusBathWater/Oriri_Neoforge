@@ -670,6 +670,48 @@ public final class ModEntities {
                                                                                         "paleborn_retribution")
                                                                         .toString()));
 
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.PandemoniusEntity>> PANDEMONIUS = ENTITIES
+                        .register("pandemonius",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.PandemoniusEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.PandemoniusEntity::new,
+                                                                        MobCategory.MONSTER)
+                                                        .sized(2.0F, 2.0F)
+                                                        .clientTrackingRange(128)
+                                                        .updateInterval(1)
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "pandemonius")
+                                                                        .toString()));
+
+        public static final DeferredHolder<EntityType<?>, EntityType<SpectralWallEntity>> SPECTRAL_WALL = ENTITIES
+                        .register("spectral_wall",
+                                        () -> EntityType.Builder
+                                                        .<SpectralWallEntity>of(
+                                                                        SpectralWallEntity::new,
+                                                                        MobCategory.MISC)
+                                                        .sized(1.0F, 1.0F)
+                                                        .clientTrackingRange(128)
+                                                        .updateInterval(1)
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "spectral_wall")
+                                                                        .toString()));
+
+        public static final DeferredHolder<EntityType<?>, EntityType<ArenaEscapePortalEntity>> ARENA_ESCAPE_PORTAL = ENTITIES
+                        .register("arena_escape_portal",
+                                        () -> EntityType.Builder
+                                                        .<ArenaEscapePortalEntity>of(
+                                                                        ArenaEscapePortalEntity::new,
+                                                                        MobCategory.MISC)
+                                                        .sized(1.5F, 2.5F)
+                                                        .clientTrackingRange(96)
+                                                        .updateInterval(2)
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "arena_escape_portal")
+                                                                        .toString()));
+
         public static void register(IEventBus modBus) {
 
                 ENTITIES.register(modBus);

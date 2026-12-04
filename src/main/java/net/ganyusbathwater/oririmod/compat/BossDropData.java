@@ -155,6 +155,17 @@ public final class BossDropData {
                                 new DropEntry(Items.WET_SPONGE, 1, 1, 1.0f, false, false),
                                 new DropEntry(ModItems.POWER_SOUL.get(), 1, 1, 1.0f, false, false)
                         )
+                ),
+                new BossEntry(
+                        ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "boss_drops/pandemonius"),
+                        ModEntities.PANDEMONIUS.get(),
+                        ModItems.PANDEMONIUS_SPAWN_EGG.get(),
+                        List.of(
+                                new DropEntry(ModItems.POWER_SOUL.get(), 1, 1, 1.0f, false, false),
+                                new DropEntry(ModItems.SOUL_SHARD.get(), 2, 4, 1.0f, false, false),
+                                new DropEntry(Items.OMINOUS_TRIAL_KEY, 1, 1, 1.0f, false, false),
+                                new DropEntry(ModItems.SOUL_COLLECTOR.get(), 1, 1, 0.25f, false, false)
+                        )
                 )
         );
     }

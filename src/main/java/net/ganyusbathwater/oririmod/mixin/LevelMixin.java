@@ -59,8 +59,16 @@ public abstract class LevelMixin {
                     : ForcefieldEmitterBlockEntity.isProtectionNearby(level, pos, excludeSelfIfNewEmitter);
             if (blocked) {
                 BlockState current = level.getBlockState(pos);
+                // Allow fluids to flow through air and recede cleanly without destroying any blocks in their path.
+                boolean isFluidSpreadingIntoAir = (state.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock)
+                        && (current.isAir() || current.getBlock() == state.getBlock());
+                boolean isFluidReceding = state.isAir()
+                        && (current.getBlock() instanceof net.minecraft.world.level.block.LiquidBlock);
+                if (isFluidSpreadingIntoAir || isFluidReceding) {
+                    return;
+                }
                 if (current.getBlock() != state.getBlock()) {
-                    // Block ALL block placement, destruction, carving, fire, fluids, pistons, endermen, etc.
+                    // Block ALL block placement, destruction, carving, fire, pistons, endermen, etc.
                     cir.setReturnValue(false);
                     return;
                 }

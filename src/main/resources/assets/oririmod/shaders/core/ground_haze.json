@@ -18,7 +18,11 @@
     { "name": "Sampler3" },
     { "name": "Sampler4" },
     { "name": "Sampler5" },
-    { "name": "Sampler6" }
+    { "name": "Sampler6" },
+    { "name": "Sampler7" },
+    { "name": "Sampler8" },
+    { "name": "Sampler9" },
+    { "name": "Sampler10" }
   ],
   "uniforms": [
     { "name": "ModelViewMat",    "type": "matrix4x4", "count": 16, "values": [1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0] },
@@ -31,11 +35,19 @@
     { "name": "CamWorldPos",     "type": "float",     "count": 3,  "values": [0.0, 0.0, 0.0] },
     { "name": "MapRelOrigin",    "type": "float",     "count": 3,  "values": [0.0, 0.0, 0.0] },
     { "name": "VolRelOrigin",    "type": "float",     "count": 3,  "values": [0.0, 0.0, 0.0] },
+    { "name": "FarRelOrigin",    "type": "float",     "count": 3,  "values": [0.0, 0.0, 0.0] },
+    { "name": "FarVolRelOrigin", "type": "float",     "count": 3,  "values": [0.0, 0.0, 0.0] },
     { "name": "MapSize",         "type": "float",     "count": 1,  "values": [385.0] },
+    { "name": "FarMapSize",      "type": "float",     "count": 1,  "values": [129.0] },
+    { "name": "FarCellStep",     "type": "float",     "count": 1,  "values": [8.0] },
     { "name": "FogYBounds",      "type": "float",     "count": 2,  "values": [-10.0, 10.0] },
     { "name": "VolYBounds",      "type": "float",     "count": 2,  "values": [-10.0, 10.0] },
+    { "name": "FarFogYBounds",   "type": "float",     "count": 2,  "values": [-10.0, 10.0] },
+    { "name": "FarVolYBounds",   "type": "float",     "count": 2,  "values": [-10.0, 10.0] },
     { "name": "HasGroundFog",    "type": "float",     "count": 1,  "values": [0.0] },
     { "name": "HasVolumeFog",    "type": "float",     "count": 1,  "values": [0.0] },
+    { "name": "HasFarGround",    "type": "float",     "count": 1,  "values": [0.0] },
+    { "name": "HasFarVolume",    "type": "float",     "count": 1,  "values": [0.0] },
     { "name": "HasDhDepth",      "type": "float",     "count": 1,  "values": [0.0] },
     { "name": "FogTime",         "type": "float",     "count": 1,  "values": [0.0] }
   ]

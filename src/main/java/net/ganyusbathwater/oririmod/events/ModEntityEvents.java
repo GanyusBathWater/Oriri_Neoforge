@@ -39,5 +39,6 @@ public class ModEntityEvents {
             .add(net.minecraft.world.entity.ai.attributes.Attributes.KNOCKBACK_RESISTANCE, 1.5).build());
         event.put(ModEntities.NOXUS_CULTIST.get(), net.ganyusbathwater.oririmod.entity.custom.NoxusCultistEntity.createAttributes().build());
         event.put(ModEntities.PATIENTIA.get(), net.ganyusbathwater.oririmod.entity.custom.PatientiaEntity.createAttributes().build());
+        event.put(ModEntities.PANDEMONIUS.get(), net.ganyusbathwater.oririmod.entity.custom.PandemoniusEntity.createAttributes().build());
     }
 }

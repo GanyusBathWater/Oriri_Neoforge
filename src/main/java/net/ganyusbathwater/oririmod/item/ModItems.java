@@ -561,6 +561,12 @@ public class ModItems {
                                         0x8A2BE2, 0xFFB6C1, // outer: purple, inner: bleak pink
                                         new Item.Properties()));
 
+        public static final DeferredItem<DeferredSpawnEggItem> PANDEMONIUS_SPAWN_EGG = ITEMS.register(
+                        "pandemonius_spawn_egg",
+                        () -> new DeferredSpawnEggItem(ModEntities.PANDEMONIUS,
+                                        0x1B4F54, 0x00E5FF, // outer: oxidized copper teal, inner: cyan crystal
+                                        new Item.Properties()));
+
         public static final DeferredItem<DeferredSpawnEggItem> SILENT_NEREID_SPAWN_EGG = ITEMS.register(
                         "silent_nereid_spawn_egg",
                         () -> new DeferredSpawnEggItem(ModEntities.SILENT_NEREID,

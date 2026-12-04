@@ -8,13 +8,13 @@
   "start_height": {
     "type": "minecraft:uniform",
     "min_inclusive": {
-      "absolute": -65
+      "absolute": -32
     },
     "max_inclusive": {
-      "absolute": -45
+      "absolute": -12
     }
   },
-  "max_distance_from_center": 116,
+  "max_distance_from_center": 128,
   "use_expansion_hack": false,
   "dimension_padding": 10,
   "liquid_settings": "ignore_waterlogging",
@@ -108,9 +108,14 @@
           "weight": 1
         }
       ]
+    },
+    {
+      "type": "minecraft:direct",
+      "alias": "minecraft:trial_chambers/chambers/end",
+      "target": "oririmod:trial_chambers/bossroom"
     }
   ],
-  "terrain_adaptation": "encapsulate",
+  "terrain_adaptation": "none",
   "min_surface_cover": 14,
   "min_bedrock_clearance": 8,
   "core_check_radius": 48,

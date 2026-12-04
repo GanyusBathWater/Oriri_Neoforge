@@ -7,10 +7,4 @@ public class SolsEmbraceItem extends CustomSwordItem {
     public SolsEmbraceItem(Tier pTier, Properties pProperties, ModRarity pRarity) {
         super(pTier, pProperties, pRarity);
     }
-
-    @Override
-    public void appendHoverText(net.minecraft.world.item.ItemStack pStack, net.minecraft.world.item.Item.TooltipContext pContext, java.util.List<net.minecraft.network.chat.Component> pTooltipComponents, net.minecraft.world.item.TooltipFlag pIsAdvanced) {
-        super.appendHoverText(pStack, pContext, pTooltipComponents, pIsAdvanced);
-        net.ganyusbathwater.oririmod.util.TooltipHelper.addAbility(pTooltipComponents, "tooltip.oririmod.sols_embrace");
-    }
 }

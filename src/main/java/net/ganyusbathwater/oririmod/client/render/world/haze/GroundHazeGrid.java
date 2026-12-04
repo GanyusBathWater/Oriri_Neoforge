@@ -53,6 +53,11 @@ public final class GroundHazeGrid {
 
     public static final int CELL_STEP = 2;
     public static final int LOCAL_CELL_STEP = 1;
+    public static final int FAR_CELL_STEP = 8;
+    public static final int FAR_HALF_CELLS = 64;
+    public static final int FAR_GRID_SIZE = FAR_HALF_CELLS * 2 + 1; // 129x129 @ 8 blocks = 1024x1024 (512-block radius!)
+    public static final int FAR_CELLS = FAR_GRID_SIZE * FAR_GRID_SIZE;
+    public static final int FAR_PATCH_MAX_RADIUS = 480;
     public static final float WALL_HEIGHT_THRESHOLD = 3.0F;
     public static final float INVALID_Y_CUTOFF = -90000.0F;
     // On a 1-block local grid, 45-degree stairs climb <= 1.0 block per step; >= 1.75 in 1 block is a vertical wall/obstacle
@@ -74,9 +79,41 @@ public final class GroundHazeGrid {
     private int localMeshVersion = 1;
     private int volumeMeshVersion = 1;
 
+    // Far-horizon sliding surface grid (129x129 @ 8 blocks = 512-block radius, samples vanilla + async Distant Horizons LODs!)
+    private int farOriginCellX = Integer.MIN_VALUE;
+    private int farOriginCellZ = Integer.MIN_VALUE;
+    private int farFillCursor = FAR_GRID_SIZE;
+    private int farDhScanCursor = 0;
+    private int farDhCooldownTicks = 0;
+    private boolean hasAnyActiveFarSurfaceHaze = false;
+    private int farSurfaceMeshVersion = 1;
+    private float lastSurfaceAlphaNight = -1.0F;
+    private float lastSurfaceAlphaWet = -1.0F;
+    private float lastFarAlphaNight = -1.0F;
+    private float lastFarAlphaWet = -1.0F;
+    private final DistantHorizonsFogCompat.DhAsyncBatch dhAsyncBatch = new DistantHorizonsFogCompat.DhAsyncBatch();
+    private final float[] farDespikedY = new float[FAR_CELLS];
+
+    final float[] farRawY = new float[FAR_CELLS];
+    final float[] farSmoothY = new float[FAR_CELLS];
+    final GroundHazeProfile[] farCellProfile = new GroundHazeProfile[FAR_CELLS];
+    final float[] farRawR = new float[FAR_CELLS];
+    final float[] farRawG = new float[FAR_CELLS];
+    final float[] farRawB = new float[FAR_CELLS];
+    final float[] farRawAlpha = new float[FAR_CELLS];
+    final float[] farRawLayer2 = new float[FAR_CELLS];
+    final float[] farSmoothR = new float[FAR_CELLS];
+    final float[] farSmoothG = new float[FAR_CELLS];
+    final float[] farSmoothB = new float[FAR_CELLS];
+    final float[] farSmoothAlpha = new float[FAR_CELLS];
+    final float[] farSmoothLayer2 = new float[FAR_CELLS];
+    final int[] farPackedLight = new int[FAR_CELLS];
+
     // Per-vertex raw & smoothed buffers (size = gridSize * gridSize)
     float[] rawY = new float[0];
     float[] smoothY = new float[0];
+    private float[] surfaceTmpY = new float[0];
+    private float[] surfaceOpenDist = new float[0];
     float[] openEdgeFade = new float[0]; // 1.0 inside & against rising walls; smoothly 0.0 at open cliff rims & borders
     boolean[] nearSurfaceWall = new boolean[0]; // true if adjacent to a >=3-block rising wall (keeps puffs compact so they don't poke through thin walls)
     GroundHazeProfile[] cellProfile = new GroundHazeProfile[0];
@@ -105,8 +142,12 @@ public final class GroundHazeGrid {
     // Local FogSourceBlock & chunk-attached FogAnchor patches (keyed by BlockPos.asLong())
     private final Map<Long, LocalFogPatch> localPatches = new HashMap<>();
     private final List<LocalFogPatch> activeLocalPatches = new ArrayList<>();
+    private final List<LocalFogPatch> activeFarLocalPatches = new ArrayList<>();
     private final Map<Long, VolumeFogPatch> volumePatches = new HashMap<>();
     private final List<VolumeFogPatch> activeVolumePatches = new ArrayList<>();
+    private final List<VolumeFogPatch> activeFarVolumePatches = new ArrayList<>();
+    private int farLocalVersion = 1;
+    private int farVolumeVersion = 1;
     private final Set<Long> scratchSeenLocalKeys = new HashSet<>();
     private final Set<Long> scratchSeenVolumeKeys = new HashSet<>();
     private final BlockPos.MutableBlockPos scratchPos = new BlockPos.MutableBlockPos();
@@ -312,12 +353,29 @@ public final class GroundHazeGrid {
         this.lastLevel = null;
         this.originCellX = Integer.MIN_VALUE;
         this.originCellZ = Integer.MIN_VALUE;
+        this.farOriginCellX = Integer.MIN_VALUE;
+        this.farOriginCellZ = Integer.MIN_VALUE;
+        this.farFillCursor = FAR_GRID_SIZE;
+        this.farDhScanCursor = 0;
+        this.farDhCooldownTicks = 0;
+        this.lastSurfaceAlphaNight = -1.0F;
+        this.lastSurfaceAlphaWet = -1.0F;
+        this.lastFarAlphaNight = -1.0F;
+        this.lastFarAlphaWet = -1.0F;
         this.anchorCamY = Integer.MIN_VALUE;
         this.hasAnyActiveSurfaceHaze = false;
+        this.hasAnyActiveFarSurfaceHaze = false;
+        Arrays.fill(this.farRawY, INVALID_Y);
+        Arrays.fill(this.farSmoothY, INVALID_Y);
+        Arrays.fill(this.farSmoothAlpha, 0.0F);
+        Arrays.fill(this.farCellProfile, GroundHazeProfile.NONE);
+        DistantHorizonsFogCompat.clearTerrainCache();
         this.localPatches.clear();
         this.activeLocalPatches.clear();
+        this.activeFarLocalPatches.clear();
         this.volumePatches.clear();
         this.activeVolumePatches.clear();
+        this.activeFarVolumePatches.clear();
         this.localCompositeGrid.clear();
         this.volumeCompositeGrid.clear();
         this.localRenderDirty = true;
@@ -328,8 +386,11 @@ public final class GroundHazeGrid {
         this.lastVolumeBakeCellZ = Integer.MIN_VALUE;
         this.lastAnchorCacheVersion = -1L;
         this.surfaceMeshVersion++;
+        this.farSurfaceMeshVersion++;
         this.localMeshVersion++;
         this.volumeMeshVersion++;
+        this.farLocalVersion++;
+        this.farVolumeVersion++;
     }
 
     public LocalCompositeGrid getLocalCompositeGrid() {
@@ -344,6 +405,10 @@ public final class GroundHazeGrid {
         return surfaceMeshVersion;
     }
 
+    public int getFarSurfaceMeshVersion() {
+        return farSurfaceMeshVersion;
+    }
+
     public int getLocalMeshVersion() {
         return localMeshVersion;
     }
@@ -352,8 +417,24 @@ public final class GroundHazeGrid {
         return volumeMeshVersion;
     }
 
+    public int getFarLocalVersion() {
+        return farLocalVersion;
+    }
+
+    public int getFarVolumeVersion() {
+        return farVolumeVersion;
+    }
+
     public List<VolumeFogPatch> getActiveVolumePatches() {
         return activeVolumePatches;
+    }
+
+    public List<LocalFogPatch> getActiveFarLocalPatches() {
+        return activeFarLocalPatches;
+    }
+
+    public List<VolumeFogPatch> getActiveFarVolumePatches() {
+        return activeFarVolumePatches;
     }
 
     public int getGridSize() {
@@ -368,8 +449,24 @@ public final class GroundHazeGrid {
         return originCellZ * CELL_STEP;
     }
 
+    public int getFarOriginWorldX() {
+        return farOriginCellX * FAR_CELL_STEP;
+    }
+
+    public int getFarOriginWorldZ() {
+        return farOriginCellZ * FAR_CELL_STEP;
+    }
+
+    public boolean hasFarOrigin() {
+        return farOriginCellX != Integer.MIN_VALUE;
+    }
+
     public boolean hasActiveSurfaceHaze() {
         return hasAnyActiveSurfaceHaze;
+    }
+
+    public boolean hasActiveFarSurfaceHaze() {
+        return hasAnyActiveFarSurfaceHaze;
     }
 
     public List<LocalFogPatch> getActiveLocalPatches() {
@@ -410,8 +507,8 @@ public final class GroundHazeGrid {
             this.wetness = Math.max(0.0F, this.wetness - (1.0F / 3000.0F));
         }
 
-        // 2. Ensure surface grid allocation matches configured radius
-        int clampedRadius = Mth.clamp(configRadius, 24, 64);
+        // 2. Ensure near surface grid allocation matches configured radius (clamped 24..144)
+        int clampedRadius = Mth.clamp(configRadius, 24, 144);
         int desiredHalfCells = (clampedRadius + CELL_STEP - 1) / CELL_STEP;
         int desiredSize = desiredHalfCells * 2 + 1;
         if (desiredSize != this.gridSize) {
@@ -448,20 +545,29 @@ public final class GroundHazeGrid {
             geometryChanged = true;
         }
 
+        boolean atmosphereChanged = Math.abs(smoothNight - lastSurfaceAlphaNight) > 0.004F
+                || Math.abs(wetness - lastSurfaceAlphaWet) > 0.004F;
         if (geometryChanged) {
-            if ((tickCounter % 10) == 0) {
+            if (atmosphereChanged) {
                 refreshRawAlphaFromProfiles();
+                lastSurfaceAlphaNight = smoothNight;
+                lastSurfaceAlphaWet = wetness;
             }
             rebuildSurfaceSmoothingAndEdges();
             surfaceMeshVersion++;
-        } else if ((tickCounter % 10) == 0) {
+        } else if (atmosphereChanged && (tickCounter % 10) == 0) {
             refreshRawAlphaFromProfiles();
             smoothBiomeColorsAndAlpha();
+            lastSurfaceAlphaNight = smoothNight;
+            lastSurfaceAlphaWet = wetness;
             surfaceMeshVersion++;
-        } else if (hasAnyActiveSurfaceHaze && lightSliceCursor == 0) {
-            // Full light-slice cycle completed -> refresh surface VBO lighting cleanly
+        } else if (hasAnyActiveSurfaceHaze && lightSliceCursor == 0 && (tickCounter % 40) == 0) {
+            // Periodic gentle lightmap sync without spamming idle GPU texture uploads
             surfaceMeshVersion++;
         }
+
+        // 3b. Update Far-Horizon 512-block LOD surface grid (samples vanilla chunks + Distant Horizons LOD terrain!)
+        tickFarSurfaceGrid(level, camX, camZ);
 
         // 4. Discover & maintain local FogSourceBlock + VolumeFogSourceBlock + chunk-attached FogAnchors
         int localScanRadius = Math.max(clampedRadius + 28, COMP_RADIUS + 28);
@@ -510,6 +616,8 @@ public final class GroundHazeGrid {
         int n = size * size;
         rawY = new float[n];
         smoothY = new float[n];
+        surfaceTmpY = new float[n];
+        surfaceOpenDist = new float[n];
         openEdgeFade = new float[n];
         nearSurfaceWall = new boolean[n];
         cellProfile = new GroundHazeProfile[n];
@@ -655,14 +763,14 @@ public final class GroundHazeGrid {
         // 1. Two-pass edge-stopping (bilateral) 3x3 smoothing:
         //    Keeps continuous 45-degree hills faithful while leveling out isolated 1-block bumps
         //    so small rubble/curbs sit submerged inside the fog instead of launching layered ramps.
-        float[] tmpY = new float[n];
+        float[] tmpY = this.surfaceTmpY;
         bilateralSmoothSurfacePass(rawY, tmpY, 1.0F);
         bilateralSmoothSurfacePass(tmpY, smoothY, 1.0F);
 
         // 2. Smooth distance-field feathering at open cliff rims, deep holes, abrupt descents,
         //    and unloaded chunk borders — checked on BOTH rawY and smoothY with threshold 2.2F
         //    (strictly below MAX_QUAD_DELTA_Y = 2.6F) so NO clamped or skipped rim ever stays opaque!
-        float[] openDist = new float[n];
+        float[] openDist = this.surfaceOpenDist;
         for (int gz = 0; gz < gridSize; gz++) {
             for (int gx = 0; gx < gridSize; gx++) {
                 int idx = gz * gridSize + gx;
@@ -859,11 +967,329 @@ public final class GroundHazeGrid {
                 if (smoothAlpha[idx] <= 0.004F) {
                     continue;
                 }
-                scratchPos.set(wx, Mth.floor(rawY[idx]) + 1, wz);
-                packedLight[idx] = sampleSurfacePackedLight(level, scratchPos);
+                if (level.getChunkSource().hasChunk(wx >> 4, wz >> 4)) {
+                    scratchPos.set(wx, Mth.floor(rawY[idx]) + 1, wz);
+                    packedLight[idx] = sampleSurfacePackedLight(level, scratchPos);
+                }
             }
         }
         return newlyLoaded;
+    }
+
+    // ─────────────────────────────────────────────────────────────────────────────
+    // Far-Horizon 512-Block LOD Surface Grid (Vanilla + Distant Horizons Terrain Repo)
+    // ─────────────────────────────────────────────────────────────────────────────
+
+    private void tickFarSurfaceGrid(ClientLevel level, double camX, double camZ) {
+        int centerCellX = Math.floorDiv(Mth.floor(camX), FAR_CELL_STEP);
+        int centerCellZ = Math.floorDiv(Mth.floor(camZ), FAR_CELL_STEP);
+        int targetOriginX = centerCellX - FAR_HALF_CELLS;
+        int targetOriginZ = centerCellZ - FAR_HALF_CELLS;
+
+        boolean changed = false;
+        if (farOriginCellX == Integer.MIN_VALUE
+                || Math.abs(targetOriginX - farOriginCellX) >= FAR_GRID_SIZE / 2
+                || Math.abs(targetOriginZ - farOriginCellZ) >= FAR_GRID_SIZE / 2) {
+            farOriginCellX = targetOriginX;
+            farOriginCellZ = targetOriginZ;
+            Arrays.fill(farRawY, INVALID_Y);
+            Arrays.fill(farSmoothY, INVALID_Y);
+            Arrays.fill(farSmoothAlpha, 0.0F);
+            Arrays.fill(farCellProfile, GroundHazeProfile.NONE);
+            farFillCursor = 0;
+            farDhScanCursor = 0;
+            farDhCooldownTicks = 0;
+            changed = true;
+        } else if (targetOriginX != farOriginCellX || targetOriginZ != farOriginCellZ) {
+            shiftFarSurfaceGrid(level, targetOriginX - farOriginCellX, targetOriginZ - farOriginCellZ);
+            farOriginCellX = targetOriginX;
+            farOriginCellZ = targetOriginZ;
+            farDhScanCursor = 0;
+            farDhCooldownTicks = 0;
+            changed = true;
+        }
+
+        // 1. Poll completed async Distant Horizons LOD batch from background thread (instant, zero-blocking!)
+        DistantHorizonsFogCompat.DhAsyncBatch done = DistantHorizonsFogCompat.pollCompletedBatch();
+        if (done != null && done.originCellX == farOriginCellX && done.originCellZ == farOriginCellZ) {
+            int count = done.count;
+            for (int i = 0; i < count; i++) {
+                if (!done.resValid[i]) continue;
+                int idx = done.reqGridIdx[i];
+                if (idx < 0 || idx >= FAR_CELLS || farRawY[idx] > INVALID_Y + 1.0F) continue;
+                farRawY[idx] = done.resGroundY[i];
+                GroundHazeProfile profile = done.resProfile[i];
+                farCellProfile[idx] = profile;
+                farRawR[idx] = profile.r();
+                farRawG[idx] = profile.g();
+                farRawB[idx] = profile.b();
+                farRawLayer2[idx] = profile.layer2Height();
+                farRawAlpha[idx] = computeProfileAlpha(profile);
+                farPackedLight[idx] = done.resPackedLight[i];
+                changed = true;
+            }
+        }
+
+        // 2. Fast main-thread fill for LOADED vanilla chunks only (pure RAM, <0.05ms/tick!)
+        if (farFillCursor < FAR_GRID_SIZE) {
+            int endRow = Math.min(FAR_GRID_SIZE, farFillCursor + 16);
+            for (int gz = farFillCursor; gz < endRow; gz++) {
+                for (int gx = 0; gx < FAR_GRID_SIZE; gx++) {
+                    sampleFarSurfaceCellVanillaOnly(level, gx, gz);
+                }
+            }
+            farFillCursor = endRow;
+            changed = true;
+        } else if (DistantHorizonsFogCompat.isAvailable() && DistantHorizonsFogCompat.isWorkerIdle()) {
+            // 3. Dispatch unloaded cells to low-priority DH background worker (NEVER touches SQLite on main thread!)
+            if (farDhCooldownTicks > 0) {
+                farDhCooldownTicks--;
+            } else {
+                int batchCount = 0;
+                int scanned = 0;
+                int maxScan = 2048;
+                while (batchCount < DistantHorizonsFogCompat.MAX_ASYNC_BATCH && scanned < maxScan) {
+                    int idx = farDhScanCursor;
+                    farDhScanCursor++;
+                    scanned++;
+                    if (farDhScanCursor >= FAR_CELLS) {
+                        farDhScanCursor = 0;
+                        // Full sweep complete: rest 60 ticks (3 seconds) before retrying still-ungenerated DH regions
+                        farDhCooldownTicks = 60;
+                        break;
+                    }
+                    if (farRawY[idx] > INVALID_Y + 1.0F) {
+                        continue;
+                    }
+                    int gz = idx / FAR_GRID_SIZE;
+                    int gx = idx - gz * FAR_GRID_SIZE;
+                    int wx = (farOriginCellX + gx) * FAR_CELL_STEP + (FAR_CELL_STEP >> 1);
+                    int wz = (farOriginCellZ + gz) * FAR_CELL_STEP + (FAR_CELL_STEP >> 1);
+                    if (level.getChunkSource().hasChunk(wx >> 4, wz >> 4)) {
+                        sampleFarSurfaceCellVanillaOnly(level, gx, gz);
+                        if (farRawY[idx] > INVALID_Y + 1.0F) {
+                            changed = true;
+                        }
+                        continue;
+                    }
+                    dhAsyncBatch.reqWx[batchCount] = wx;
+                    dhAsyncBatch.reqWz[batchCount] = wz;
+                    dhAsyncBatch.reqGridIdx[batchCount] = idx;
+                    batchCount++;
+                }
+                if (batchCount > 0) {
+                    dhAsyncBatch.count = batchCount;
+                    dhAsyncBatch.anchorCamY = anchorCamY;
+                    dhAsyncBatch.originCellX = farOriginCellX;
+                    dhAsyncBatch.originCellZ = farOriginCellZ;
+                    DistantHorizonsFogCompat.submitAsyncBatch(dhAsyncBatch);
+                }
+            }
+        }
+
+        boolean farAtmoChanged = Math.abs(smoothNight - lastFarAlphaNight) > 0.004F
+                || Math.abs(wetness - lastFarAlphaWet) > 0.004F;
+        if (changed || (farAtmoChanged && (tickCounter % 20) == 0)) {
+            rebuildFarSurfaceSmoothing();
+            lastFarAlphaNight = smoothNight;
+            lastFarAlphaWet = wetness;
+            farSurfaceMeshVersion++;
+        }
+    }
+
+    private void shiftFarSurfaceGrid(ClientLevel level, int dx, int dz) {
+        int xStart = dx > 0 ? 0 : FAR_GRID_SIZE - 1;
+        int xEnd = dx > 0 ? FAR_GRID_SIZE : -1;
+        int xStep = dx > 0 ? 1 : -1;
+
+        int zStart = dz > 0 ? 0 : FAR_GRID_SIZE - 1;
+        int zEnd = dz > 0 ? FAR_GRID_SIZE : -1;
+        int zStep = dz > 0 ? 1 : -1;
+
+        for (int gz = zStart; gz != zEnd; gz += zStep) {
+            int srcZ = gz + dz;
+            for (int gx = xStart; gx != xEnd; gx += xStep) {
+                int srcX = gx + dx;
+                int dstIdx = gz * FAR_GRID_SIZE + gx;
+                if (srcX >= 0 && srcX < FAR_GRID_SIZE && srcZ >= 0 && srcZ < FAR_GRID_SIZE) {
+                    int srcIdx = srcZ * FAR_GRID_SIZE + srcX;
+                    farRawY[dstIdx] = farRawY[srcIdx];
+                    farCellProfile[dstIdx] = farCellProfile[srcIdx];
+                    farRawR[dstIdx] = farRawR[srcIdx];
+                    farRawG[dstIdx] = farRawG[srcIdx];
+                    farRawB[dstIdx] = farRawB[srcIdx];
+                    farRawAlpha[dstIdx] = farRawAlpha[srcIdx];
+                    farRawLayer2[dstIdx] = farRawLayer2[srcIdx];
+                    farPackedLight[dstIdx] = farPackedLight[srcIdx];
+                }
+            }
+        }
+
+        farOriginCellX += dx;
+        farOriginCellZ += dz;
+
+        for (int gz = 0; gz < FAR_GRID_SIZE; gz++) {
+            boolean newRow = (dz > 0 && gz >= FAR_GRID_SIZE - dz) || (dz < 0 && gz < -dz);
+            for (int gx = 0; gx < FAR_GRID_SIZE; gx++) {
+                boolean newCol = (dx > 0 && gx >= FAR_GRID_SIZE - dx) || (dx < 0 && gx < -dx);
+                if (newRow || newCol) {
+                    sampleFarSurfaceCellVanillaOnly(level, gx, gz);
+                }
+            }
+        }
+
+        farOriginCellX -= dx;
+        farOriginCellZ -= dz;
+    }
+
+    private void sampleFarSurfaceCellVanillaOnly(ClientLevel level, int gx, int gz) {
+        int idx = gz * FAR_GRID_SIZE + gx;
+        int wx = (farOriginCellX + gx) * FAR_CELL_STEP + (FAR_CELL_STEP >> 1);
+        int wz = (farOriginCellZ + gz) * FAR_CELL_STEP + (FAR_CELL_STEP >> 1);
+
+        if (level.getChunkSource().hasChunk(wx >> 4, wz >> 4)) {
+            float groundY = sampleCanopySafeSurfaceY(level, wx, wz);
+            farRawY[idx] = groundY;
+            if (groundY <= INVALID_Y + 1.0F) {
+                farCellProfile[idx] = GroundHazeProfile.NONE;
+                farRawAlpha[idx] = 0.0F;
+                return;
+            }
+            int sampleY = Mth.floor(groundY);
+            scratchPos.set(wx, sampleY, wz);
+            Holder<Biome> biome = level.getBiome(scratchPos);
+            GroundHazeProfile profile = GroundHazeRegistry.getProfile(biome);
+            farCellProfile[idx] = profile;
+            farRawR[idx] = profile.r();
+            farRawG[idx] = profile.g();
+            farRawB[idx] = profile.b();
+            farRawLayer2[idx] = profile.layer2Height();
+            farRawAlpha[idx] = computeProfileAlpha(profile);
+            scratchPos.set(wx, sampleY + 1, wz);
+            farPackedLight[idx] = sampleSurfacePackedLight(level, scratchPos);
+            return;
+        }
+
+        // Unloaded chunk: leave INVALID_Y so the async DH background worker fills it off-thread!
+        farRawY[idx] = INVALID_Y;
+        farCellProfile[idx] = GroundHazeProfile.NONE;
+        farRawAlpha[idx] = 0.0F;
+        farPackedLight[idx] = LightTexture.FULL_BRIGHT;
+    }
+
+    private void rebuildFarSurfaceSmoothing() {
+        // Pass 1: Reject isolated elevated spikes (trees, spires, narrow pillars/towers) so the 8-block
+        // far heightfield stays glued to true terrain and never creates ghostly triangular curtains!
+        float[] despikedY = this.farDespikedY;
+        for (int gz = 0; gz < FAR_GRID_SIZE; gz++) {
+            int row = gz * FAR_GRID_SIZE;
+            for (int gx = 0; gx < FAR_GRID_SIZE; gx++) {
+                int idx = row + gx;
+                float cy = farRawY[idx];
+                if (cy <= INVALID_Y + 1.0F) {
+                    despikedY[idx] = INVALID_Y;
+                    continue;
+                }
+                int lowerCnt = 0;
+                float lowerSum = 0.0F;
+                for (int dz = -1; dz <= 1; dz++) {
+                    int nz = gz + dz;
+                    if (nz < 0 || nz >= FAR_GRID_SIZE) continue;
+                    int nRow = nz * FAR_GRID_SIZE;
+                    for (int dx = -1; dx <= 1; dx++) {
+                        if (dx == 0 && dz == 0) continue;
+                        int nx = gx + dx;
+                        if (nx < 0 || nx >= FAR_GRID_SIZE) continue;
+                        float ny = farRawY[nRow + nx];
+                        if (ny > INVALID_Y + 1.0F && (cy - ny) >= 4.0F) {
+                            lowerCnt++;
+                            lowerSum += ny;
+                        }
+                    }
+                }
+                despikedY[idx] = (lowerCnt >= 4) ? (lowerSum / lowerCnt) : cy;
+            }
+        }
+
+        // Pass 2: Smooth terrain heights, biome colors/alpha, and suppress sheer vertical cliff faces
+        // (max cardinal deltaY >= 9 blocks across 8 blocks) so bilinear height interpolation never forms curtains
+        boolean any = false;
+        for (int gz = 0; gz < FAR_GRID_SIZE; gz++) {
+            int row = gz * FAR_GRID_SIZE;
+            for (int gx = 0; gx < FAR_GRID_SIZE; gx++) {
+                int idx = row + gx;
+                float cy = despikedY[idx];
+                if (cy <= INVALID_Y + 1.0F) {
+                    farSmoothY[idx] = INVALID_Y;
+                    farSmoothAlpha[idx] = 0.0F;
+                    continue;
+                }
+                farRawAlpha[idx] = computeProfileAlpha(farCellProfile[idx]);
+
+                float sumY = cy * 2.0F;
+                float wY = 2.0F;
+                float maxCardinalDelta = 0.0F;
+                float sumA = 0.0F, totalW = 0.0F;
+                float sumR = 0.0F, sumG = 0.0F, sumB = 0.0F, sumL2 = 0.0F, colorW = 0.0F;
+
+                for (int dz = -1; dz <= 1; dz++) {
+                    int nz = gz + dz;
+                    if (nz < 0 || nz >= FAR_GRID_SIZE) continue;
+                    int nRow = nz * FAR_GRID_SIZE;
+                    for (int dx = -1; dx <= 1; dx++) {
+                        int nx = gx + dx;
+                        if (nx < 0 || nx >= FAR_GRID_SIZE) continue;
+                        int nIdx = nRow + nx;
+                        float ny = despikedY[nIdx];
+                        if (ny <= INVALID_Y + 1.0F) continue;
+
+                        float deltaY = Math.abs(ny - cy);
+                        if ((dx == 0) != (dz == 0) && deltaY > maxCardinalDelta) {
+                            maxCardinalDelta = deltaY;
+                        }
+                        if ((dx != 0 || dz != 0) && deltaY <= 5.0F) {
+                            float hw = (dx != 0 && dz != 0) ? 0.65F : 1.0F;
+                            sumY += ny * hw;
+                            wY += hw;
+                        }
+
+                        float w = (dx == 0 && dz == 0) ? 2.0F : ((dx != 0 && dz != 0) ? 0.65F : 1.0F);
+                        float a = farRawAlpha[nIdx];
+                        sumA += a * w;
+                        totalW += w;
+                        if (a > 0.001F) {
+                            float cw = a * w;
+                            sumR += farRawR[nIdx] * cw;
+                            sumG += farRawG[nIdx] * cw;
+                            sumB += farRawB[nIdx] * cw;
+                            sumL2 += farRawLayer2[nIdx] * cw;
+                            colorW += cw;
+                        }
+                    }
+                }
+
+                farSmoothY[idx] = sumY / wY;
+                float cliffT = 1.0F - Mth.clamp((maxCardinalDelta - 4.5F) / 5.0F, 0.0F, 1.0F);
+                float cliffFade = cliffT * cliffT * (3.0F - 2.0F * cliffT);
+                float avgA = (totalW > 0.0F ? (sumA / totalW) : 0.0F) * cliffFade;
+                farSmoothAlpha[idx] = avgA;
+                if (colorW > 0.0001F) {
+                    farSmoothR[idx] = sumR / colorW;
+                    farSmoothG[idx] = sumG / colorW;
+                    farSmoothB[idx] = sumB / colorW;
+                    farSmoothLayer2[idx] = sumL2 / colorW;
+                } else {
+                    farSmoothR[idx] = farRawR[idx];
+                    farSmoothG[idx] = farRawG[idx];
+                    farSmoothB[idx] = farRawB[idx];
+                    farSmoothLayer2[idx] = farRawLayer2[idx];
+                }
+                if (avgA > 0.004F) {
+                    any = true;
+                }
+            }
+        }
+        this.hasAnyActiveFarSurfaceHaze = any;
     }
 
     /**
@@ -889,11 +1315,12 @@ public final class GroundHazeGrid {
             int bandBottom = Math.max(minY, anchorCamY - 28);
             int airStart = Integer.MIN_VALUE;
 
-            // Find open passable air inside the camera's vertical band (handles roofs/bridges/floating islands)
+            // Find open passable air (or tree trunk/canopy) inside the camera's vertical band
             for (int cy = bandTop; cy >= Math.max(minY, anchorCamY - 6); cy--) {
                 scratchPos.set(wx, cy, wz);
                 BlockState st = level.getBlockState(scratchPos);
-                if (st.getFluidState().isEmpty() && getSolidFloorTopOffset(level, scratchPos, st) < 0.0F) {
+                if (st.getFluidState().isEmpty()
+                        && (getSolidFloorTopOffset(level, scratchPos, st) < 0.0F || isSurfaceTreeOrCanopyBlock(st))) {
                     airStart = cy;
                     break;
                 }
@@ -910,7 +1337,7 @@ public final class GroundHazeGrid {
                     if (topOffset < 0.0F) {
                         continue;
                     }
-                    if (state.is(BlockTags.LOGS) && isFloatingCanopyLog(level, wx, cy, wz)) {
+                    if (isSurfaceTreeOrCanopyBlock(state)) {
                         continue;
                     }
                     return cy + topOffset;
@@ -921,7 +1348,7 @@ public final class GroundHazeGrid {
             // If the entire camera band is solid rock, this column is a real mountain/cliff wall -> fall through to topY
         }
 
-        int minScan = Math.max(minY, topY - 56);
+        int minScan = Math.max(minY, topY - 72);
         for (int cy = topY; cy >= minScan; cy--) {
             scratchPos.set(wx, cy, wz);
             BlockState state = level.getBlockState(scratchPos);
@@ -932,13 +1359,22 @@ public final class GroundHazeGrid {
             if (topOffset < 0.0F) {
                 continue;
             }
-            // Skip floating tree branches/canopy logs that have air or leaves within 3 blocks underneath
-            if (state.is(BlockTags.LOGS) && isFloatingCanopyLog(level, wx, cy, wz)) {
+            // Skip tree trunks, branches, and giant mushroom blocks so natural biome mist stays on true ground
+            if (isSurfaceTreeOrCanopyBlock(state)) {
                 continue;
             }
             return cy + topOffset;
         }
         return INVALID_Y;
+    }
+
+    private static boolean isSurfaceTreeOrCanopyBlock(BlockState state) {
+        return state.is(BlockTags.LOGS)
+                || state.is(BlockTags.WART_BLOCKS)
+                || state.is(Blocks.MUSHROOM_STEM)
+                || state.is(Blocks.BROWN_MUSHROOM_BLOCK)
+                || state.is(Blocks.RED_MUSHROOM_BLOCK)
+                || state.is(Blocks.SHROOMLIGHT);
     }
 
     private boolean isFloatingCanopyLog(ClientLevel level, int wx, int cy, int wz) {
@@ -1146,8 +1582,44 @@ public final class GroundHazeGrid {
         }
 
         // Distant Horizons / far-voxel persistence: retain already-built patches whose vanilla chunk unloaded
-        // (chunk == null) so fog keeps rendering seamlessly over Distant Horizons LOD terrain beyond vanilla
-        // render distance, while broken blocks inside loaded chunks still disappear immediately!
+        // (chunk == null) so Normal, Dense & 3D Volume fog all keep rendering seamlessly over Distant Horizons
+        // LOD terrain out to 480 blocks, while broken blocks inside loaded chunks still disappear immediately!
+        int prevFarLocalCount = activeFarLocalPatches.size();
+        long prevFarLocalChecksum = 0L;
+        for (int i = 0; i < prevFarLocalCount; i++) {
+            prevFarLocalChecksum = prevFarLocalChecksum * 31L + activeFarLocalPatches.get(i).sourcePos.asLong();
+        }
+        activeFarLocalPatches.clear();
+
+        int prevFarVolCount = activeFarVolumePatches.size();
+        long prevFarVolChecksum = 0L;
+        for (int i = 0; i < prevFarVolCount; i++) {
+            prevFarVolChecksum = prevFarVolChecksum * 31L + activeFarVolumePatches.get(i).sourcePos.asLong();
+        }
+        activeFarVolumePatches.clear();
+
+        double farMaxDistSq = (double) FAR_PATCH_MAX_RADIUS * FAR_PATCH_MAX_RADIUS;
+        double farInnerMinSq = 135.0 * 135.0; // patches past 135 blocks also stamp into the 512-block Far LOD map
+
+        for (int i = 0; i < activeLocalPatches.size(); i++) {
+            LocalFogPatch patch = activeLocalPatches.get(i);
+            BlockPos pos = patch.sourcePos;
+            double dx = pos.getX() + 0.5 - camX;
+            double dz = pos.getZ() + 0.5 - camZ;
+            if (dx * dx + dz * dz >= farInnerMinSq) {
+                activeFarLocalPatches.add(patch);
+            }
+        }
+        for (int i = 0; i < activeVolumePatches.size(); i++) {
+            VolumeFogPatch patch = activeVolumePatches.get(i);
+            BlockPos pos = patch.sourcePos;
+            double dx = pos.getX() + 0.5 - camX;
+            double dz = pos.getZ() + 0.5 - camZ;
+            if (dx * dx + dz * dz >= farInnerMinSq) {
+                activeFarVolumePatches.add(patch);
+            }
+        }
+
         for (Map.Entry<Long, LocalFogPatch> entry : localPatches.entrySet()) {
             if (scratchSeenLocalKeys.contains(entry.getKey())) {
                 continue;
@@ -1157,12 +1629,18 @@ public final class GroundHazeGrid {
             double dx = pos.getX() + 0.5 - camX;
             double dy = pos.getY() + 0.5 - camY;
             double dz = pos.getZ() + 0.5 - camZ;
-            if (dx * dx + dz * dz > maxDistSq || Math.abs(dy) > 220.0) {
+            double dSq = dx * dx + dz * dz;
+            if (dSq > farMaxDistSq || Math.abs(dy) > 260.0) {
                 continue;
             }
             if (level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) {
                 patch.lastSeenTick = tickCounter;
-                activeLocalPatches.add(patch);
+                if (dSq <= maxDistSq) {
+                    activeLocalPatches.add(patch);
+                }
+                if (dSq >= farInnerMinSq) {
+                    activeFarLocalPatches.add(patch);
+                }
             }
         }
         for (Map.Entry<Long, VolumeFogPatch> entry : volumePatches.entrySet()) {
@@ -1174,13 +1652,35 @@ public final class GroundHazeGrid {
             double dx = pos.getX() + 0.5 - camX;
             double dy = pos.getY() + 0.5 - camY;
             double dz = pos.getZ() + 0.5 - camZ;
-            if (dx * dx + dz * dz > maxDistSq || Math.abs(dy) > 220.0) {
+            double dSq = dx * dx + dz * dz;
+            if (dSq > farMaxDistSq || Math.abs(dy) > 260.0) {
                 continue;
             }
             if (level.getChunkSource().getChunkNow(pos.getX() >> 4, pos.getZ() >> 4) == null) {
                 patch.lastSeenTick = tickCounter;
-                activeVolumePatches.add(patch);
+                if (dSq <= maxDistSq) {
+                    activeVolumePatches.add(patch);
+                }
+                if (dSq >= farInnerMinSq) {
+                    activeFarVolumePatches.add(patch);
+                }
             }
+        }
+
+        long newFarLocalChecksum = 0L;
+        for (int i = 0; i < activeFarLocalPatches.size(); i++) {
+            newFarLocalChecksum = newFarLocalChecksum * 31L + activeFarLocalPatches.get(i).sourcePos.asLong();
+        }
+        if (activeFarLocalPatches.size() != prevFarLocalCount || newFarLocalChecksum != prevFarLocalChecksum) {
+            farLocalVersion++;
+        }
+
+        long newFarVolChecksum = 0L;
+        for (int i = 0; i < activeFarVolumePatches.size(); i++) {
+            newFarVolChecksum = newFarVolChecksum * 31L + activeFarVolumePatches.get(i).sourcePos.asLong();
+        }
+        if (activeFarVolumePatches.size() != prevFarVolCount || newFarVolChecksum != prevFarVolChecksum) {
+            farVolumeVersion++;
         }
 
         long newLocalChecksum = 0L;
@@ -1199,18 +1699,18 @@ public final class GroundHazeGrid {
             volumeRenderDirty = true;
         }
 
-        if (localPatches.size() > activeLocalPatches.size() + 48) {
+        if (localPatches.size() > activeLocalPatches.size() + activeFarLocalPatches.size() + 64) {
             Iterator<Map.Entry<Long, LocalFogPatch>> it = localPatches.entrySet().iterator();
             while (it.hasNext()) {
-                if (tickCounter - it.next().getValue().lastSeenTick > 240) {
+                if (tickCounter - it.next().getValue().lastSeenTick > 400) {
                     it.remove();
                 }
             }
         }
-        if (volumePatches.size() > activeVolumePatches.size() + 48) {
+        if (volumePatches.size() > activeVolumePatches.size() + activeFarVolumePatches.size() + 64) {
             Iterator<Map.Entry<Long, VolumeFogPatch>> it = volumePatches.entrySet().iterator();
             while (it.hasNext()) {
-                if (tickCounter - it.next().getValue().lastSeenTick > 240) {
+                if (tickCounter - it.next().getValue().lastSeenTick > 400) {
                     it.remove();
                 }
             }

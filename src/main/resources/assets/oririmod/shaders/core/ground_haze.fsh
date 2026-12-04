@@ -1,27 +1,39 @@
 #version 150
 
-uniform sampler2D Sampler0; // Seamless mipmapped 3-channel FBM cloud noise (R=banks, G=swirls, B=wisps)
-uniform sampler2D Sampler1; // Blitted exact-format 3D vanilla scene depth buffer
-uniform sampler2D Sampler2; // Ground 385x385 RGBA16F heightfield: R=floorY-mapBaseY, G=fogHeight, B=density, A=mask (-1=solidWall)
-uniform sampler2D Sampler3; // Ground 385x385 RGBA8 sRGB-lit color + dense sea-of-clouds weight in A (0=mist, 1=dense)
-uniform sampler2D Sampler4; // Volume 385x385 RGBA16F 3D room map: R=bottomY-volBaseY, G=height, B=density, A=mask (-1=solidWall)
-uniform sampler2D Sampler5; // Volume 385x385 RGBA8 sRGB-lit room fog color: RGB=color
-uniform sampler2D Sampler6; // Optional Distant Horizons 3D LOD depth buffer (when DH is installed & active)
+uniform sampler2D Sampler0;  // Seamless mipmapped 3-channel FBM cloud noise (R=banks, G=swirls, B=wisps)
+uniform sampler2D Sampler1;  // Blitted exact-format 3D vanilla scene depth buffer
+uniform sampler2D Sampler2;  // Near Ground 385x385 RGBA16F (1 block/texel): R=floorY-baseY, G=fogH, B=den, A=mask (-1=wall)
+uniform sampler2D Sampler3;  // Near Ground 385x385 RGBA8 sRGB color + denseFactor in A
+uniform sampler2D Sampler4;  // Near Volume 385x385 RGBA16F (1 block/texel): R=botY-baseY, G=height, B=den, A=mask (-1=wall)
+uniform sampler2D Sampler5;  // Near Volume 385x385 RGBA8 sRGB room fog color
+uniform sampler2D Sampler6;  // Optional Distant Horizons 3D LOD depth buffer (when DH is installed & active)
+uniform sampler2D Sampler7;  // Far Ground/Biome/Dense 129x129 RGBA16F (8 blocks/texel -> 512-block radius on DH!)
+uniform sampler2D Sampler8;  // Far Ground/Biome/Dense 129x129 RGBA8 sRGB color + denseFactor in A
+uniform sampler2D Sampler9;  // Far 3D Volume 129x129 RGBA16F (8 blocks/texel -> 512-block radius on DH!)
+uniform sampler2D Sampler10; // Far 3D Volume 129x129 RGBA8 sRGB room fog color
 
 uniform mat4 InvProjMat;
 uniform mat4 InvViewMat;
 uniform mat4 DhInvProjMat;
 uniform vec4 ColorModulator;
 uniform vec2 DepthBufferSize;
-uniform vec3 CamWorldPos;   // Wrapped mod 256 camera XZ + exact Y
-uniform vec3 MapRelOrigin;  // Ground map: (mapOriginX - camX, mapBaseY - camY, mapOriginZ - camZ)
-uniform vec3 VolRelOrigin;  // Volume map: (volOriginX - camX, volBaseY - camY, volOriginZ - camZ)
-uniform float MapSize;      // 385.0
-uniform vec2 FogYBounds;    // Camera-relative (minFogY - camY, maxFogTopY - camY) for ground/dense fog
-uniform vec2 VolYBounds;    // Camera-relative (minBottomY - camY, maxTopY - camY) for 3D volume fog
-uniform float HasGroundFog; // 1.0 if ground/dense/biome fog active, else 0.0
-uniform float HasVolumeFog; // 1.0 if 3D room/volume fog active, else 0.0
-uniform float HasDhDepth;   // 1.0 if Distant Horizons depth buffer is bound in Sampler6
+uniform vec3 CamWorldPos;     // Wrapped mod 256 camera XZ + exact Y
+uniform vec3 MapRelOrigin;    // Near ground map: (originX - camX, baseY - camY, originZ - camZ)
+uniform vec3 VolRelOrigin;    // Near volume map: (originX - camX, baseY - camY, originZ - camZ)
+uniform vec3 FarRelOrigin;    // Far ground/biome map (129x129 @ 8 blocks)
+uniform vec3 FarVolRelOrigin; // Far 3D volume map (129x129 @ 8 blocks)
+uniform float MapSize;        // 385.0
+uniform float FarMapSize;     // 129.0
+uniform float FarCellStep;    // 8.0
+uniform vec2 FogYBounds;      // Camera-relative (minFogY - camY, maxFogTopY - camY) near ground
+uniform vec2 VolYBounds;      // Camera-relative (minBotY - camY, maxTopY - camY) near volume
+uniform vec2 FarFogYBounds;   // Camera-relative Y bounds for far ground/biome/dense
+uniform vec2 FarVolYBounds;   // Camera-relative Y bounds for far 3D volume
+uniform float HasGroundFog;   // 1.0 if near ground/dense/biome fog active
+uniform float HasVolumeFog;   // 1.0 if near 3D volume fog active
+uniform float HasFarGround;   // 1.0 if far 512-block DH ground/biome/dense fog active
+uniform float HasFarVolume;   // 1.0 if far 512-block DH 3D volume fog active
+uniform float HasDhDepth;     // 1.0 if Distant Horizons depth buffer is bound in Sampler6
 uniform float FogTime;
 
 in vec2 vScreenUv;
@@ -29,11 +41,10 @@ in vec2 vScreenUv;
 out vec4 fragColor;
 
 // Evaluates seamless 3-octave domain-warped world-space mist density, macro swell & soft internal highlight.
-// Returns vec3(cloudMod, highlight, macroSwell).
 vec3 sampleMistField(vec2 worldXZ, float detailAmt, float mipLod) {
-    const float SCALE_1 = 12.0 / 256.0;    // 21.33-block billowing cloud banks
-    const float SCALE_2 = 19.0 / 256.0;    // 13.47-block counter-drifting swirls (coprime to 12)
-    const float SCALE_M =  4.0 / 256.0;    // 64.00-block macro atmospheric cloud swells
+    const float SCALE_1 = 12.0 / 256.0;
+    const float SCALE_2 = 19.0 / 256.0;
+    const float SCALE_M =  4.0 / 256.0;
 
     vec2 uv1 = worldXZ * SCALE_1 + vec2(FogTime * 0.011, FogTime * 0.0065);
     vec3 n1 = textureLod(Sampler0, uv1, mipLod).rgb;
@@ -74,18 +85,13 @@ vec2 sampleMistField3D(vec3 worldPos, float mipLod) {
     return vec2(cloudMod, highlight);
 }
 
-// Wall-aware normalized bilinear mask sampler using negative sentinel (-1.0) on solidWall texels:
-// - Foggy cells touching a 1-block-thick wall or 90-deg concave corner exclude wall texels from bilinear
-//   averaging & re-normalize floor weights -> 100% flush wall & corner hugging with ZERO dip/crease/gap!
-// - Dry cells on the opposite side of a 1-block-thick wall return 0.0 -> ZERO bleed through thin walls!
-// - Open radial/cliff borders (no wall in 2x2) preserve exact silky hardware bilinear interpolation!
+// Wall-aware normalized bilinear mask sampler using negative sentinel (-1.0) on solidWall texels.
 float sampleWallTightMask(sampler2D geoTex, float bilinearMask, vec2 posXZ, int maxTexel) {
     ivec2 cell = clamp(ivec2(floor(posXZ)), ivec2(0), ivec2(maxTexel));
     float selfMask = texelFetch(geoTex, cell, 0).a;
     if (selfMask < -0.5) {
         return 0.0;
     }
-    // Fast-path: deep open air or full interior away from any wall
     if (abs(bilinearMask) <= 0.002 && selfMask <= 0.003) {
         return 0.0;
     }
@@ -104,7 +110,6 @@ float sampleWallTightMask(sampler2D geoTex, float bilinearMask, vec2 posXZ, int 
     float m01 = texelFetch(geoTex, ivec2(b0.x, b1.y), 0).a;
     float m11 = texelFetch(geoTex, ivec2(b1.x, b1.y), 0).a;
 
-    // Dry cell (0.0) beside a solid wall (-1.0): block all bleed across 1-block-thick walls & corners
     if (selfMask <= 0.003) {
         if (m00 < -0.5 || m10 < -0.5 || m01 < -0.5 || m11 < -0.5) {
             return 0.0;
@@ -112,7 +117,6 @@ float sampleWallTightMask(sampler2D geoTex, float bilinearMask, vec2 posXZ, int 
         return clamp(bilinearMask, 0.0, 1.0);
     }
 
-    // Foggy cell: exclude solidWall (-1.0) texels and re-normalize floor weights
     float w00 = (m00 < -0.5) ? 0.0 : (1.0 - f.x) * (1.0 - f.y);
     float w10 = (m10 < -0.5) ? 0.0 : f.x * (1.0 - f.y);
     float w01 = (m01 < -0.5) ? 0.0 : (1.0 - f.x) * f.y;
@@ -124,16 +128,145 @@ float sampleWallTightMask(sampler2D geoTex, float bilinearMask, vec2 posXZ, int 
     return clamp((w00 * m00 + w10 * m10 + w01 * m01 + w11 * m11) / wSum, 0.0, 1.0);
 }
 
+// Helper: clip ray [tMin, tMax] against an axis-aligned box. Returns false if missed.
+bool intersectRayAABB(vec3 rayDir, vec2 minXZ, vec2 maxXZ, vec2 boundsY, inout float tMin, inout float tMax) {
+    if (abs(rayDir.y) > 1e-5) {
+        float invY = 1.0 / rayDir.y;
+        float t1 = boundsY.x * invY;
+        float t2 = boundsY.y * invY;
+        tMin = max(tMin, min(t1, t2));
+        tMax = min(tMax, max(t1, t2));
+    } else if (0.0 < boundsY.x || 0.0 > boundsY.y) {
+        return false;
+    }
+    if (abs(rayDir.x) > 1e-5) {
+        float invX = 1.0 / rayDir.x;
+        float t1 = minXZ.x * invX;
+        float t2 = maxXZ.x * invX;
+        tMin = max(tMin, min(t1, t2));
+        tMax = min(tMax, max(t1, t2));
+    } else if (0.0 < minXZ.x || 0.0 > maxXZ.x) {
+        return false;
+    }
+    if (abs(rayDir.z) > 1e-5) {
+        float invZ = 1.0 / rayDir.z;
+        float t1 = minXZ.y * invZ;
+        float t2 = maxXZ.y * invZ;
+        tMin = max(tMin, min(t1, t2));
+        tMax = min(tMax, max(t1, t2));
+    } else if (0.0 < minXZ.y || 0.0 > maxXZ.y) {
+        return false;
+    }
+    return tMax > tMin + 0.005;
+}
+
+// Evaluates a single ground/dense/biome fog contribution at pRel. Returns vec4(rgb * tau, tau).
+vec4 evalGroundFogSample(
+        vec4 geo, vec4 gColSample, float localMask, float mapBaseRelY,
+        vec3 pRel, float t, float stepLen, float detailAmt, float fogTravel,
+        inout float maxDenseHit) {
+    if (localMask <= 0.003) {
+        return vec4(0.0);
+    }
+    float floorRelY = geo.r + mapBaseRelY;
+    float fogH = max(geo.g, 0.45);
+    float h = pRel.y - floorRelY;
+    float denseFactor = gColSample.a;
+
+    float fluidEdge = smoothstep(0.0, 0.85, localMask);
+    float slumpedH = fogH * mix(1.0, mix(0.65, 1.0, fluidEdge), denseFactor);
+    float maxH = slumpedH + denseFactor * 2.2 * fluidEdge;
+    if (h >= maxH || h < -0.55) {
+        return vec4(0.0);
+    }
+
+    float mipLod = clamp(log2(max(1.0, t * 0.10)) + (1.0 - detailAmt) * 2.2, 0.0, 5.0);
+    vec3 mistInfo = sampleMistField(CamWorldPos.xz + pRel.xz, mix(detailAmt, 1.0, denseFactor * 0.65), mipLod);
+
+    float topWave = denseFactor * fluidEdge * (mistInfo.z - 0.5) * min(3.2, slumpedH * 0.24);
+    float effTop = max(0.45, slumpedH + topWave);
+    if (h >= effTop) {
+        return vec4(0.0);
+    }
+
+    float u = clamp(1.0 - max(h, 0.0) / effTop, 0.0, 1.0);
+    float mistVert = u * u;
+    float denseVert = smoothstep(0.0, 0.36, u);
+    float vertProfile = mix(mistVert, denseVert, denseFactor);
+    float localDen = geo.b;
+    if (vertProfile * localDen <= 0.002) {
+        return vec4(0.0);
+    }
+
+    float crestLit = mix(1.07, 0.80, smoothstep(0.10, 0.88, u));
+    float swellShade = mix(0.88, 1.08, mistInfo.z);
+    vec3 denseTint = vec3(
+            mix(0.95, 1.02, 1.0 - u),
+            mix(0.97, 1.02, 1.0 - u),
+            mix(1.03, 1.00, 1.0 - u));
+    vec3 gCol = gColSample.rgb * mix(
+            vec3(mistInfo.y),
+            denseTint * (crestLit * swellShade),
+            denseFactor);
+
+    float nearClear = mix(1.0, smoothstep(0.45, 2.8, t), denseFactor);
+    float dampRate = mix(0.12, 0.035, denseFactor);
+    float horizonDamp = 1.0 / (1.0 + fogTravel * dampRate);
+
+    float mistSigma = localDen * (1.15 + 0.45 * localDen);
+    float denseSigma = localDen * (1.40 + 0.90 * localDen);
+    float sigma = mix(mistSigma, denseSigma, denseFactor);
+
+    float shapedMask = mix(localMask, localMask * sqrt(localMask), denseFactor);
+    float cloudDensityMod = mix(mistInfo.x, mix(0.82, 1.28, mistInfo.z), denseFactor);
+    float gTau = stepLen * vertProfile * shapedMask * nearClear * cloudDensityMod * sigma * horizonDamp;
+
+    maxDenseHit = max(maxDenseHit, denseFactor * shapedMask);
+    return vec4(gCol * gTau, gTau);
+}
+
+// Evaluates a single 3D floating/room volume fog contribution at pRel. Returns vec4(rgb * tau, tau).
+vec4 evalVolumeFogSample(
+        vec4 vGeo, vec3 vColRaw, float vMask, float volBaseRelY,
+        vec3 pRel, float t, float stepLen, float fogTravel) {
+    if (vMask <= 0.003) {
+        return vec4(0.0);
+    }
+    float vBotRelY = vGeo.r + volBaseRelY;
+    float vHeight = max(vGeo.g, 0.5);
+    float hFromBot = pRel.y - vBotRelY;
+    float hFromTop = vHeight - hFromBot;
+    if (hFromBot <= 0.0 || hFromTop <= 0.0) {
+        return vec4(0.0);
+    }
+    float feather = min(1.8, vHeight * 0.32);
+    float vertFeather = smoothstep(0.0, feather, hFromBot) * smoothstep(0.0, feather, hFromTop);
+    float vDen = vGeo.b;
+    if (vertFeather * vDen <= 0.002) {
+        return vec4(0.0);
+    }
+    float nearClear = smoothstep(0.55, 3.0, t);
+    float mipLod = clamp(log2(max(1.0, t * 0.09)), 0.0, 4.5);
+    vec2 mist3D = sampleMistField3D(CamWorldPos + pRel, mipLod);
+    vec3 vCol = vColRaw * mist3D.y;
+    float roomDamp = 1.0 / (1.0 + fogTravel * 0.025);
+    float sigmaVol = vDen * (0.145 + 0.075 * vDen);
+    float vTau = stepLen * vertFeather * vMask * nearClear * mist3D.x * sigmaVol * roomDamp;
+    return vec4(vCol * vTau, vTau);
+}
+
 void main() {
     bool useGround = (HasGroundFog > 0.5);
     bool useVolume = (HasVolumeFog > 0.5);
-    if (!useGround && !useVolume) {
+    bool useFarGround = (HasFarGround > 0.5);
+    bool useFarVolume = (HasFarVolume > 0.5);
+    if (!useGround && !useVolume && !useFarGround && !useFarVolume) {
         discard;
     }
 
     vec2 screenUV = clamp(gl_FragCoord.xy / max(DepthBufferSize, vec2(1.0)), vec2(0.0005), vec2(0.9995));
 
-    // 1. Reconstruct exact camera-relative 3D ray and scene hit distance from vanilla depth (+ Distant Horizons LOD depth!)
+    // 1. Reconstruct exact camera-relative 3D ray and scene hit distance (vanilla depth + Distant Horizons LOD depth!)
     float sceneDepth = textureLod(Sampler1, screenUV, 0.0).r;
     vec4 clipPos = vec4(screenUV * 2.0 - 1.0, sceneDepth * 2.0 - 1.0, 1.0);
     vec4 viewH = InvProjMat * clipPos;
@@ -145,161 +278,226 @@ void main() {
         discard;
     }
     vec3 rayDir = sceneRelWorld / rawDist;
-    float tScene = (sceneDepth >= 0.99999) ? 215.0 : min(rawDist, 215.0);
+    bool hitSolidSurface = (sceneDepth < 0.99999);
+    float tScene = hitSolidSurface ? min(rawDist, 490.0) : 490.0;
 
-    // Beyond vanilla render distance: fall through seamlessly to Distant Horizons' exact 3D LOD depth buffer!
-    if (sceneDepth >= 0.99999 && HasDhDepth > 0.5) {
+    // Beyond vanilla render distance: read Distant Horizons' exact 3D LOD depth buffer up to 490 blocks!
+    if (!hitSolidSurface && HasDhDepth > 0.5) {
         float dhDepth = textureLod(Sampler6, screenUV, 0.0).r;
         if (dhDepth > 0.0001 && dhDepth < 0.99999) {
             vec4 dhClip = vec4(screenUV * 2.0 - 1.0, dhDepth * 2.0 - 1.0, 1.0);
             vec4 dhViewH = DhInvProjMat * dhClip;
             vec3 dhViewPos = dhViewH.xyz / max(abs(dhViewH.w), 1e-6);
             float dhDist = length(dhViewPos);
-            tScene = min(dhDist, 215.0);
+            tScene = min(dhDist, 490.0);
+            hitSolidSurface = (dhDist < 488.0);
         }
     }
 
-    // 2. Analytic ray-AABB clipping against the union of active fog layers
-    float unionMinY = useGround ? (useVolume ? min(FogYBounds.x, VolYBounds.x) : FogYBounds.x) : VolYBounds.x;
-    float unionMaxY = useGround ? (useVolume ? max(FogYBounds.y, VolYBounds.y) : FogYBounds.y) : VolYBounds.y;
-
-    vec2 boxMinXZ = useGround ? (useVolume ? min(MapRelOrigin.xz, VolRelOrigin.xz) : MapRelOrigin.xz) : VolRelOrigin.xz;
-    vec2 boxMaxXZ = useGround ? (useVolume ? max(MapRelOrigin.xz, VolRelOrigin.xz) : MapRelOrigin.xz) : VolRelOrigin.xz;
-    boxMaxXZ += vec2(MapSize);
-
-    float tMin = 0.0;
-    float tMax = tScene;
-
-    if (abs(rayDir.y) > 1e-5) {
-        float invY = 1.0 / rayDir.y;
-        float t1 = unionMinY * invY;
-        float t2 = unionMaxY * invY;
-        tMin = max(tMin, min(t1, t2));
-        tMax = min(tMax, max(t1, t2));
-    } else if (0.0 < unionMinY || 0.0 > unionMaxY) {
-        discard;
-    }
-
-    if (abs(rayDir.x) > 1e-5) {
-        float invX = 1.0 / rayDir.x;
-        float t1 = boxMinXZ.x * invX;
-        float t2 = boxMaxXZ.x * invX;
-        tMin = max(tMin, min(t1, t2));
-        tMax = min(tMax, max(t1, t2));
-    } else if (0.0 < boxMinXZ.x || 0.0 > boxMaxXZ.x) {
-        discard;
-    }
-    if (abs(rayDir.z) > 1e-5) {
-        float invZ = 1.0 / rayDir.z;
-        float t1 = boxMinXZ.y * invZ;
-        float t2 = boxMaxXZ.y * invZ;
-        tMin = max(tMin, min(t1, t2));
-        tMax = min(tMax, max(t1, t2));
-    } else if (0.0 < boxMinXZ.y || 0.0 > boxMaxXZ.y) {
-        discard;
-    }
-
-    float marchSpan = tMax - tMin;
-    if (marchSpan <= 0.005) {
-        discard;
-    }
-
-    // Interleaved Gradient Noise per-pixel jitter eliminates step banding completely with zero flicker
     float jitter = fract(52.9829189 * fract(dot(gl_FragCoord.xy, vec2(0.06711056, 0.00583715))));
-
-    // Progressive power-spaced raymarch across the FULL [tMin, tMax] span (up to 215 blocks, covering
-    // both near corridors AND distant dungeons / Distant Horizons LODs from ANY camera elevation!).
-    int steps = (marchSpan < 8.0) ? 10 : ((marchSpan < 48.0) ? 18 : 28);
-    float invSteps = 1.0 / float(steps);
-    float power = mix(1.0, 1.85, smoothstep(24.0, 160.0, marchSpan));
-    float invMapSize = 1.0 / MapSize;
-    int maxTexel = int(MapSize) - 1;
     float detailAmt = smoothstep(0.05, 0.30, abs(rayDir.y));
 
     vec3 accumColor = vec3(0.0);
     float transmittance = 1.0;
     float maxDenseHit = 0.0;
     float fogTravel = 0.0;
+    float invMapSize = 1.0 / MapSize;
+    int maxTexel = int(MapSize) - 1;
 
-    float prevFrac = 0.0;
-    for (int i = 0; i < 28; i++) {
-        if (i >= steps) break;
-        float nextFrac = pow(float(i + 1) * invSteps, power);
-        float fracSpan = nextFrac - prevFrac;
-        float stepLen = marchSpan * fracSpan;
-        float t = tMin + marchSpan * (prevFrac + jitter * fracSpan);
-        prevFrac = nextFrac;
-        vec3 pRel = rayDir * t;
+    // 2. PASS A: Crisp Near/Mid-Range Raymarch (385x385 @ 1 block -> 192-block radius: Ground, Dense, Near Biome & 3D Volume)
+    if (useGround || useVolume) {
+        float unionMinY = useGround ? (useVolume ? min(FogYBounds.x, VolYBounds.x) : FogYBounds.x) : VolYBounds.x;
+        float unionMaxY = useGround ? (useVolume ? max(FogYBounds.y, VolYBounds.y) : FogYBounds.y) : VolYBounds.y;
+        vec2 boxMinXZ = useGround ? (useVolume ? min(MapRelOrigin.xz, VolRelOrigin.xz) : MapRelOrigin.xz) : VolRelOrigin.xz;
+        vec2 boxMaxXZ = (useGround ? (useVolume ? max(MapRelOrigin.xz, VolRelOrigin.xz) : MapRelOrigin.xz) : VolRelOrigin.xz) + vec2(MapSize);
 
-        float totalStepTau = 0.0;
-        vec3 weightedCol = vec3(0.0);
-        bool hitFog = false;
+        float tMin = 0.0;
+        float tMax = min(tScene, 215.0);
+        if (intersectRayAABB(rayDir, boxMinXZ, boxMaxXZ, vec2(unionMinY, unionMaxY), tMin, tMax)) {
+            float marchSpan = tMax - tMin;
+            int steps = (marchSpan < 8.0) ? 10 : ((marchSpan < 48.0) ? 18 : 28);
+            float invSteps = 1.0 / float(steps);
+            float power = mix(1.0, 1.85, smoothstep(24.0, 160.0, marchSpan));
 
-        // ── Layer A: Ground-hugging mist & Dense Sea-of-Clouds ──
-        if (useGround && pRel.y >= FogYBounds.x && pRel.y <= FogYBounds.y) {
-            vec2 localPosXZ = pRel.xz - MapRelOrigin.xz;
-            vec2 mapUV = localPosXZ * invMapSize;
-            if (mapUV.x > 0.001 && mapUV.x < 0.999 && mapUV.y > 0.001 && mapUV.y < 0.999) {
-                vec4 geo = textureLod(Sampler2, mapUV, 0.0);
-                float localMask = sampleWallTightMask(Sampler2, geo.a, localPosXZ, maxTexel);
+            float prevFrac = 0.0;
+            for (int i = 0; i < 28; i++) {
+                if (i >= steps) break;
+                float nextFrac = pow(float(i + 1) * invSteps, power);
+                float fracSpan = nextFrac - prevFrac;
+                float stepLen = marchSpan * fracSpan;
+                float t = tMin + marchSpan * (prevFrac + jitter * fracSpan);
+                prevFrac = nextFrac;
+                vec3 pRel = rayDir * t;
 
-                if (localMask > 0.003) {
-                    float floorRelY = geo.r + MapRelOrigin.y;
-                    float fogH = max(geo.g, 0.45);
-                    float h = pRel.y - floorRelY;
-                    vec4 gColSample = textureLod(Sampler3, mapUV, 0.0);
-                    float denseFactor = gColSample.a;
+                float totalStepTau = 0.0;
+                vec3 weightedCol = vec3(0.0);
 
-                    // Gravity-fluid edge slump: fogH already carries the fluid-basin gravity curve from CPU;
-                    // gently damp cloud-crest waves to zero along shallow shorelines and outer slumped toes
-                    float fluidEdge = smoothstep(0.0, 0.85, localMask);
-                    float slumpedH = fogH * mix(1.0, mix(0.65, 1.0, fluidEdge), denseFactor);
+                if (useGround && pRel.y >= FogYBounds.x && pRel.y <= FogYBounds.y) {
+                    vec2 localPosXZ = pRel.xz - MapRelOrigin.xz;
+                    vec2 mapUV = localPosXZ * invMapSize;
+                    if (mapUV.x > 0.001 && mapUV.x < 0.999 && mapUV.y > 0.001 && mapUV.y < 0.999) {
+                        vec4 geo = textureLod(Sampler2, mapUV, 0.0);
+                        float localMask = sampleWallTightMask(Sampler2, geo.a, localPosXZ, maxTexel);
+                        if (localMask > 0.003) {
+                            vec4 gColSample = textureLod(Sampler3, mapUV, 0.0);
+                            vec4 res = evalGroundFogSample(geo, gColSample, localMask, MapRelOrigin.y,
+                                    pRel, t, stepLen, detailAmt, fogTravel, maxDenseHit);
+                            totalStepTau += res.a;
+                            weightedCol += res.rgb;
+                        }
+                    }
+                }
 
-                    float maxH = slumpedH + denseFactor * 2.2 * fluidEdge;
-                    if (h < maxH && h >= -0.45) {
-                        float mipLod = clamp(log2(max(1.0, t * 0.10)) + (1.0 - detailAmt) * 2.2, 0.0, 5.0);
-                        vec3 mistInfo = sampleMistField(CamWorldPos.xz + pRel.xz, mix(detailAmt, 1.0, denseFactor * 0.65), mipLod);
+                if (useVolume && pRel.y >= VolYBounds.x && pRel.y <= VolYBounds.y) {
+                    vec2 volPosXZ = pRel.xz - VolRelOrigin.xz;
+                    vec2 volUV = volPosXZ * invMapSize;
+                    if (volUV.x > 0.001 && volUV.x < 0.999 && volUV.y > 0.001 && volUV.y < 0.999) {
+                        vec4 vGeo = textureLod(Sampler4, volUV, 0.0);
+                        float vMask = sampleWallTightMask(Sampler4, vGeo.a, volPosXZ, maxTexel);
+                        if (vMask > 0.003) {
+                            vec3 vColRaw = textureLod(Sampler5, volUV, 0.0).rgb;
+                            vec4 res = evalVolumeFogSample(vGeo, vColRaw, vMask, VolRelOrigin.y,
+                                    pRel, t, stepLen, fogTravel);
+                            totalStepTau += res.a;
+                            weightedCol += res.rgb;
+                        }
+                    }
+                }
 
-                        float topWave = denseFactor * fluidEdge * (mistInfo.z - 0.5) * min(3.2, slumpedH * 0.24);
-                        float effTop = max(0.45, slumpedH + topWave);
+                if (totalStepTau > 0.0005) {
+                    fogTravel += stepLen;
+                    float stepAlpha = 1.0 - exp(-totalStepTau);
+                    vec3 stepCol = weightedCol / totalStepTau;
+                    accumColor += transmittance * stepAlpha * stepCol;
+                    transmittance *= (1.0 - stepAlpha);
+                    float minTrans = mix(0.20, 0.025, maxDenseHit);
+                    if (transmittance < minTrans) {
+                        break;
+                    }
+                }
+            }
 
-                        if (h < effTop) {
-                            float u = clamp(1.0 - max(h, 0.0) / effTop, 0.0, 1.0);
-                            float mistVert = u * u;
-                            float denseVert = smoothstep(0.0, 0.36, u);
-                            float vertProfile = mix(mistVert, denseVert, denseFactor);
-                            float localDen = geo.b;
+            // Downward-only surface-grazing endpoint guard for thin 2.2-block near ground mist:
+            // ONLY activates on downward-sloping rays (rayDir.y < -0.08) piercing a distant floor/lake so
+            // horizontal rays hitting vertical tree trunks/walls NEVER get artificial horizontal bands!
+            float nearDownFactor = smoothstep(-0.08, -0.25, rayDir.y);
+            if (useGround && hitSolidSurface && nearDownFactor > 0.005 && tScene <= 198.0 && transmittance > 0.25 && fogTravel < 2.4) {
+                vec3 pHit = rayDir * max(0.2, tScene - 0.35);
+                if (pHit.y >= FogYBounds.x && pHit.y <= FogYBounds.y) {
+                    vec2 localPosXZ = pHit.xz - MapRelOrigin.xz;
+                    vec2 mapUV = localPosXZ * invMapSize;
+                    if (mapUV.x > 0.001 && mapUV.x < 0.999 && mapUV.y > 0.001 && mapUV.y < 0.999) {
+                        vec4 geo = textureLod(Sampler2, mapUV, 0.0);
+                        float localMask = sampleWallTightMask(Sampler2, geo.a, localPosXZ, maxTexel);
+                        if (localMask > 0.003) {
+                            float floorRelY = geo.r + MapRelOrigin.y;
+                            float fogH = max(geo.g, 0.45);
+                            float hHit = pHit.y - floorRelY;
+                            if (hHit >= -0.45 && hHit < fogH) {
+                                float chordLen = clamp((fogH - max(0.0, hHit)) / max(-rayDir.y, 0.16), 0.4, 12.0);
+                                float missingWeight = smoothstep(2.4, 0.0, fogTravel) * nearDownFactor;
+                                float missingLen = max(0.0, chordLen - fogTravel) * missingWeight;
+                                if (missingLen > 0.1) {
+                                    vec4 gColSample = textureLod(Sampler3, mapUV, 0.0);
+                                    vec4 res = evalGroundFogSample(geo, gColSample, localMask, MapRelOrigin.y,
+                                            pHit, tScene, missingLen, detailAmt, fogTravel, maxDenseHit);
+                                    if (res.a > 0.0005) {
+                                        float stepAlpha = 1.0 - exp(-res.a);
+                                        accumColor += transmittance * stepAlpha * (res.rgb / res.a);
+                                        transmittance *= (1.0 - stepAlpha);
+                                        fogTravel += missingLen;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
-                            if (vertProfile * localDen > 0.002) {
-                                float crestLit = mix(1.07, 0.80, smoothstep(0.10, 0.88, u));
-                                float swellShade = mix(0.88, 1.08, mistInfo.z);
-                                vec3 denseTint = vec3(
-                                        mix(0.95, 1.02, 1.0 - u),
-                                        mix(0.97, 1.02, 1.0 - u),
-                                        mix(1.03, 1.00, 1.0 - u));
-                                vec3 gCol = gColSample.rgb * mix(
-                                        vec3(mistInfo.y),
-                                        denseTint * (crestLit * swellShade),
-                                        denseFactor);
+    // 3. PASS B: Far-Horizon Distant Horizons LOD Pass (129x129 @ 8 blocks -> 512-block radius!)
+    //    Covers Distant Horizons biome ground haze (Elderwoods, Beach, Swamp, Valley, Plains) AND
+    //    cached far Normal FogSource, Dense FogSource, and 3D Volume FogSource out to ~480 blocks!
+    float minTransFinal = mix(0.20, 0.025, maxDenseHit);
+    if ((useFarGround || useFarVolume) && transmittance > minTransFinal && tScene > 18.0) {
+        float farSpanWorld = FarMapSize * FarCellStep;
+        float invFarWorld = 1.0 / farSpanWorld;
 
-                                float nearClear = mix(1.0, smoothstep(0.45, 2.8, t), denseFactor);
-                                float dampRate = mix(0.14, 0.035, denseFactor);
-                                float horizonDamp = 1.0 / (1.0 + fogTravel * dampRate);
+        // 3a. Far Ground / Biome / Dense LOD raymarch + analytic terrain-hit integration
+        if (useFarGround) {
+            float tFMin = 18.0;
+            float tFMax = tScene;
+            if (intersectRayAABB(rayDir, FarRelOrigin.xz, FarRelOrigin.xz + vec2(farSpanWorld), FarFogYBounds, tFMin, tFMax)) {
+                float farSpan = tFMax - tFMin;
+                int fSteps = (farSpan < 40.0) ? 8 : 14;
+                float invFSteps = 1.0 / float(fSteps);
+                float fPower = mix(1.0, 1.55, smoothstep(40.0, 260.0, farSpan));
+                float farFogTravel = 0.0;
 
-                                // Smooth zero-at-boundary optical extinction (no hard cutoff floor at edges!)
-                                float mistSigma = localDen * (1.15 + 0.45 * localDen);
-                                float denseSigma = localDen * (1.40 + 0.90 * localDen);
-                                float sigma = mix(mistSigma, denseSigma, denseFactor);
+                float prevF = 0.0;
+                for (int i = 0; i < 14; i++) {
+                    if (i >= fSteps) break;
+                    float nextF = pow(float(i + 1) * invFSteps, fPower);
+                    float fFrac = nextF - prevF;
+                    float stepLen = farSpan * fFrac;
+                    float t = tFMin + farSpan * (prevF + jitter * fFrac);
+                    prevF = nextF;
+                    vec3 pRel = rayDir * t;
 
-                                // Feather the gravity-slumped vapor toe softly into the ground
-                                float shapedMask = mix(localMask, localMask * sqrt(localMask), denseFactor);
-                                float cloudDensityMod = mix(mistInfo.x, mix(0.82, 1.28, mistInfo.z), denseFactor);
-                                float gTau = stepLen * vertProfile * shapedMask * nearClear * cloudDensityMod * sigma * horizonDamp;
+                    if (pRel.y >= FarFogYBounds.x && pRel.y <= FarFogYBounds.y) {
+                        vec2 farUV = (pRel.xz - FarRelOrigin.xz) * invFarWorld;
+                        if (farUV.x > 0.004 && farUV.x < 0.996 && farUV.y > 0.004 && farUV.y < 0.996) {
+                            vec4 fGeo = textureLod(Sampler7, farUV, 0.0);
+                            float fMask = clamp(fGeo.a, 0.0, 1.0);
+                            if (fMask > 0.003) {
+                                vec4 fColSample = textureLod(Sampler8, farUV, 0.0);
+                                vec4 res = evalGroundFogSample(fGeo, fColSample, fMask, FarRelOrigin.y,
+                                        pRel, t, stepLen, detailAmt * 0.5, fogTravel + farFogTravel, maxDenseHit);
+                                if (res.a > 0.0005) {
+                                    farFogTravel += stepLen;
+                                    float stepAlpha = 1.0 - exp(-res.a);
+                                    accumColor += transmittance * stepAlpha * (res.rgb / res.a);
+                                    transmittance *= (1.0 - stepAlpha);
+                                    if (transmittance < mix(0.20, 0.025, maxDenseHit)) {
+                                        break;
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
 
-                                totalStepTau += gTau;
-                                weightedCol += gCol * gTau;
-                                maxDenseHit = max(maxDenseHit, denseFactor * shapedMask);
-                                hitFog = true;
+                // Downward-only surface-grazing analytic integration at Distant Horizons terrain hit:
+                // Only activates on downward-sloping rays (rayDir.y < -0.08) and evaluates at exact pHit.y
+                // so vertical tree trunks & walls stay 100% stripe-free while distant lakes/valleys stay smooth!
+                float farDownFactor = smoothstep(-0.08, -0.25, rayDir.y);
+                if (hitSolidSurface && farDownFactor > 0.005 && transmittance > 0.22 && farFogTravel < 2.6) {
+                    vec3 pHit = rayDir * max(18.0, tScene - 0.5);
+                    if (pHit.y >= FarFogYBounds.x && pHit.y <= FarFogYBounds.y) {
+                        vec2 farUV = (pHit.xz - FarRelOrigin.xz) * invFarWorld;
+                        if (farUV.x > 0.004 && farUV.x < 0.996 && farUV.y > 0.004 && farUV.y < 0.996) {
+                            vec4 fGeo = textureLod(Sampler7, farUV, 0.0);
+                            float fMask = clamp(fGeo.a, 0.0, 1.0);
+                            if (fMask > 0.003) {
+                                float floorRelY = fGeo.r + FarRelOrigin.y;
+                                float fogH = max(fGeo.g, 0.5);
+                                float hHit = pHit.y - floorRelY;
+                                if (hHit >= -0.45 && hHit < fogH) {
+                                    float chordLen = clamp((fogH - max(0.0, hHit)) / max(-rayDir.y, 0.14), 0.5, 14.0);
+                                    float missingWeight = smoothstep(2.6, 0.0, farFogTravel) * farDownFactor;
+                                    float missingLen = max(0.0, chordLen - farFogTravel) * missingWeight;
+                                    if (missingLen > 0.1) {
+                                        vec4 fColSample = textureLod(Sampler8, farUV, 0.0);
+                                        vec4 res = evalGroundFogSample(fGeo, fColSample, fMask, FarRelOrigin.y,
+                                                pHit, tScene, missingLen, detailAmt * 0.4, fogTravel + farFogTravel, maxDenseHit);
+                                        if (res.a > 0.0005) {
+                                            float stepAlpha = 1.0 - exp(-res.a);
+                                            accumColor += transmittance * stepAlpha * (res.rgb / res.a);
+                                            transmittance *= (1.0 - stepAlpha);
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
@@ -307,52 +505,39 @@ void main() {
             }
         }
 
-        // ── Layer B: 3D Floating / Room-Filling Volume Fog (VolumeFogSourceBlock) ──
-        if (useVolume && pRel.y >= VolYBounds.x && pRel.y <= VolYBounds.y) {
-            vec2 volPosXZ = pRel.xz - VolRelOrigin.xz;
-            vec2 volUV = volPosXZ * invMapSize;
-            if (volUV.x > 0.001 && volUV.x < 0.999 && volUV.y > 0.001 && volUV.y < 0.999) {
-                vec4 vGeo = textureLod(Sampler4, volUV, 0.0);
-                float vMask = sampleWallTightMask(Sampler4, vGeo.a, volPosXZ, maxTexel);
-
-                if (vMask > 0.003) {
-                    float vBotRelY = vGeo.r + VolRelOrigin.y;
-                    float vHeight = max(vGeo.g, 0.5);
-                    float hFromBot = pRel.y - vBotRelY;
-                    float hFromTop = vHeight - hFromBot;
-                    if (hFromBot > 0.0 && hFromTop > 0.0) {
-                        float feather = min(1.8, vHeight * 0.32);
-                        float vertFeather = smoothstep(0.0, feather, hFromBot) * smoothstep(0.0, feather, hFromTop);
-                        float vDen = vGeo.b;
-                        if (vertFeather * vDen > 0.002) {
-                            float nearClear = smoothstep(0.55, 3.0, t);
-                            float mipLod = clamp(log2(max(1.0, t * 0.09)), 0.0, 4.5);
-                            vec2 mist3D = sampleMistField3D(CamWorldPos + pRel, mipLod);
-                            vec3 vCol = textureLod(Sampler5, volUV, 0.0).rgb * mist3D.y;
-                            float roomDamp = 1.0 / (1.0 + fogTravel * 0.035);
-                            float sigmaVol = 0.055 + 0.095 * vDen;
-                            float vTau = stepLen * vertFeather * vMask * nearClear * mist3D.x * sigmaVol * roomDamp;
-                            totalStepTau += vTau;
-                            weightedCol += vCol * vTau;
-                            hitFog = true;
+        // 3b. Far 3D Volume FogSource LOD raymarch (160..480 blocks on Distant Horizons!)
+        if (useFarVolume && transmittance > 0.20 && tScene > 155.0) {
+            float tVMin = 155.0;
+            float tVMax = tScene;
+            if (intersectRayAABB(rayDir, FarVolRelOrigin.xz, FarVolRelOrigin.xz + vec2(farSpanWorld), FarVolYBounds, tVMin, tVMax)) {
+                float vSpan = tVMax - tVMin;
+                int vSteps = 10;
+                float stepLen = vSpan / float(vSteps);
+                for (int i = 0; i < 10; i++) {
+                    float t = tVMin + (float(i) + jitter) * stepLen;
+                    vec3 pRel = rayDir * t;
+                    if (pRel.y >= FarVolYBounds.x && pRel.y <= FarVolYBounds.y) {
+                        vec2 fvUV = (pRel.xz - FarVolRelOrigin.xz) * invFarWorld;
+                        if (fvUV.x > 0.004 && fvUV.x < 0.996 && fvUV.y > 0.004 && fvUV.y < 0.996) {
+                            vec4 fvGeo = textureLod(Sampler9, fvUV, 0.0);
+                            float fvMask = clamp(fvGeo.a, 0.0, 1.0);
+                            if (fvMask > 0.003) {
+                                vec3 fvColRaw = textureLod(Sampler10, fvUV, 0.0).rgb;
+                                vec4 res = evalVolumeFogSample(fvGeo, fvColRaw, fvMask, FarVolRelOrigin.y,
+                                        pRel, t, stepLen, fogTravel);
+                                if (res.a > 0.0005) {
+                                    fogTravel += stepLen;
+                                    float stepAlpha = 1.0 - exp(-res.a);
+                                    accumColor += transmittance * stepAlpha * (res.rgb / res.a);
+                                    transmittance *= (1.0 - stepAlpha);
+                                    if (transmittance < 0.20) {
+                                        break;
+                                    }
+                                }
+                            }
                         }
                     }
                 }
-            }
-        }
-
-        if (hitFog) {
-            fogTravel += stepLen;
-        }
-
-        if (totalStepTau > 0.0005) {
-            float stepAlpha = 1.0 - exp(-totalStepTau);
-            vec3 stepCol = weightedCol / totalStepTau;
-            accumColor += transmittance * stepAlpha * stepCol;
-            transmittance *= (1.0 - stepAlpha);
-            float minTrans = mix(0.20, 0.025, maxDenseHit);
-            if (transmittance < minTrans) {
-                break;
             }
         }
     }
@@ -364,7 +549,7 @@ void main() {
 
     float contactFade = smoothstep(0.0, 0.25, tScene);
     vec3 finalRGB = clamp(accumColor / rawAlpha, 0.0, 1.0) * ColorModulator.rgb;
-    float baseCap = useVolume ? 0.74 : 0.68;
+    float baseCap = (useVolume || useFarVolume) ? 0.74 : 0.68;
     float maxCap = mix(baseCap, 0.975, clamp(maxDenseHit, 0.0, 1.0));
     float finalAlpha = clamp(rawAlpha * contactFade * ColorModulator.a, 0.0, maxCap);
     if (finalAlpha <= 0.003) {

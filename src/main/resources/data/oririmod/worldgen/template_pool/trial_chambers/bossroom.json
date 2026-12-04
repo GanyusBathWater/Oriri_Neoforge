@@ -1,0 +1,14 @@
+{
+  "fallback": "minecraft:trial_chambers/hallway/fallback",
+  "elements": [
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "oririmod:trial_chamber_bossroom_1_0_0",
+        "processors": "oririmod:pandemonius_bossroom",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

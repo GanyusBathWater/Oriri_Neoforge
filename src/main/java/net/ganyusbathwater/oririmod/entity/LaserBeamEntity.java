@@ -310,6 +310,37 @@ public class LaserBeamEntity extends Entity {
                             net.ganyusbathwater.oririmod.client.render.AoEIndicatorClientState.addLineIndicator(id, start, end, width, dur, color);
                         }
                     }
+                } else if (type == 6) { // GROUND-PROJECTED LINE (split into <=20-block segments so underground scan is always used)
+                    Vec3 start = this.getBeamStart();
+                    Vec3 end = this.getBeamEnd();
+                    Vec3 delta = end.subtract(start);
+                    double totalDist = delta.length();
+                    if (totalDist > 0.1) {
+                        int segments = Math.max(1, (int) Math.ceil(totalDist / 20.0));
+                        for (int s = 0; s < segments; s++) {
+                            double t0 = (double) s / segments;
+                            double t1 = (double) (s + 1) / segments;
+                            Vec3 segStart = start.add(delta.scale(t0));
+                            Vec3 segEnd = start.add(delta.scale(t1));
+                            Vec3 segMid = segStart.add(segEnd).scale(0.5);
+
+                            BlockPos scan = BlockPos.containing(segMid.x, Math.max(segStart.y, start.y), segMid.z);
+                            for (int i = 0; i < 16 && scan.getY() > this.level().getMinBuildHeight(); i++) {
+                                if (!this.level().getBlockState(scan).getCollisionShape(this.level(), scan).isEmpty()) break;
+                                scan = scan.below();
+                            }
+                            double groundY = scan.getY() + 0.5;
+                            java.util.UUID segId = new java.util.UUID(id.getMostSignificantBits(), id.getLeastSignificantBits() + s);
+                            net.ganyusbathwater.oririmod.client.render.AoEIndicatorClientState.addLineIndicator(
+                                    segId,
+                                    new Vec3(segStart.x, groundY, segStart.z),
+                                    new Vec3(segEnd.x, groundY, segEnd.z),
+                                    Math.max(width * 2.5f, 1.0f),
+                                    dur,
+                                    color
+                            );
+                        }
+                    }
                 } else if (type == 3) { // IMPACT POINT
                     Vec3 end = this.getBeamEnd();
                     // Project down to ground to make sure it renders nicely on the floor

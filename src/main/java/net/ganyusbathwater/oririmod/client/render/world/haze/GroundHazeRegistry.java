@@ -18,6 +18,7 @@ import java.util.Map;
 public final class GroundHazeRegistry {
 
     private static final Map<ResourceKey<Biome>, GroundHazeProfile> PROFILES = new HashMap<>();
+    private static final Map<String, GroundHazeProfile> PROFILES_BY_ID = new HashMap<>();
 
     static {
         // Scarlet Swamp: thick moody crimson-rose swamp floor mist over blood water and bog ground
@@ -55,12 +56,35 @@ public final class GroundHazeRegistry {
     }
 
     private static void register(String biomePath, GroundHazeProfile profile) {
-        PROFILES.put(
-                ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, biomePath)),
-                profile);
+        ResourceLocation loc = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, biomePath);
+        PROFILES.put(ResourceKey.create(Registries.BIOME, loc), profile);
+        PROFILES_BY_ID.put(loc.toString(), profile);
+        PROFILES_BY_ID.put(biomePath, profile);
     }
 
     public static GroundHazeProfile getProfile(Holder<Biome> biome) {
         return biome.unwrapKey().map(PROFILES::get).orElse(GroundHazeProfile.NONE);
+    }
+
+    /**
+     * Looks up a haze profile by biome string ID (e.g. {@code "oririmod:elder_beach"} or {@code "elder_beach"}),
+     * used for Distant Horizons LOD terrain columns beyond vanilla render distance.
+     */
+    public static GroundHazeProfile getProfileById(String biomeId) {
+        if (biomeId == null || biomeId.isEmpty()) {
+            return GroundHazeProfile.NONE;
+        }
+        GroundHazeProfile direct = PROFILES_BY_ID.get(biomeId);
+        if (direct != null) {
+            return direct;
+        }
+        int colon = biomeId.indexOf(':');
+        if (colon >= 0 && colon + 1 < biomeId.length()) {
+            GroundHazeProfile byPath = PROFILES_BY_ID.get(biomeId.substring(colon + 1));
+            if (byPath != null) {
+                return byPath;
+            }
+        }
+        return GroundHazeProfile.NONE;
     }
 }
