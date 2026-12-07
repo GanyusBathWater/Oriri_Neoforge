@@ -176,7 +176,7 @@ vec4 evalGroundFogSample(
     float fluidEdge = smoothstep(0.0, 0.85, localMask);
     float slumpedH = fogH * mix(1.0, mix(0.65, 1.0, fluidEdge), denseFactor);
     float maxH = slumpedH + denseFactor * 2.2 * fluidEdge;
-    if (h >= maxH || h < -0.55) {
+    if (h >= maxH || h < -0.25) {
         return vec4(0.0);
     }
 
@@ -192,7 +192,9 @@ vec4 evalGroundFogSample(
     float u = clamp(1.0 - max(h, 0.0) / effTop, 0.0, 1.0);
     float mistVert = u * u;
     float denseVert = smoothstep(0.0, 0.36, u);
-    float vertProfile = mix(mistVert, denseVert, denseFactor);
+    // Feather the underside smoothly to 0 so viewing fog from below (through glass/water/ledges) never shows a sharp contour
+    float botFade = smoothstep(-0.25, 0.05, h);
+    float vertProfile = mix(mistVert, denseVert, denseFactor) * botFade;
     float localDen = geo.b;
     if (vertProfile * localDen <= 0.002) {
         return vec4(0.0);

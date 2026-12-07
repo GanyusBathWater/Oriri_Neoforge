@@ -4,6 +4,7 @@ import net.ganyusbathwater.oririmod.entity.ArenaEscapePortalEntity;
 import net.ganyusbathwater.oririmod.entity.ModEntities;
 import net.ganyusbathwater.oririmod.entity.SpectralWallEntity;
 import net.ganyusbathwater.oririmod.util.LaserBeamUtil;
+import net.ganyusbathwater.oririmod.world.GodsTrialData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -21,17 +22,22 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.entity.SpawnGroupData;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.monster.Monster;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.ServerLevelAccessor;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import org.jetbrains.annotations.Nullable;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -48,10 +54,9 @@ import java.util.UUID;
 public class PandemoniusEntity extends Monster {
 
     public static final float MAX_HEALTH_VALUE = 100.0F;
-    public static final float PHASE_2_THRESHOLD = 67.0F;
-    public static final float PHASE_3_THRESHOLD = 34.0F;
+    public static final float GODS_TRIAL_MAX_HEALTH = 150.0F;
     public static final double CLOSE_RANGE = 6.0D;
-    public static final float PHASE_EXPLOSION_RADIUS = 20.0F;
+    public static final float PHASE_EXPLOSION_RADIUS = 44.0F;
     public static final int EMPTY_RESET_TICKS = 200; // 10 seconds
 
     // Arena dimensions specified for the 59 x 19 x 29 boss room
@@ -71,6 +76,8 @@ public class PandemoniusEntity extends Monster {
             SynchedEntityData.defineId(PandemoniusEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> EXPLOSION_FLASH_TICKS =
             SynchedEntityData.defineId(PandemoniusEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> OMINOUS =
+            SynchedEntityData.defineId(PandemoniusEntity.class, EntityDataSerializers.BOOLEAN);
 
     private final ServerBossEvent bossEvent = new ServerBossEvent(
             Component.translatable("entity.oririmod.pandemonius"),
@@ -88,6 +95,7 @@ public class PandemoniusEntity extends Monster {
     private int postPhaseGraceTicks = 0;
     private int wallCooldownTicks = 40;
     private int laserCooldownTicks = 30;
+    private int laserPatternIndex = 0;
     private int explosionChargeTicks = 0;
     private int pendingNextPhase = 1;
 
@@ -119,6 +127,7 @@ public class PandemoniusEntity extends Monster {
         builder.define(CHARGING_EXPLOSION, false);
         builder.define(ARENA_FACING_ORDINAL, Direction.NORTH.get3DDataValue());
         builder.define(EXPLOSION_FLASH_TICKS, 0);
+        builder.define(OMINOUS, false);
     }
 
     public boolean isDormant() {
@@ -147,6 +156,96 @@ public class PandemoniusEntity extends Monster {
 
     public int getExplosionFlashTicks() {
         return this.entityData.get(EXPLOSION_FLASH_TICKS);
+    }
+
+    public boolean isOminous() {
+        return this.entityData.get(OMINOUS);
+    }
+
+    public void setOminous(boolean ominous) {
+        this.entityData.set(OMINOUS, ominous);
+        if (ominous) {
+            this.bossEvent.setColor(BossEvent.BossBarColor.RED);
+            this.bossEvent.setName(Component.literal("Ominous Pandemonius"));
+        } else {
+            this.bossEvent.setColor(BossEvent.BossBarColor.BLUE);
+            this.bossEvent.setName(this.hasCustomName() ? this.getDisplayName() : Component.translatable("entity.oririmod.pandemonius"));
+        }
+    }
+
+    public float getPhase2Threshold() {
+        return this.getMaxHealth() >= 140.0F ? 100.0F : 67.0F;
+    }
+
+    public float getPhase3Threshold() {
+        return this.getMaxHealth() >= 140.0F ? 50.0F : 34.0F;
+    }
+
+    public void syncMaxHealthForTrial(ServerLevel level, boolean healToFull) {
+        double targetMax = GodsTrialData.get(level).isActive() ? GODS_TRIAL_MAX_HEALTH : MAX_HEALTH_VALUE;
+        AttributeInstance attr = this.getAttribute(Attributes.MAX_HEALTH);
+        if (attr != null && Math.abs(attr.getBaseValue() - targetMax) > 0.1D) {
+            attr.setBaseValue(targetMax);
+            if (healToFull) {
+                this.setHealth((float) targetMax);
+            }
+        } else if (healToFull && this.getHealth() < this.getMaxHealth()) {
+            this.setHealth(this.getMaxHealth());
+        }
+    }
+
+    /**
+     * Auto-orients Pandemonius when placed via Spawn Egg or /summon:
+     * 1. Looks for a Lodestone marker block within 10 blocks in any cardinal direction.
+     * 2. Otherwise picks the cardinal direction with the longest open hallway air corridor.
+     */
+    public void autoOrientArena(ServerLevel level) {
+        BlockPos base = getAnchorPos();
+        // 1. Check for explicit Lodestone orientation marker
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            for (int dist = 1; dist <= 10; dist++) {
+                for (int dy = -5; dy <= 2; dy++) {
+                    BlockPos check = base.relative(dir, dist).offset(0, dy, 0);
+                    if (level.getBlockState(check).is(Blocks.LODESTONE)) {
+                        setArenaFacing(dir);
+                        return;
+                    }
+                }
+            }
+        }
+        // 2. Fall back to longest open hallway direction
+        Direction bestDir = getArenaFacing();
+        int bestOpen = -1;
+        for (Direction dir : Direction.Plane.HORIZONTAL) {
+            int open = 0;
+            for (int dist = 1; dist <= 50; dist++) {
+                BlockPos check = base.relative(dir, dist);
+                if (!level.getBlockState(check).getCollisionShape(level, check).isEmpty()) {
+                    break;
+                }
+                open++;
+            }
+            if (open > bestOpen) {
+                bestOpen = open;
+                bestDir = dir;
+            }
+        }
+        setArenaFacing(bestDir);
+    }
+
+    @Nullable
+    @Override
+    public SpawnGroupData finalizeSpawn(ServerLevelAccessor level, net.minecraft.world.DifficultyInstance difficulty,
+                                        net.minecraft.world.entity.MobSpawnType spawnType, @Nullable SpawnGroupData spawnData) {
+        SpawnGroupData data = super.finalizeSpawn(level, difficulty, spawnType, spawnData);
+        if (this.anchorPos == null) {
+            this.anchorPos = this.blockPosition();
+        }
+        if (spawnType != net.minecraft.world.entity.MobSpawnType.STRUCTURE) {
+            autoOrientArena(level.getLevel());
+        }
+        syncMaxHealthForTrial(level.getLevel(), true);
+        return data;
     }
 
     /**
@@ -235,8 +334,20 @@ public class PandemoniusEntity extends Monster {
             return;
         }
 
+        if (this.isDeadOrDying()) {
+            this.bossEvent.removeAllPlayers();
+            this.chargeBossEvent.removeAllPlayers();
+            return;
+        }
+
         if (this.anchorPos == null) {
             this.anchorPos = this.blockPosition();
+            autoOrientArena((ServerLevel) this.level());
+        }
+
+        // Keep Gods Trial max health synced while dormant
+        if (this.isDormant() && this.tickCount % 20 == 0) {
+            syncMaxHealthForTrial((ServerLevel) this.level(), true);
         }
 
         // Deduplicate if multiple Pandemonius entities ever spawned on the same pedestal
@@ -290,10 +401,19 @@ public class PandemoniusEntity extends Monster {
 
         // At least one valid Survival/Adventure player is in the lower arena
         this.emptyArenaTicks = 0;
+        boolean hasOmen = arenaPlayers.stream().anyMatch(p ->
+                p.hasEffect(MobEffects.TRIAL_OMEN) || p.hasEffect(MobEffects.BAD_OMEN));
         if (this.isDormant()) {
+            syncMaxHealthForTrial(serverLevel, true);
+            this.setOminous(hasOmen);
             this.setDormant(false);
-            serverLevel.playSound(null, this.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL,
-                    SoundSource.HOSTILE, 1.2F, 1.4F);
+            serverLevel.playSound(null, this.blockPosition(),
+                    hasOmen ? SoundEvents.TRIAL_SPAWNER_OMINOUS_ACTIVATE : SoundEvents.ENDER_DRAGON_GROWL,
+                    SoundSource.HOSTILE, 1.3F, hasOmen ? 0.9F : 1.4F);
+        } else if (hasOmen && !this.isOminous()) {
+            this.setOminous(true);
+            serverLevel.playSound(null, this.blockPosition(), SoundEvents.TRIAL_SPAWNER_OMINOUS_ACTIVATE,
+                    SoundSource.HOSTILE, 1.3F, 0.9F);
         }
         updateBossBarPlayers(arenaPlayers);
         this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
@@ -330,6 +450,11 @@ public class PandemoniusEntity extends Monster {
                     3, 0.8D, 0.8D, 0.8D, 0.04D);
         }
 
+        // Resume spawning walls when 5 seconds (100 ticks) remain
+        if (this.explosionChargeTicks <= 100 && this.explosionChargeTicks > 0) {
+            tickWallSpawning(level);
+        }
+
         // Portal disappears 1 second (20 ticks) before the explosion
         if (this.explosionChargeTicks == 20 && this.activePortalUuid != null) {
             Entity portal = level.getEntity(this.activePortalUuid);
@@ -357,12 +482,27 @@ public class PandemoniusEntity extends Monster {
     }
 
     private void triggerPhaseExplosion(ServerLevel level) {
-        level.explode(this, this.getX(), this.getY() + 1.0D, this.getZ(),
-                PHASE_EXPLOSION_RADIUS, Level.ExplosionInteraction.NONE);
+        // Visual/audio blast (no block damage) + unblockable magic-tagged shockwave damage (cannot be blocked by shields)
+        level.playSound(null, this.blockPosition(), SoundEvents.GENERIC_EXPLODE.value(),
+                SoundSource.HOSTILE, 2.5F, 0.75F);
         this.entityData.set(EXPLOSION_FLASH_TICKS, 20);
         level.sendParticles(ParticleTypes.EXPLOSION_EMITTER,
                 this.getX(), this.getY() + 1.0D, this.getZ(),
                 2, 1.5D, 1.0D, 1.5D, 0.0D);
+
+        Vec3 center = this.position().add(0.0D, 1.0D, 0.0D);
+        AABB blastBox = new AABB(center, center).inflate(PHASE_EXPLOSION_RADIUS);
+        for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, blastBox, PandemoniusEntity::isValidTargetPlayer)) {
+            double dist = player.position().distanceTo(center);
+            if (dist <= PHASE_EXPLOSION_RADIUS) {
+                float falloff = (float) (1.0D - (dist / (PHASE_EXPLOSION_RADIUS + 6.0D)));
+                float damage = Math.max(18.0F, 34.0F * falloff);
+                player.hurt(level.damageSources().sonicBoom(this), damage);
+                Vec3 knock = player.position().subtract(center).normalize().scale(1.6D).add(0.0D, 0.65D, 0.0D);
+                player.setDeltaMovement(knock);
+                player.hurtMarked = true;
+            }
+        }
     }
 
     private void tickWallSpawning(ServerLevel level) {
@@ -371,9 +511,12 @@ public class PandemoniusEntity extends Monster {
             return e == null || !e.isAlive();
         });
 
-        // Only allow 1 wall in the arena at a time so another wall never blocks the hole view
+        // Allow next wall once the most recent wall has traveled at least 22 blocks (keeps holes clear without 9s wait)
         if (!this.activeWalls.isEmpty()) {
-            return;
+            Entity last = level.getEntity(this.activeWalls.get(this.activeWalls.size() - 1));
+            if (last instanceof SpectralWallEntity wall && wall.getTraveled() < 22.0F) {
+                return;
+            }
         }
 
         this.wallCooldownTicks--;
@@ -389,7 +532,7 @@ public class PandemoniusEntity extends Monster {
                 diffSteps++;
             }
             double diffFactor = Math.pow(0.9D, diffSteps);
-            this.wallCooldownTicks = Math.max(6, (int) Math.round(30.0D * phaseFactor * diffFactor));
+            this.wallCooldownTicks = Math.max(4, (int) Math.round(14.0D * phaseFactor * diffFactor));
         }
     }
 
@@ -409,7 +552,7 @@ public class PandemoniusEntity extends Monster {
 
         wall.setPos(spawnX, spawnY, spawnZ);
         wall.configure(facing, WALL_ZONE_WIDTH, WALL_ZONE_HEIGHT, WALL_ZONE_LENGTH,
-                0.28F * getPhaseSpeedMultiplier(), level.getDifficulty(), level);
+                0.28F * getPhaseSpeedMultiplier(), level.getDifficulty(), level, this.isOminous());
         level.addFreshEntity(wall);
         this.activeWalls.add(wall.getUUID());
     }
@@ -429,35 +572,97 @@ public class PandemoniusEntity extends Monster {
         }
         if (target == null) return;
 
-        float mult = getPhaseSpeedMultiplier();
+        boolean ominous = this.isOminous();
+        float mult = getPhaseSpeedMultiplier() * (ominous ? 1.2F : 1.0F);
         int chargeTicks = Math.max(14, Math.round((anyClose ? 28.0F : 36.0F) / mult));
-        int durationTicks = 14; // < 1 second active beam as requested
+        int durationTicks = 14; // < 1 second active beam
+        int beamColor = ominous ? 0xFFFF2A55 : 0xFF00E5FF;
+        float damage = ominous ? 10.0F : 8.0F;
 
-        Vec3 start = new Vec3(this.getX(), this.getY() + 1.1D, this.getZ());
-        Vec3 targetPos = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
-        Vec3 dir = targetPos.subtract(start).normalize();
-        double beamLength = Math.max(14.0D, Math.sqrt(bestDistSq) + 4.0D);
-        Vec3 end = start.add(dir.scale(beamLength));
+        int pattern = this.laserPatternIndex % 3;
+        this.laserPatternIndex++;
 
+        if (pattern == 0) {
+            // Pattern 1: Arena Fan — horizontal beams at player chest height sweeping all 44 blocks of the arena
+            int count = ominous ? 5 : 3;
+            double maxAngleDeg = ominous ? 34.0D : 24.0D;
+            Direction facing = getArenaFacing();
+            BlockPos base = getAnchorPos();
+            Vec3 origin = new Vec3(this.getX(), base.getY() - 2.3D, this.getZ());
+            Vec3 forward = new Vec3(facing.getStepX(), 0.0D, facing.getStepZ()).normalize();
+
+            for (int i = 0; i < count; i++) {
+                double frac = count == 1 ? 0.0D : ((double) i / (count - 1)) * 2.0D - 1.0D;
+                double rad = Math.toRadians(frac * maxAngleDeg);
+                Vec3 dir = rotateY(forward, rad);
+                spawnGroundIndicatorBeam(level, origin.add(dir.scale(2.5D)), origin.add(dir.scale(44.0D)),
+                        0.42F, beamColor, durationTicks, damage, chargeTicks);
+            }
+        } else if (pattern == 1) {
+            // Pattern 2: Crossfire Lattice — diagonal X-beams fired well inside the open arena (clear of side pillars)
+            Direction facing = getArenaFacing();
+            Direction right = facing.getCounterClockWise();
+            BlockPos base = getAnchorPos();
+            double chestY = base.getY() - 2.0D;
+            double halfW = WALL_ZONE_WIDTH * 0.5D - 3.0D;
+            int pairs = ominous ? 3 : 2;
+
+            for (int p = 0; p < pairs; p++) {
+                double dNear = 13.0D + p * 10.0D;
+                double dFar = dNear + 11.0D;
+                Vec3 leftNear = new Vec3(
+                        base.getX() + 0.5D + facing.getStepX() * dNear - right.getStepX() * halfW,
+                        chestY,
+                        base.getZ() + 0.5D + facing.getStepZ() * dNear - right.getStepZ() * halfW);
+                Vec3 rightFar = new Vec3(
+                        base.getX() + 0.5D + facing.getStepX() * dFar + right.getStepX() * halfW,
+                        chestY,
+                        base.getZ() + 0.5D + facing.getStepZ() * dFar + right.getStepZ() * halfW);
+                Vec3 rightNear = new Vec3(
+                        base.getX() + 0.5D + facing.getStepX() * dNear + right.getStepX() * halfW,
+                        chestY,
+                        base.getZ() + 0.5D + facing.getStepZ() * dNear + right.getStepZ() * halfW);
+                Vec3 leftFar = new Vec3(
+                        base.getX() + 0.5D + facing.getStepX() * dFar - right.getStepX() * halfW,
+                        chestY,
+                        base.getZ() + 0.5D + facing.getStepZ() * dFar - right.getStepZ() * halfW);
+
+                spawnGroundIndicatorBeam(level, leftNear, rightFar, 0.38F, beamColor, durationTicks, damage, chargeTicks);
+                spawnGroundIndicatorBeam(level, rightNear, leftFar, 0.38F, beamColor, durationTicks, damage, chargeTicks);
+            }
+        } else {
+            // Pattern 3: Targeted Tri-Shot — 1 aimed beam + 2 flanking beams (+/- 20 deg)
+            Vec3 start = new Vec3(this.getX(), this.getY() + 1.1D, this.getZ());
+            Vec3 targetPos = target.position().add(0.0D, target.getBbHeight() * 0.5D, 0.0D);
+            Vec3 dir = targetPos.subtract(start).normalize();
+            double beamLength = Math.max(16.0D, Math.sqrt(bestDistSq) + 6.0D);
+
+            for (int k = -1; k <= 1; k++) {
+                Vec3 rayDir = k == 0 ? dir : rotateY(dir, Math.toRadians(k * 20.0D));
+                spawnGroundIndicatorBeam(level, start, start.add(rayDir.scale(beamLength)),
+                        0.35F, beamColor, durationTicks, damage, chargeTicks);
+            }
+        }
+
+        int baseCooldown = anyClose ? 65 : 105;
+        this.laserCooldownTicks = Math.max(25, Math.round(baseCooldown / mult));
+    }
+
+    private void spawnGroundIndicatorBeam(ServerLevel level, Vec3 start, Vec3 end, float width,
+                                          int color, int durationTicks, float damage, int chargeTicks) {
         LaserBeamUtil.LaserBeamConfig config = new LaserBeamUtil.LaserBeamConfig(
-                start,
-                end,
-                0.35F,
-                0xFF00E5FF,
-                durationTicks,
-                8.0F,
-                durationTicks,
-                this.getId(),
-                chargeTicks,
-                false
-        );
+                start, end, width, color, durationTicks, damage, durationTicks,
+                this.getId(), chargeTicks, false);
         net.ganyusbathwater.oririmod.entity.LaserBeamEntity beam = LaserBeamUtil.unleash(level, config);
         if (beam != null) {
             beam.setIndicatorType((byte) 6, 0f, 0f, 0f);
         }
+    }
 
-        int baseCooldown = anyClose ? 60 : 115;
-        this.laserCooldownTicks = Math.max(25, Math.round(baseCooldown / mult));
+    private static Vec3 rotateY(Vec3 v, double angleRad) {
+        double cos = Math.cos(angleRad);
+        double sin = Math.sin(angleRad);
+        return new Vec3(v.x * cos - v.z * sin, v.y, v.x * sin + v.z * cos);
     }
 
     private void startPhaseTransition(int nextPhase) {
@@ -505,7 +710,8 @@ public class PandemoniusEntity extends Monster {
 
     private void resetToDormant(ServerLevel level) {
         this.setDormant(true);
-        this.setHealth(this.getMaxHealth());
+        this.setOminous(false);
+        syncMaxHealthForTrial(level, true);
         this.setPhase(1);
         this.emptyArenaTicks = 0;
         this.postPhaseGraceTicks = 0;
@@ -539,6 +745,10 @@ public class PandemoniusEntity extends Monster {
     }
 
     private void updateBossBarPlayers(List<ServerPlayer> arenaPlayers) {
+        if (arenaPlayers.isEmpty()) {
+            this.bossEvent.removeAllPlayers();
+            return;
+        }
         for (ServerPlayer tracked : List.copyOf(this.bossEvent.getPlayers())) {
             if (!arenaPlayers.contains(tracked)) {
                 this.bossEvent.removePlayer(tracked);
@@ -590,11 +800,13 @@ public class PandemoniusEntity extends Monster {
         boolean result = super.hurt(source, amount);
         if (result && !this.level().isClientSide) {
             int phase = this.getPhase();
-            if (phase == 1 && this.getHealth() <= PHASE_2_THRESHOLD) {
-                this.setHealth(PHASE_2_THRESHOLD);
+            float p2 = getPhase2Threshold();
+            float p3 = getPhase3Threshold();
+            if (phase == 1 && this.getHealth() <= p2) {
+                this.setHealth(p2);
                 startPhaseTransition(2);
-            } else if (phase == 2 && this.getHealth() <= PHASE_3_THRESHOLD) {
-                this.setHealth(PHASE_3_THRESHOLD);
+            } else if (phase == 2 && this.getHealth() <= p3) {
+                this.setHealth(p3);
                 startPhaseTransition(3);
             }
             this.bossEvent.setProgress(this.getHealth() / this.getMaxHealth());
@@ -636,11 +848,30 @@ public class PandemoniusEntity extends Monster {
     }
 
     @Override
+    protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
+        super.dropCustomDeathLoot(level, source, recentlyHit);
+        if (this.isOminous()) {
+            this.spawnAtLocation(net.minecraft.world.item.Items.OMINOUS_TRIAL_KEY);
+            this.spawnAtLocation(new net.minecraft.world.item.ItemStack(
+                    net.ganyusbathwater.oririmod.item.ModItems.SOUL_SHARD.get(), 2));
+        }
+    }
+
+    @Override
     public void die(DamageSource cause) {
         super.die(cause);
         if (this.level() instanceof ServerLevel sl) {
             clearSpawnedHelpers(sl);
-            updateBossBarPlayers(List.of());
+            this.bossEvent.removeAllPlayers();
+            this.chargeBossEvent.removeAllPlayers();
+        }
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        super.onRemovedFromLevel();
+        if (!this.level().isClientSide) {
+            this.bossEvent.removeAllPlayers();
             this.chargeBossEvent.removeAllPlayers();
         }
     }
@@ -685,8 +916,11 @@ public class PandemoniusEntity extends Monster {
         if (this.tickCount % 4 != 0) return;
 
         boolean useSoul = this.random.nextBoolean();
+        net.minecraft.core.particles.ParticleOptions particle = this.isOminous()
+                ? (useSoul ? ParticleTypes.TRIAL_OMEN : ParticleTypes.OMINOUS_SPAWNING)
+                : (useSoul ? ParticleTypes.SOUL : (this.isDormant() ? ParticleTypes.END_ROD : ParticleTypes.SOUL_FIRE_FLAME));
         this.level().addParticle(
-                useSoul ? ParticleTypes.SOUL : (this.isDormant() ? ParticleTypes.END_ROD : ParticleTypes.SOUL_FIRE_FLAME),
+                particle,
                 this.getX() + (this.random.nextDouble() - 0.5D) * 2.2D,
                 this.getY() + 0.3D + this.random.nextDouble() * 1.6D,
                 this.getZ() + (this.random.nextDouble() - 0.5D) * 2.2D,
@@ -698,6 +932,7 @@ public class PandemoniusEntity extends Monster {
     public void addAdditionalSaveData(CompoundTag tag) {
         super.addAdditionalSaveData(tag);
         tag.putBoolean("Dormant", this.isDormant());
+        tag.putBoolean("Ominous", this.isOminous());
         tag.putInt("Phase", this.getPhase());
         tag.putInt("ArenaFacing", this.getArenaFacing().get3DDataValue());
         if (this.anchorPos != null) {
@@ -711,6 +946,7 @@ public class PandemoniusEntity extends Monster {
     public void readAdditionalSaveData(CompoundTag tag) {
         super.readAdditionalSaveData(tag);
         if (tag.contains("Dormant")) this.setDormant(tag.getBoolean("Dormant"));
+        if (tag.contains("Ominous")) this.setOminous(tag.getBoolean("Ominous"));
         if (tag.contains("Phase")) this.setPhase(tag.getInt("Phase"));
         if (tag.contains("ArenaFacing")) {
             this.setArenaFacing(Direction.from3DDataValue(tag.getInt("ArenaFacing")));

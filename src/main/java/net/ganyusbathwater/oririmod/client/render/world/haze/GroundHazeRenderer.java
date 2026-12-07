@@ -32,6 +32,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -274,6 +275,13 @@ public final class GroundHazeRenderer {
             return;
         }
 
+        // Skip air-fog when the camera is submerged in water, lava, or powder snow so translucent water
+        // (which doesn't occlude post-world depth) never lets surface fog bleed through as an underwater veil
+        Camera camera = mc.gameRenderer.getMainCamera();
+        if (camera.getFluidInCamera() != FogType.NONE) {
+            return;
+        }
+
         float configDensity = OririClientConfig.getGroundHazeDensity();
         if (configDensity <= 0.005F) {
             return;
@@ -298,7 +306,6 @@ public final class GroundHazeRenderer {
             return;
         }
 
-        Camera camera = mc.gameRenderer.getMainCamera();
         Vec3 camPos = camera.getPosition();
 
         float nightFactor = GRID.getNightFactor();

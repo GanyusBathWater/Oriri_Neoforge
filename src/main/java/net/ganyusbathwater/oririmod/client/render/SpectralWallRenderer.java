@@ -58,21 +58,32 @@ public class SpectralWallRenderer extends EntityRenderer<SpectralWallEntity> {
         float zFront = 0.20F;
         float zBack = -0.20F;
 
-        // 1. Base seamless dark-cyan translucent wall (front & back faces only -> zero internal seams!)
+        boolean ominous = entity.isOminous();
+
+        // 1. Base seamless translucent wall (dark cyan normally, dark crimson-purple when Ominous)
         VertexConsumer baseVc = buffer.getBuffer(RenderType.entityTranslucentEmissive(WHITE_TEX));
-        int r = 0, g = 115, b = 155, a = Math.round(145 * fade);
+        int r = ominous ? 125 : 0;
+        int g = ominous ? 15 : 115;
+        int b = ominous ? 55 : 155;
+        int a = Math.round(145 * fade);
         drawSeamlessPanels(baseVc, mat, halfW, height, hx, hy, hw, hh, zFront, zBack, 0f, 0f, false, r, g, b, a);
 
-        // 2. Flowing ghostly cyan energy overlay with uniform world-space UVs
+        // 2. Flowing ghostly energy overlay with uniform world-space UVs
         VertexConsumer energyVc = buffer.getBuffer(RenderType.entityTranslucentEmissive(ENERGY_TEX));
-        int er = 60, eg = 220, eb = 255, ea = Math.round(115 * fade);
+        int er = ominous ? 255 : 60;
+        int eg = ominous ? 70 : 220;
+        int eb = ominous ? 110 : 255;
+        int ea = Math.round(115 * fade);
         drawSeamlessPanels(energyVc, mat, halfW, height, hx, hy, hw, hh, zFront + 0.01F, zBack - 0.01F,
                 uvScroll, uvScroll * 0.5F, true, er, eg, eb, ea);
 
-        // 3. Glowing cyan frame around the hole
+        // 3. Glowing frame around the hole
         float rim = 0.16F;
         float bz0 = -0.24F, bz1 = 0.24F;
-        int br = 130, bg = 248, bb = 255, ba = 235;
+        int br = ominous ? 255 : 130;
+        int bg = ominous ? 110 : 248;
+        int bb = ominous ? 140 : 255;
+        int ba = 235;
         drawBox(baseVc, mat, -halfW + hx - rim, hy, bz0, -halfW + hx, hy + hh, bz1, br, bg, bb, ba);
         drawBox(baseVc, mat, -halfW + hx + hw, hy, bz0, -halfW + hx + hw + rim, hy + hh, bz1, br, bg, bb, ba);
         drawBox(baseVc, mat, -halfW + hx - rim, hy + hh, bz0, -halfW + hx + hw + rim, hy + hh + rim, bz1, br, bg, bb, ba);

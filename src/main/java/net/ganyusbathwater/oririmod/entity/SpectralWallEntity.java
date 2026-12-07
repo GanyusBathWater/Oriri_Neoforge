@@ -43,8 +43,10 @@ public class SpectralWallEntity extends Entity {
             SynchedEntityData.defineId(SpectralWallEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> WARMUP_TICKS =
             SynchedEntityData.defineId(SpectralWallEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Boolean> OMINOUS =
+            SynchedEntityData.defineId(SpectralWallEntity.class, EntityDataSerializers.BOOLEAN);
 
-    public static final int MAX_WARMUP_TICKS = 25; // 1.25s telegraph before moving/pushing
+    public static final int MAX_WARMUP_TICKS = 35; // 1.75s telegraph before moving/pushing
 
     private float speed = 0.16F;
     private float maxDistance = 40.0F;
@@ -65,10 +67,17 @@ public class SpectralWallEntity extends Entity {
         builder.define(HOLE_W, 3);
         builder.define(HOLE_H, 3);
         builder.define(WARMUP_TICKS, MAX_WARMUP_TICKS);
+        builder.define(OMINOUS, false);
     }
 
     public void configure(Direction facing, int width, int height, float maxDistance,
                           float speed, Difficulty difficulty, ServerLevel level) {
+        configure(facing, width, height, maxDistance, speed, difficulty, level, false);
+    }
+
+    public void configure(Direction facing, int width, int height, float maxDistance,
+                          float speed, Difficulty difficulty, ServerLevel level, boolean ominous) {
+        this.entityData.set(OMINOUS, ominous);
         this.entityData.set(FACING_ORDINAL, facing.get3DDataValue());
         this.entityData.set(WALL_WIDTH, width);
         this.entityData.set(WALL_HEIGHT, height);
@@ -131,6 +140,14 @@ public class SpectralWallEntity extends Entity {
 
     public int getWarmupTicks() {
         return this.entityData.get(WARMUP_TICKS);
+    }
+
+    public boolean isOminous() {
+        return this.entityData.get(OMINOUS);
+    }
+
+    public float getTraveled() {
+        return this.traveled;
     }
 
     @Override
