@@ -240,7 +240,7 @@
 				{
 					"name": "hair_back1",
 					"parent": "hair",
-					"pivot": [6, 2, 8],
+					"pivot": [0, 24, 6],
 					"cubes": [
 						{"origin": [2, 15, 4], "size": [1, 9, 1], "uv": [32, 57]},
 						{"origin": [3, 19, 4], "size": [1, 5, 1], "uv": [12, 61]},

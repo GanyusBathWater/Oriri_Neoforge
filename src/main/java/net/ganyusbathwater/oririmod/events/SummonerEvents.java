@@ -63,10 +63,44 @@ public class SummonerEvents {
                 return; // Stationary plants manage their own AI goals when summoned
             }
             CompoundTag data = mob.getPersistentData();
+            if (!data.getBoolean(SUMMONED_TAG)) {
+                inheritSummonerFromParent(mob, data);
+            }
             if (data.getBoolean(SUMMONED_TAG)) {
                 net.ganyusbathwater.oririmod.item.custom.magic.SummonerWeaponItem.rebuildAI(mob);
             }
         }
+    }
+
+    private static void inheritSummonerFromParent(Mob mob, CompoundTag data) {
+        // 1. Child summons with an owner (e.g. Vexes summoned by an Evoker, or future summoners)
+        if (mob instanceof net.minecraft.world.entity.TraceableEntity traceable
+                && traceable.getOwner() instanceof Mob ownerMob
+                && ownerMob.getPersistentData().getBoolean(SUMMONED_TAG)) {
+            copySummonTags(ownerMob.getPersistentData(), data);
+            return;
+        }
+
+        // 2. Split slimes/magma cubes spawned when a summoned slime dies
+        if (mob instanceof net.minecraft.world.entity.monster.Slime childSlime) {
+            var nearbyParents = mob.level().getEntitiesOfClass(
+                    net.minecraft.world.entity.monster.Slime.class,
+                    childSlime.getBoundingBox().inflate(2.5D),
+                    p -> p != childSlime
+                            && p.getType() == childSlime.getType()
+                            && p.getSize() > childSlime.getSize()
+                            && p.getPersistentData().getBoolean(SUMMONED_TAG)
+                            && (p.isDeadOrDying() || p.isRemoved()));
+            if (!nearbyParents.isEmpty()) {
+                copySummonTags(nearbyParents.get(0).getPersistentData(), data);
+            }
+        }
+    }
+
+    private static void copySummonTags(CompoundTag parentData, CompoundTag childData) {
+        childData.putBoolean(SUMMONED_TAG, true);
+        childData.putString(OWNER_TAG, parentData.getString(OWNER_TAG));
+        childData.putInt(TICKS_TAG, Math.max(100, parentData.getInt(TICKS_TAG)));
     }
 
     @SubscribeEvent

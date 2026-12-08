@@ -37,10 +37,8 @@ public class SwordProjectileRenderer extends EntityRenderer<SwordProjectileEntit
             currentPitch = Mth.lerp(partialTicks, entity.xRotO, entity.getXRot());
         }
 
-        // Force pointing downwards initially before locking since we can't reliably
-        // override
-        // Entity rotation variables on initialization in 1.21 Mojmap
-        if (entity.tickCount < 40) {
+        // Keep vertical (hilt up, blade down) while hovering, and keep fixed-target grid swords strictly vertical
+        if (!entity.hasLocked() || entity.hasFixedTarget()) {
             currentPitch = -90.0F;
             currentYaw = 0.0F;
         }

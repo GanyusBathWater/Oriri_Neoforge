@@ -183,11 +183,18 @@ public class BossAttackDebugWandItem extends Item {
                 net.ganyusbathwater.oririmod.util.RootAttackUtil.unleash(serverLevel, rootTarget, player.getId());
             } else if (current == BossAttackType.LASERBEAM_NORMAL
                     && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
-                // Beam origin: player eye position
-                Vec3 beamStart = player.getEyePosition();
-                Vec3 beamEnd = target != null ? target.getEyePosition() : (targetPos != null ? Vec3.atCenterOf(targetPos) : beamStart.add(player.getLookAngle().scale(100.0))); // Raycast will automatically shorten this!
-                net.ganyusbathwater.oririmod.util.LaserBeamUtil.unleash(serverLevel,
-                        net.ganyusbathwater.oririmod.util.LaserBeamUtil.LaserBeamConfig.simple(beamStart, beamEnd, 0xFF_00AAFF));
+                // Short high-impact variant matching Pandemonius's laser beams (14t active, 28t charge)
+                Vec3 look = player.getLookAngle();
+                Vec3 beamStart = player.getEyePosition().add(look.scale(1.5));
+                Vec3 beamEnd = target != null ? target.getEyePosition()
+                        : (targetPos != null ? Vec3.atCenterOf(targetPos) : beamStart.add(look.scale(44.0)));
+                var config = new net.ganyusbathwater.oririmod.util.LaserBeamUtil.LaserBeamConfig(
+                        beamStart, beamEnd, 0.42F, 0xFF00E5FF, 14, 8.0F, 14, player.getId(), 28, false);
+                net.ganyusbathwater.oririmod.entity.LaserBeamEntity beam =
+                        net.ganyusbathwater.oririmod.util.LaserBeamUtil.unleash(serverLevel, config);
+                if (beam != null) {
+                    beam.setIndicatorType((byte) 6, 0f, 0f, 0f);
+                }
             } else if (current == BossAttackType.LASERBEAM_CYLINDER
                     && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
                 Vec3 center = target != null ? target.position() : player.position();
@@ -370,6 +377,11 @@ public class BossAttackDebugWandItem extends Item {
                         proj.setPos(wx, yLevel + 10.5, wz);
                         proj.setFixedTargetPos(BlockPos.containing(wx, yLevel - 0.5, wz), hover);
                         serverLevel.addFreshEntity(proj);
+                        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                                serverLevel, new Vec3(wx, yLevel + 11.4, wz), new Vec3(0, -1, 0),
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.LIGHT,
+                                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
+                                1.3f, hover + 10, 10);
                     }
                 }
             } else if (current == BossAttackType.GIANT_SWORD_SLICE_CIRCLE && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {

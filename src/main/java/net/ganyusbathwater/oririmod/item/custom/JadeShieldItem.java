@@ -43,4 +43,9 @@ public class JadeShieldItem extends ShieldItem implements ModRarityCarrier {
         return "item.oririmod.jade_shield";
     }
 
+    @Override
+    public int getEnchantmentValue() {
+        return 12;
+    }
+
 }

@@ -764,7 +764,7 @@ public class BlizzaEntity extends Monster implements GeoEntity, IOririBoss {
         }
     }
 
-    private void applyMeleeHitAndShatter(LivingEntity hit, float damage) {
+    public void applyMeleeHitAndShatter(LivingEntity hit, float damage) {
         hit.hurt(this.damageSources().mobAttack(this), damage);
 
         MobEffectInstance existing = hit.getEffect(ModEffects.COLD_AURA_EFFECT);

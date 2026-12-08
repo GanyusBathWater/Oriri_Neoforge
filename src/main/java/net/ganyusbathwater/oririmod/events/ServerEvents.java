@@ -576,8 +576,10 @@ public class ServerEvents {
 
             if (hitEntity instanceof LivingEntity blocker && blocker.isBlocking()) {
                 ItemStack useItem = blocker.getUseItem();
-                if (useItem.is(net.ganyusbathwater.oririmod.item.ModItems.JADE_SHIELD.get())) {
-                    OririMod.LOGGER.debug("Jade Shield blocked projectile: {}", event.getProjectile());
+                if (useItem.is(net.ganyusbathwater.oririmod.item.ModItems.JADE_SHIELD.get())
+                        && hasPaladinEnchantment(useItem, blocker.level())
+                        && isReflectableProjectile(projectile)) {
+                    OririMod.LOGGER.debug("Jade Shield (Paladin) reflected projectile: {}", event.getProjectile());
 
                     if (blocker.level().isClientSide())
                         return;
@@ -615,6 +617,12 @@ public class ServerEvents {
 
                     projectile.setOwner(blocker);
 
+                    // 3x durability cost for reflecting projectiles
+                    net.minecraft.world.entity.EquipmentSlot slot = blocker.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND
+                            ? net.minecraft.world.entity.EquipmentSlot.MAINHAND
+                            : net.minecraft.world.entity.EquipmentSlot.OFFHAND;
+                    useItem.hurtAndBreak(3, blocker, slot);
+
                     blocker.level().playSound(null, blocker.blockPosition(), SoundEvents.ANVIL_PLACE,
                             SoundSource.PLAYERS, 0.5f, 2.0f);
 
@@ -623,6 +631,19 @@ public class ServerEvents {
                 }
             }
         }
+    }
+
+    private static boolean hasPaladinEnchantment(ItemStack stack, Level level) {
+        if (stack.isEmpty()) return false;
+        var opt = level.registryAccess()
+                .lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .get(net.ganyusbathwater.oririmod.enchantment.ModEnchantments.PALADIN);
+        return opt.isPresent() && stack.getEnchantmentLevel(opt.get()) > 0;
+    }
+
+    private static boolean isReflectableProjectile(Projectile projectile) {
+        return !(projectile instanceof net.ganyusbathwater.oririmod.entity.MeteorEntity
+                || projectile instanceof net.ganyusbathwater.oririmod.entity.SwordProjectileEntity);
     }
 
     @SubscribeEvent
@@ -639,6 +660,34 @@ public class ServerEvents {
             // NeoForge 1.21.1 LivingEntity.hurt checks event.getBlocked(), not event.isCanceled()
             event.setBlocked(false);
             event.setBlockedDamage(0.0F);
+            return;
+        }
+
+        LivingEntity blocker = event.getEntity();
+        ItemStack shieldStack = blocker.getUseItem();
+        boolean hasPaladin = hasPaladinEnchantment(shieldStack, blocker.level());
+
+        // Boss attacks: only weak direct melee attacks can be blocked, and only with Paladin (at 3x durability cost)
+        net.minecraft.world.entity.Entity sourceOwner = event.getDamageSource().getEntity();
+        boolean isBossAttack = (attackerEntity instanceof net.ganyusbathwater.oririmod.entity.custom.IOririBoss
+                || sourceOwner instanceof net.ganyusbathwater.oririmod.entity.custom.IOririBoss
+                || (attackerEntity != null && attackerEntity.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES))
+                || (sourceOwner != null && sourceOwner.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES)));
+
+        if (isBossAttack) {
+            boolean isWeakMelee = event.getDamageSource().isDirect() && event.getOriginalBlockedDamage() <= 14.0F;
+            if (isWeakMelee && hasPaladin) {
+                event.setBlocked(true);
+                event.setShieldDamage(Math.max(1.0F, event.shieldDamage()) * 3.0F);
+            } else {
+                event.setBlocked(false);
+                event.setBlockedDamage(0.0F);
+            }
+            return;
+        }
+
+        if (hasPaladin && event.getDamageSource().is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE)) {
+            event.setShieldDamage(Math.max(1.0F, event.shieldDamage()) * 3.0F);
         }
     }
 

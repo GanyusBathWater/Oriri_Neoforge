@@ -81,20 +81,37 @@ public final class ProceduralMagicCircleGeometry {
 
     private static final EnumMap<ElementalMagicCircleType, CircleTemplate> TEMPLATES =
             new EnumMap<>(ElementalMagicCircleType.class);
+    private static final EnumMap<ElementalMagicCircleType, CircleTemplate> TEMPLATES_LOD =
+            new EnumMap<>(ElementalMagicCircleType.class);
+    private static boolean buildingLod = false;
 
     static {
+        buildingLod = false;
         TEMPLATES.put(ElementalMagicCircleType.LIGHT,    buildLightTemplate());
         TEMPLATES.put(ElementalMagicCircleType.DARKNESS, buildDarknessTemplate());
         TEMPLATES.put(ElementalMagicCircleType.FIRE,     buildFireTemplate());
         TEMPLATES.put(ElementalMagicCircleType.WATER,    buildWaterTemplate());
         TEMPLATES.put(ElementalMagicCircleType.EARTH,    buildEarthTemplate());
         TEMPLATES.put(ElementalMagicCircleType.NATURE,   buildNatureTemplate());
+
+        buildingLod = true;
+        TEMPLATES_LOD.put(ElementalMagicCircleType.LIGHT,    buildLightTemplate());
+        TEMPLATES_LOD.put(ElementalMagicCircleType.DARKNESS, buildDarknessTemplate());
+        TEMPLATES_LOD.put(ElementalMagicCircleType.FIRE,     buildFireTemplate());
+        TEMPLATES_LOD.put(ElementalMagicCircleType.WATER,    buildWaterTemplate());
+        TEMPLATES_LOD.put(ElementalMagicCircleType.EARTH,    buildEarthTemplate());
+        TEMPLATES_LOD.put(ElementalMagicCircleType.NATURE,   buildNatureTemplate());
+        buildingLod = false;
     }
 
     private ProceduralMagicCircleGeometry() {}
 
     public static CircleTemplate getTemplate(ElementalMagicCircleType type) {
         return TEMPLATES.get(type);
+    }
+
+    public static CircleTemplate getTemplate(ElementalMagicCircleType type, boolean lod) {
+        return lod ? TEMPLATES_LOD.get(type) : TEMPLATES.get(type);
     }
 
     /**
@@ -124,19 +141,20 @@ public final class ProceduralMagicCircleGeometry {
         float cy = (float) (center.y + n.y * depthOffset);
         float cz = (float) (center.z + n.z * depthOffset);
 
-        float pR = el.primaryR(),   pG = el.primaryG(),   pB = el.primaryB();
-        float sR = el.secondaryR(), sG = el.secondaryG(), sB = el.secondaryB();
-        float cR = el.coreR(),      cG = el.coreG(),      cB = el.coreB();
+        int pR = Math.round(el.primaryR() * 255.0f),   pG = Math.round(el.primaryG() * 255.0f),   pB = Math.round(el.primaryB() * 255.0f);
+        int sR = Math.round(el.secondaryR() * 255.0f), sG = Math.round(el.secondaryG() * 255.0f), sB = Math.round(el.secondaryB() * 255.0f);
+        int cR = Math.round(el.coreR() * 255.0f),      cG = Math.round(el.coreG() * 255.0f),      cB = Math.round(el.coreB() * 255.0f);
 
         float[] coords = mesh.coords;
         float[] alphas = mesh.alphaMul;
         byte[] tiers = mesh.colorTier;
+        float alphaScale = masterAlpha * 255.0f;
 
         for (int i = 0; i < limit; i++) {
-            float a = masterAlpha * alphas[i];
-            if (a <= 0.004f) continue;
+            int aInt = (int) (alphaScale * alphas[i]);
+            if (aInt <= 1) continue;
 
-            float r, g, b;
+            int r, g, b;
             int t = tiers[i];
             if (t == TIER_CORE) {
                 r = cR; g = cG; b = cB;
@@ -152,10 +170,10 @@ public final class ProceduralMagicCircleGeometry {
             float x2 = coords[idx + 4], y2 = coords[idx + 5];
             float x3 = coords[idx + 6], y3 = coords[idx + 7];
 
-            vc.addVertex(mat, cx + rux * x0 + rvx * y0, cy + ruy * x0 + rvy * y0, cz + ruz * x0 + rvz * y0).setColor(r, g, b, a);
-            vc.addVertex(mat, cx + rux * x1 + rvx * y1, cy + ruy * x1 + rvy * y1, cz + ruz * x1 + rvz * y1).setColor(r, g, b, a);
-            vc.addVertex(mat, cx + rux * x2 + rvx * y2, cy + ruy * x2 + rvy * y2, cz + ruz * x2 + rvz * y2).setColor(r, g, b, a);
-            vc.addVertex(mat, cx + rux * x3 + rvx * y3, cy + ruy * x3 + rvy * y3, cz + ruz * x3 + rvz * y3).setColor(r, g, b, a);
+            vc.addVertex(mat, cx + rux * x0 + rvx * y0, cy + ruy * x0 + rvy * y0, cz + ruz * x0 + rvz * y0).setColor(r, g, b, aInt);
+            vc.addVertex(mat, cx + rux * x1 + rvx * y1, cy + ruy * x1 + rvy * y1, cz + ruz * x1 + rvz * y1).setColor(r, g, b, aInt);
+            vc.addVertex(mat, cx + rux * x2 + rvx * y2, cy + ruy * x2 + rvy * y2, cz + ruz * x2 + rvz * y2).setColor(r, g, b, aInt);
+            vc.addVertex(mat, cx + rux * x3 + rvx * y3, cy + ruy * x3 + rvy * y3, cz + ruz * x3 + rvz * y3).setColor(r, g, b, aInt);
         }
     }
 
@@ -167,7 +185,7 @@ public final class ProceduralMagicCircleGeometry {
                                                 float cx, float cy, float cz,
                                                 float radius, float outerRot, float innerRot,
                                                 float progress, float masterAlpha) {
-        CircleTemplate tpl = TEMPLATES.get(el);
+        CircleTemplate tpl = TEMPLATES_LOD.get(el);
         emitHorizontalLayerFast(vc, mat, tpl.outerBand,    cx, cy + 0.03f, cz, radius, outerRot, progress, el, masterAlpha);
         emitHorizontalLayerFast(vc, mat, tpl.midLattice,   cx, cy,         cz, radius, innerRot, progress, el, masterAlpha);
         emitHorizontalLayerFast(vc, mat, tpl.centerEmblem, cx, cy - 0.03f, cz, radius, -outerRot * 0.5f, progress, el, masterAlpha);
@@ -182,18 +200,19 @@ public final class ProceduralMagicCircleGeometry {
         float cs = Mth.cos(rot) * scale;
         float sn = Mth.sin(rot) * scale;
 
-        float pR = el.primaryR(),   pG = el.primaryG(),   pB = el.primaryB();
-        float sR = el.secondaryR(), sG = el.secondaryG(), sB = el.secondaryB();
-        float cR = el.coreR(),      cG = el.coreG(),      cB = el.coreB();
+        int pR = Math.round(el.primaryR() * 255.0f),   pG = Math.round(el.primaryG() * 255.0f),   pB = Math.round(el.primaryB() * 255.0f);
+        int sR = Math.round(el.secondaryR() * 255.0f), sG = Math.round(el.secondaryG() * 255.0f), sB = Math.round(el.secondaryB() * 255.0f);
+        int cR = Math.round(el.coreR() * 255.0f),      cG = Math.round(el.coreG() * 255.0f),      cB = Math.round(el.coreB() * 255.0f);
 
         float[] coords = mesh.coords;
         float[] alphas = mesh.alphaMul;
         byte[] tiers = mesh.colorTier;
+        float alphaScale = masterAlpha * 255.0f;
 
         for (int i = 0; i < limit; i++) {
-            float a = masterAlpha * alphas[i];
-            if (a <= 0.004f) continue;
-            float r, g, b;
+            int aInt = (int) (alphaScale * alphas[i]);
+            if (aInt <= 1) continue;
+            int r, g, b;
             int t = tiers[i];
             if (t == TIER_CORE) { r = cR; g = cG; b = cB; }
             else if (t == TIER_SECONDARY) { r = sR; g = sG; b = sB; }
@@ -205,10 +224,10 @@ public final class ProceduralMagicCircleGeometry {
             float x2 = coords[idx + 4], y2 = coords[idx + 5];
             float x3 = coords[idx + 6], y3 = coords[idx + 7];
 
-            vc.addVertex(mat, cx + x0 * cs - y0 * sn, cy, cz + x0 * sn + y0 * cs).setColor(r, g, b, a);
-            vc.addVertex(mat, cx + x1 * cs - y1 * sn, cy, cz + x1 * sn + y1 * cs).setColor(r, g, b, a);
-            vc.addVertex(mat, cx + x2 * cs - y2 * sn, cy, cz + x2 * sn + y2 * cs).setColor(r, g, b, a);
-            vc.addVertex(mat, cx + x3 * cs - y3 * sn, cy, cz + x3 * sn + y3 * cs).setColor(r, g, b, a);
+            vc.addVertex(mat, cx + x0 * cs - y0 * sn, cy, cz + x0 * sn + y0 * cs).setColor(r, g, b, aInt);
+            vc.addVertex(mat, cx + x1 * cs - y1 * sn, cy, cz + x1 * sn + y1 * cs).setColor(r, g, b, aInt);
+            vc.addVertex(mat, cx + x2 * cs - y2 * sn, cy, cz + x2 * sn + y2 * cs).setColor(r, g, b, aInt);
+            vc.addVertex(mat, cx + x3 * cs - y3 * sn, cy, cz + x3 * sn + y3 * cs).setColor(r, g, b, aInt);
         }
     }
 
@@ -627,6 +646,10 @@ public final class ProceduralMagicCircleGeometry {
     // ═══════════════════════════════════════════════════════════════════════════
 
     private static void addDualRing(LayerMesh m, float cx, float cy, float rad, float halfW, int segs, float alpha) {
+        if (buildingLod) {
+            addRing(m, cx, cy, rad, halfW * 1.15f, Math.max(12, segs / 3), TIER_PRIMARY, alpha);
+            return;
+        }
         addRing(m, cx, cy, rad, halfW, segs, TIER_PRIMARY, alpha);
         addRing(m, cx, cy, rad, halfW * 0.42f, segs, TIER_CORE, Math.min(1f, alpha * 1.05f));
     }
@@ -637,17 +660,22 @@ public final class ProceduralMagicCircleGeometry {
 
     private static void addDualArc(LayerMesh m, float cx, float cy, float rad, float halfW,
                                    float a0, float a1, int segs, float alpha) {
+        if (buildingLod) {
+            addArc(m, cx, cy, rad, halfW * 1.15f, a0, a1, Math.max(4, segs / 3), TIER_PRIMARY, alpha);
+            return;
+        }
         addArc(m, cx, cy, rad, halfW, a0, a1, segs, TIER_PRIMARY, alpha);
         addArc(m, cx, cy, rad, halfW * 0.42f, a0, a1, segs, TIER_CORE, Math.min(1f, alpha * 1.05f));
     }
 
     private static void addArc(LayerMesh m, float cx, float cy, float rad, float halfW,
                                float aStart, float aEnd, int segs, int tier, float alpha) {
+        int actualSegs = buildingLod ? Math.max(4, segs / 3) : segs;
         float rIn = Math.max(0.001f, rad - halfW);
         float rOut = rad + halfW;
-        for (int i = 0; i < segs; i++) {
-            float t0 = Mth.lerp((float) i / segs, aStart, aEnd);
-            float t1 = Mth.lerp((float) (i + 1) / segs, aStart, aEnd);
+        for (int i = 0; i < actualSegs; i++) {
+            float t0 = Mth.lerp((float) i / actualSegs, aStart, aEnd);
+            float t1 = Mth.lerp((float) (i + 1) / actualSegs, aStart, aEnd);
             float c0 = Mth.cos(t0), s0 = Mth.sin(t0);
             float c1 = Mth.cos(t1), s1 = Mth.sin(t1);
             m.addQuad(
@@ -660,6 +688,10 @@ public final class ProceduralMagicCircleGeometry {
     }
 
     private static void addLineDual(LayerMesh m, float x0, float y0, float x1, float y1, float halfW, float alpha) {
+        if (buildingLod) {
+            addLine(m, x0, y0, x1, y1, halfW * 1.15f, TIER_PRIMARY, alpha);
+            return;
+        }
         addLine(m, x0, y0, x1, y1, halfW, TIER_PRIMARY, alpha);
         addLine(m, x0, y0, x1, y1, halfW * 0.42f, TIER_CORE, Math.min(1f, alpha * 1.05f));
     }
@@ -849,7 +881,7 @@ public final class ProceduralMagicCircleGeometry {
         float halfCharW = halfH * 0.58f;
 
         // Fine astronomical degree-tick ring along outer edge of rune band
-        int tickCount = 72;
+        int tickCount = buildingLod ? 24 : 72;
         for (int t = 0; t < tickCount; t++) {
             float ta = (TWO_PI * t) / tickCount;
             boolean major = (t % 6 == 0);
@@ -858,7 +890,8 @@ public final class ProceduralMagicCircleGeometry {
                     major ? TIER_CORE : TIER_SECONDARY, alpha * (major ? 0.72f : 0.42f));
         }
 
-        for (int i = 0; i < count; i++) {
+        int runeStep = buildingLod ? 2 : 1;
+        for (int i = 0; i < count; i += runeStep) {
             float ang = (TWO_PI * i) / count;
             // Local tangent basis at angle: radial out = (cos, sin), tangent = (-sin, cos)
             float rx = Mth.cos(ang), ry = Mth.sin(ang);

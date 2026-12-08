@@ -25,5 +25,8 @@ public class ModEnchantmentTagsProvider extends EnchantmentTagsProvider {
                 .add(ModEnchantments.ELEMENT_EARTH)
                 .add(ModEnchantments.ELEMENT_LIGHT)
                 .add(ModEnchantments.ELEMENT_DARKNESS);
+
+        this.tag(net.minecraft.tags.EnchantmentTags.NON_TREASURE)
+                .add(ModEnchantments.PALADIN);
     }
 }

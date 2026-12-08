@@ -210,26 +210,10 @@ public class LaserBeamRenderer extends EntityRenderer<LaserBeamEntity> {
             }
         }
 
-        // If it's still charging, do not render the actual laser beam
+        // ── Check localAge relative to charge phase ──────────────────────────
         float localAge = totalAge - charge;
-        if (localAge < 0.0f) return;
 
-        // ── Compute scale multiplier based on local age / duration (1 second fade) ──
-        float fadeTicks = 20.0f; // Exactly 1 second
-        float alphaScale = 1.0f;
-        if (localAge < fadeTicks) {
-            alphaScale = localAge / fadeTicks;
-        } else if (localAge > duration - fadeTicks) {
-            alphaScale = (duration - localAge) / fadeTicks;
-        }
-        alphaScale = Math.max(0.0f, Math.min(1.0f, alphaScale));
-        if (alphaScale < 0.01f) return;
-
-        float halfW = (entity.getBeamWidth() * 0.5f) * alphaScale;
-
-
-        // ── Billboard right vector ───────────────────────────────────────────
-        // Compute beam direction, then cross with camera view to get the billboard axis.
+        // ── Compute billboard right vector early (used for pre-fire sightline & beam) ──
         float dirX = ex - sx;
         float dirY = ey - sy;
         float dirZ = ez - sz;
@@ -240,7 +224,6 @@ public class LaserBeamRenderer extends EntityRenderer<LaserBeamEntity> {
         dirY /= dirLen;
         dirZ /= dirLen;
 
-        // Camera look vector (from geometric center of beam to camera)
         float midX = (start.x == 0 && end.x == 0) ? sx : (sx + ex) * 0.5f;
         float midY = (start.y == 0 && end.y == 0) ? sy : (sy + ey) * 0.5f;
         float midZ = (start.z == 0 && end.z == 0) ? sz : (sz + ez) * 0.5f;
@@ -249,7 +232,7 @@ public class LaserBeamRenderer extends EntityRenderer<LaserBeamEntity> {
         float camDX = (float)(camPos.x - (lerpX + midX));
         float camDY = (float)(camPos.y - (lerpY + midY));
         float camDZ = (float)(camPos.z - (lerpZ + midZ));
-        
+
         float camLen = (float) Math.sqrt(camDX*camDX + camDY*camDY + camDZ*camDZ);
         if (camLen > 1e-4f) {
             camDX /= camLen;
@@ -259,64 +242,122 @@ public class LaserBeamRenderer extends EntityRenderer<LaserBeamEntity> {
             camDX = 0; camDY = 1; camDZ = 0;
         }
 
-        // right = dir × cam  (billboard perpendicular to both beam and camera)
         float rX = dirY * camDZ - dirZ * camDY;
         float rY = dirZ * camDX - dirX * camDZ;
         float rZ = dirX * camDY - dirY * camDX;
         float rLen = (float) Math.sqrt(rX*rX + rY*rY + rZ*rZ);
-        
+
         if (rLen < 1e-4f) {
-            // Beam is pointing nearly perfectly parallel directly AT or AWAY FROM the camera axis!
-            // We must dynamically compute an alternative perpendicular right vector.
-            // By crossing `dir` with a standard cardinal static axis, we derive a perfect plane.
-            float fallbackUpX = (Math.abs(dirY) > 0.8f) ? 1.0f : 0.0f; // If beam is heavily vertical, use X-axis
-            float fallbackUpY = (Math.abs(dirY) > 0.8f) ? 0.0f : 1.0f; // Otherwise use standard Y-axis
-            float fallbackUpZ = 0.0f;
-            
-            rX = dirY * fallbackUpZ - dirZ * fallbackUpY;
-            rY = dirZ * fallbackUpX - dirX * fallbackUpZ;
+            float fallbackUpX = (Math.abs(dirY) > 0.8f) ? 1.0f : 0.0f;
+            float fallbackUpY = (Math.abs(dirY) > 0.8f) ? 0.0f : 1.0f;
+            rX = dirY * 0.0f - dirZ * fallbackUpY;
+            rY = dirZ * fallbackUpX - dirX * 0.0f;
             rZ = dirX * fallbackUpY - dirY * fallbackUpX;
             rLen = (float) Math.sqrt(rX*rX + rY*rY + rZ*rZ);
-            
-            // Absolute worst-case safety net
             if (rLen < 1e-4f) {
                 rX = 1; rY = 0; rZ = 0; rLen = 1;
             }
         }
-        rX /= rLen;  rY /= rLen;  rZ /= rLen;
+        rX /= rLen; rY /= rLen; rZ /= rLen;
 
-        // ── Draw all layers via single buffer ────────────────────────────────
+        // Pre-fire targeting sightline during the second half of charge-up
+        if (localAge < 0.0f) {
+            if (!entity.isCoreHidden() && charge > 4 && totalAge > charge * 0.35f) {
+                float chargeFrac = (totalAge - charge * 0.35f) / Math.max(1.0f, charge * 0.65f);
+                float sightAlpha = Math.min(0.65f, 0.15f + 0.50f * chargeFrac);
+                float sightW = Math.max(0.03f, entity.getBeamWidth() * 0.08f);
+                poseStack.pushPose();
+                PoseStack.Pose pose = poseStack.last();
+                VertexConsumer vc = buffer.getBuffer(BEAM_LAYER);
+                drawQuadLayer(vc, pose.pose(), pose,
+                        sx, sy, sz, ex, ey, ez,
+                        rX, rY, rZ, sightW,
+                        coreR, coreG, coreB, sightAlpha, -totalAge * 0.15f, dirLen * 0.5f);
+                poseStack.popPose();
+            }
+            return;
+        }
+
+        // ── 1. Beam Travel from Source to Destination ────────────────────────
+        float travelTicks = Math.min(4.0f, Math.max(1.8f, duration * 0.22f));
+        float travelFrac = Math.min(1.0f, Math.max(0.04f, localAge / travelTicks));
+        float curEx = sx + (ex - sx) * travelFrac;
+        float curEy = sy + (ey - sy) * travelFrac;
+        float curEz = sz + (ez - sz) * travelFrac;
+        float curLen = dirLen * travelFrac;
+
+        // ── 2. Violent Ignition Overshoot + Clean Tail Fade ──────────────────
+        float fadeOutTicks = Math.min(10.0f, Math.max(4.0f, duration * 0.28f));
+        float alphaScale = 1.0f;
+        if (localAge > duration - fadeOutTicks) {
+            alphaScale = Math.max(0.0f, (duration - localAge) / fadeOutTicks);
+        }
+        if (alphaScale < 0.01f) return;
+
+        // Initial shockwave width surge right as the beam erupts
+        float surge = (localAge < 5.0f) ? (1.0f + 0.40f * (1.0f - localAge / 5.0f)) : 1.0f;
+        float pulse = 1.0f + 0.08f * (float) Math.sin(totalAge * 1.35f);
+        float halfW = (entity.getBeamWidth() * 0.5f) * surge * pulse * alphaScale;
+
+        // ── 3. Menacing 4-Layer Beam + Muzzle/Head Flares ────────────────────
         if (!entity.isCoreHidden()) {
             poseStack.pushPose();
 
             PoseStack.Pose   pose   = poseStack.last();
             Matrix4f         posM   = pose.pose();
             VertexConsumer   vc     = buffer.getBuffer(BEAM_LAYER);
-            float uvOffset = -(totalAge) * 0.35f; // Massively increased speed for a lightspeed effect
-            float uvLen = dirLen * 0.5f; // Scale UV so it doesn't stretch over long distances
+            float uvOffset = -(totalAge) * 0.45f;
+            float uvLen = Math.max(0.25f, curLen * 0.5f);
 
-            // Layer 1 — Outer glow (2.5× width, 40% alpha, slow scroll)
+            // Layer 1 — Wide menacing outer halo (3.2x width)
             drawQuadLayer(vc, posM, pose,
-                    sx, sy, sz, ex, ey, ez,
-                    rX, rY, rZ, halfW * 2.5f,
-                    coreR, coreG, coreB, 0.40f * alphaScale, uvOffset * 0.5f, uvLen);
+                    sx, sy, sz, curEx, curEy, curEz,
+                    rX, rY, rZ, halfW * 3.2f,
+                    coreR * 0.85f, coreG * 0.85f, coreB * 0.85f, 0.34f * alphaScale, uvOffset * 0.45f, uvLen);
 
-            // Layer 2 — Core beam (1× width, full alpha, normal scroll)
+            // Layer 2 — High-intensity mid plasma (1.6x width)
             drawQuadLayer(vc, posM, pose,
-                    sx, sy, sz, ex, ey, ez,
-                    rX, rY, rZ, halfW,
-                    coreR, coreG, coreB, 1.0f * alphaScale, uvOffset, uvLen);
+                    sx, sy, sz, curEx, curEy, curEz,
+                    rX, rY, rZ, halfW * 1.6f,
+                    coreR, coreG, coreB, 0.82f * alphaScale, uvOffset * 0.85f, uvLen);
 
-            // Layer 3 — Hot core (white, flickers, fast scroll)
+            // Layer 3 — Saturated solid core (0.95x width)
             drawQuadLayer(vc, posM, pose,
-                    sx, sy, sz, ex, ey, ez,
-                    rX, rY, rZ, halfW * 0.4f * flicker,
-                    1.0f, 1.0f, 1.0f, 1.0f * alphaScale, uvOffset * 1.5f, uvLen);
+                    sx, sy, sz, curEx, curEy, curEz,
+                    rX, rY, rZ, halfW * 0.95f,
+                    Math.min(1.0f, coreR + 0.25f), Math.min(1.0f, coreG + 0.25f), Math.min(1.0f, coreB + 0.25f),
+                    1.0f * alphaScale, uvOffset, uvLen);
+
+            // Layer 4 — White-hot flickering inner lance (0.42x width)
+            drawQuadLayer(vc, posM, pose,
+                    sx, sy, sz, curEx, curEy, curEz,
+                    rX, rY, rZ, halfW * 0.42f * flicker,
+                    1.0f, 1.0f, 1.0f, 1.0f * alphaScale, uvOffset * 1.6f, uvLen);
+
+            // Muzzle flare at source + leading plasma head flare at curEnd
+            float flareSize = halfW * 2.3f;
+            drawEndpointFlare(vc, posM, pose, sx, sy, sz, dirX, dirY, dirZ, rX, rY, rZ, flareSize, coreR, coreG, coreB, alphaScale);
+            drawEndpointFlare(vc, posM, pose, curEx, curEy, curEz, dirX, dirY, dirZ, rX, rY, rZ, flareSize * 1.15f, 1.0f, 1.0f, 1.0f, alphaScale);
 
             poseStack.popPose();
         }
 
         // Don't call super.render() — no shadow, no name tag needed for a beam
+    }
+
+    private static void drawEndpointFlare(
+            VertexConsumer vc, Matrix4f posM, PoseStack.Pose pose,
+            float cx, float cy, float cz,
+            float dirX, float dirY, float dirZ,
+            float rX, float rY, float rZ,
+            float size, float r, float g, float b, float alpha) {
+        float fx0 = cx - dirX * size;
+        float fy0 = cy - dirY * size;
+        float fz0 = cz - dirZ * size;
+        float fx1 = cx + dirX * size;
+        float fy1 = cy + dirY * size;
+        float fz1 = cz + dirZ * size;
+        drawQuadLayer(vc, posM, pose, fx0, fy0, fz0, fx1, fy1, fz1, rX, rY, rZ, size, r, g, b, 0.85f * alpha, 0.0f, 1.0f);
     }
 
     // ──────────────────────────────────────────────────────────────────────────

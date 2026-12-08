@@ -98,6 +98,14 @@ public class SwordProjectileEntity extends ThrowableItemProjectile {
         return this.entityData.get(IS_DEAD);
     }
 
+    public boolean hasLocked() {
+        return this.entityData.get(HAS_LOCKED);
+    }
+
+    public boolean hasFixedTarget() {
+        return this.entityData.get(HAS_FIXED_TARGET);
+    }
+
     public void initializeRotationDown() {
         // Will rely on the renderer reading tick data instead of forcing protected
         // fields
@@ -156,9 +164,16 @@ public class SwordProjectileEntity extends ThrowableItemProjectile {
             return; // Completely freeze rotation and movement logic
         }
 
+        int hoverTicks = this.entityData.get(HOVER_TICKS);
+
         if (!this.entityData.get(HAS_LOCKED)) {
-            // Hovering phase: JUST POINT DOWN. No spinning, no tweaking.
-            this.setDeltaMovement(Vec3.ZERO);
+            if (this.entityData.get(HAS_FIXED_TARGET) && this.tickCount >= Math.max(1, hoverTicks - 10) && this.tickCount < hoverTicks) {
+                // Upward thrust wind-up before plunging down
+                this.setDeltaMovement(new Vec3(0.0, 0.14, 0.0));
+            } else {
+                // Hovering phase: JUST POINT DOWN. No spinning, no tweaking.
+                this.setDeltaMovement(Vec3.ZERO);
+            }
         } else {
             // Flying phase: Calculate rotation naturally from deltaMovement exactly like an
             // arrow
@@ -176,8 +191,6 @@ public class SwordProjectileEntity extends ThrowableItemProjectile {
                         this.getY(), this.getZ(), 0, 0, 0);
             }
         }
-
-        int hoverTicks = this.entityData.get(HOVER_TICKS);
 
         // Client dynamic indicator rendering during charge up
         if (this.level().isClientSide && !this.entityData.get(HAS_LOCKED) && this.tickCount < hoverTicks) {

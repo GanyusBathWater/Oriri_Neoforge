@@ -12,64 +12,85 @@ public class LaserBeamSoundInstance extends AbstractTickableSoundInstance {
     private int lifeTime = 0;
 
     public LaserBeamSoundInstance(LaserBeamEntity beam) {
-        super(SoundEvents.WITHER_SPAWN, SoundSource.HOSTILE, SoundInstance.createUnseededRandom());
+        super(SoundEvents.GUARDIAN_ATTACK, SoundSource.HOSTILE, SoundInstance.createUnseededRandom());
         this.beam = beam;
-        this.looping = false;
+        this.looping = true;
         this.delay = 0;
-        this.volume = 0.01f; // Must be strictly > 0.0f or the SoundEngine immediately deletes the sound!
-        this.pitch = 0.5f; // Deep demonic rumble
-        this.x = beam.getX();
-        this.y = beam.getY();
-        this.z = beam.getZ();
+        this.volume = 1.8f;
+        this.pitch = 0.72f; // Deep, crackling continuous laser beam (loops seamlessly in OpenAL)
+        updatePositionToClosestPoint();
     }
 
     public static void play(LaserBeamEntity beam) {
-        Minecraft.getInstance().getSoundManager().play(new LaserBeamSoundInstance(beam));
+        var mc = Minecraft.getInstance();
+        var sm = mc.getSoundManager();
+        int duration = beam.getDurationTicks();
+
+        // Sudden violent slam on ignition for all beams (especially punchy on short beams like Pandemonius)
+        if (mc.level != null && !beam.isCoreHidden()) {
+            var start = beam.getBeamStart();
+            mc.level.playLocalSound(start.x, start.y, start.z,
+                    SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE,
+                    duration <= 30 ? 1.5f : 1.8f,
+                    duration <= 30 ? 1.15f : 0.75f,
+                    false);
+            if (duration <= 30) {
+                mc.level.playLocalSound(start.x, start.y, start.z,
+                        SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE,
+                        1.1f, 0.75f, false);
+            }
+        }
+
+        if (duration > 20) {
+            sm.play(new LaserBeamSoundInstance(beam));
+        }
     }
 
     @Override
     public void tick() {
         this.lifeTime++;
-        
-        // If the beam is abruptly dead, kill the sound.
+
         if (this.beam.isRemoved()) {
             this.stop();
             return;
         }
 
-        // Calculate 1-second (20 ticks) fade in and fade out
-        float maxVolume = 1.5f;
-        float fadeTicks = 20.0f;
-        int age = this.beam.getAgeTicks();
         int duration = this.beam.getDurationTicks();
-        
-        if (this.lifeTime <= fadeTicks) {
-            // Fade in over the first 20 ticks
-            this.volume = maxVolume * (this.lifeTime / fadeTicks);
-        } else if (age >= duration - fadeTicks) {
-            // Fade out over the last 20 ticks
-            float remaining = duration - age;
-            this.volume = maxVolume * (Math.max(0.0f, remaining) / fadeTicks);
-            if (this.volume <= 0.0f) {
-                this.stop();
-                return;
-            }
+        int localAge = this.beam.getAgeTicks() - this.beam.getChargeTicks();
+
+        // Keep full volume all the way through the active beam; fade only in the final 10 ticks
+        float maxVolume = 1.8f;
+        float fadeOutTicks = Math.min(10.0f, Math.max(4.0f, duration * 0.25f));
+        if (localAge >= duration) {
+            this.stop();
+            return;
+        } else if (localAge >= duration - fadeOutTicks) {
+            float remaining = duration - localAge;
+            this.volume = Math.max(0.01f, maxVolume * (remaining / fadeOutTicks));
         } else {
             this.volume = maxVolume;
         }
 
-        // Keep the sound localized to the beam's midpoint
-        this.x = this.beam.getX();
-        this.y = this.beam.getY();
-        this.z = this.beam.getZ();
+        updatePositionToClosestPoint();
+    }
 
-        // At 0.5 pitch, the wither sound lasts ~17 seconds (340 ticks). 
-        // We manually loop it right before it fades completely so it's seamless.
-        if (this.lifeTime >= 280) {
-            // CRITICAL: Schedule the new sound to start on the next frame to avoid 
-            // ConcurrentModificationException in the SoundEngine's tick loop!
-            Minecraft.getInstance().execute(() -> play(this.beam));
-            this.stop(); // stop this instance since a new one took over
+    private void updatePositionToClosestPoint() {
+        var mc = Minecraft.getInstance();
+        var start = this.beam.getBeamStart();
+        var end = this.beam.getBeamEnd();
+        if (mc.player != null && start.distanceToSqr(end) > 1e-4) {
+            var p = mc.player.getEyePosition();
+            var seg = end.subtract(start);
+            double lenSq = seg.lengthSqr();
+            double t = Math.max(0.0, Math.min(1.0, p.subtract(start).dot(seg) / lenSq));
+            var closest = start.add(seg.scale(t));
+            this.x = closest.x;
+            this.y = closest.y;
+            this.z = closest.z;
+        } else {
+            this.x = this.beam.getX();
+            this.y = this.beam.getY();
+            this.z = this.beam.getZ();
         }
     }
 }

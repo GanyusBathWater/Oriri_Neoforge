@@ -4,11 +4,10 @@ import net.ganyusbathwater.oririmod.util.ElementalMagicCircleType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.Iterator;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Client-side state for active 3D self-building elemental magic circles, live weapon charging
@@ -63,8 +62,8 @@ public final class BossMagicCircleClientState {
     }
 
     private static final int MAX_ACTIVE_CIRCLES = 220;
-    private static final List<ActiveCircle> ACTIVE = new CopyOnWriteArrayList<>();
-    private static final List<ActiveCircle> DEBUG_PREVIEW = new CopyOnWriteArrayList<>();
+    private static final List<ActiveCircle> ACTIVE = new ArrayList<>();
+    private static final List<ActiveCircle> DEBUG_PREVIEW = new ArrayList<>();
     private static final Map<String, ChargingCircle> CHARGING = new ConcurrentHashMap<>();
     private static boolean debugPreviewEnabled = false;
 
@@ -87,17 +86,20 @@ public final class BossMagicCircleClientState {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
 
-        // Soft cap so extreme spam never impacts FPS
-        while (ACTIVE.size() >= MAX_ACTIVE_CIRCLES) {
-            ACTIVE.remove(0);
-        }
         long startTick = mc.level.getGameTime() + Math.max(0, delayTicks);
-        ACTIVE.add(new ActiveCircle(center, normal, element, mode, radius,
-                startTick, durationTicks, buildTicks));
+        synchronized (ACTIVE) {
+            while (ACTIVE.size() >= MAX_ACTIVE_CIRCLES) {
+                ACTIVE.remove(0);
+            }
+            ACTIVE.add(new ActiveCircle(center, normal, element, mode, radius,
+                    startTick, durationTicks, buildTicks));
+        }
     }
 
     public static List<ActiveCircle> getActiveCircles() {
-        return ACTIVE;
+        synchronized (ACTIVE) {
+            return new ArrayList<>(ACTIVE);
+        }
     }
 
     /** Refreshes (or starts) a live charging magic circle keyed by {@code key} (e.g. {@code entityId + ":hand"}). */
@@ -129,14 +131,8 @@ public final class BossMagicCircleClientState {
     }
 
     public static void cleanExpired(long currentGameTime) {
-        if (!ACTIVE.isEmpty()) {
-            Iterator<ActiveCircle> it = ACTIVE.iterator();
-            while (it.hasNext()) {
-                ActiveCircle c = it.next();
-                if (currentGameTime - c.startTick >= c.durationTicks) {
-                    ACTIVE.remove(c);
-                }
-            }
+        synchronized (ACTIVE) {
+            ACTIVE.removeIf(c -> currentGameTime - c.startTick >= c.durationTicks);
         }
         if (!CHARGING.isEmpty()) {
             CHARGING.entrySet().removeIf(e -> (currentGameTime - e.getValue().lastRefreshTick) > 3);
@@ -144,7 +140,9 @@ public final class BossMagicCircleClientState {
     }
 
     public static void clearAll() {
-        ACTIVE.clear();
+        synchronized (ACTIVE) {
+            ACTIVE.clear();
+        }
         DEBUG_PREVIEW.clear();
         debugPreviewEnabled = false;
         CHARGING.clear();

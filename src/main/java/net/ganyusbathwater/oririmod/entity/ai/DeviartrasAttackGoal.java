@@ -61,11 +61,10 @@ public class DeviartrasAttackGoal extends Goal {
      */
     private static final int SPORE_BLOSSOM_SPAWN_TICK = 20;
 
-    /**
-     * Global cooldown between special attacks (100 t = 5 s).
-     * Decremented every tick via {@link #tickGlobalCooldown()}.
-     */
-    private static final int GLOBAL_CD = 100;
+    /** Global cooldown between special attacks (60t = 3s Phase 1, 45t = 2.25s Phase 2). */
+    private static final int GLOBAL_CD_P1 = 60;
+    private static final int GLOBAL_CD_P2 = 45;
+    private static final int BURROW_ANIM_TICKS = 45;
 
     /** Max follow range for engaging (48 blocks²). */
     private static final double MAX_RANGE_SQ = 48.0 * 48.0;
@@ -76,8 +75,16 @@ public class DeviartrasAttackGoal extends Goal {
     private int timer        = 0;
     /** Which attack is currently in progress (DeviartrasEntity constant). */
     private int chosenAttack = DeviartrasEntity.ATTACK_NONE;
+    private int lastAttack   = DeviartrasEntity.ATTACK_NONE;
     /** Whether the primary action (hit / spawn / mechanic) has fired this cycle. */
     private boolean actionFired = false;
+
+    // Pending Seed Mortar impacts for Overgrowth + Burrow destination + Spore Wave tracking
+    private final java.util.List<PendingMortar> pendingMortars = new java.util.ArrayList<>();
+    private final java.util.Set<Integer> sporeWaveHitIds = new java.util.HashSet<>();
+    private net.minecraft.world.phys.Vec3 burrowDest = null;
+
+    private record PendingMortar(net.minecraft.world.phys.Vec3 start, net.minecraft.world.phys.Vec3 pos, int startTick, int impactTick) {}
 
     /** Global cooldown shared by all special attacks. Ticked externally. */
     private int globalCooldown = 0;
@@ -123,6 +130,9 @@ public class DeviartrasAttackGoal extends Goal {
     public void start() {
         timer       = 0;
         actionFired = false;
+        pendingMortars.clear();
+        sporeWaveHitIds.clear();
+        burrowDest = null;
 
         // Decide which special attack to use
         chosenAttack = pickSpecial();
@@ -143,21 +153,27 @@ public class DeviartrasAttackGoal extends Goal {
 
         // Dispatch per-attack tick logic
         switch (chosenAttack) {
-            case DeviartrasEntity.ATTACK_OVERGROWTH   -> tickOvergrowth();
-            case DeviartrasEntity.ATTACK_VINE_LOCK    -> tickVineLock();
-            case DeviartrasEntity.ATTACK_SPORE_BLOSSOM-> tickSporeBlossom();
+            case DeviartrasEntity.ATTACK_OVERGROWTH    -> tickOvergrowth();
+            case DeviartrasEntity.ATTACK_VINE_LOCK     -> tickVineLock();
+            case DeviartrasEntity.ATTACK_SPORE_BLOSSOM -> tickSporeBlossom();
+            case DeviartrasEntity.ATTACK_BURROW        -> tickBurrow();
         }
     }
 
     @Override
     public void stop() {
-        // All specials share the 100-tick global cooldown
-        globalCooldown = GLOBAL_CD;
+        globalCooldown = boss.isPhase2() ? GLOBAL_CD_P2 : GLOBAL_CD_P1;
+        lastAttack = chosenAttack;
 
+        boss.setInvisible(false);
+        boss.setInvulnerable(false);
         boss.setAttackType(DeviartrasEntity.ATTACK_NONE);
         chosenAttack = DeviartrasEntity.ATTACK_NONE;
         timer        = 0;
         actionFired  = false;
+        pendingMortars.clear();
+        sporeWaveHitIds.clear();
+        burrowDest = null;
     }
 
     // ── Per-attack tick logic ──────────────────────────────────────────────────
@@ -175,96 +191,221 @@ public class DeviartrasAttackGoal extends Goal {
      *            via a network packet or data-driven locator query.
      */
     private void tickOvergrowth() {
-        // Fire the summon ONCE, just before the particle window opens
+        // Fire the summon ONCE (capped inside spawnPlantTurrets)
         if (!actionFired && timer == OVERGROWTH_PARTICLE_START - 1) {
             actionFired = true;
             boss.spawnPlantTurrets();
         }
 
+        // Seed Mortar Volley: lob telegraphed spore mortars onto the target's predicted path
+        if (boss.level() instanceof ServerLevel sl) {
+            boolean isMortarTick = (timer == 14 || timer == 24 || (boss.isPhase2() && timer == 34));
+            LivingEntity target = boss.getTarget();
+            if (isMortarTick && target != null && target.isAlive()) {
+                net.minecraft.world.phys.Vec3 vel = target.getDeltaMovement();
+                double tx = target.getX() + vel.x * 10.0 + (boss.getRandom().nextDouble() - 0.5) * 2.2;
+                double tz = target.getZ() + vel.z * 10.0 + (boss.getRandom().nextDouble() - 0.5) * 2.2;
+                BlockPos gp = DeviartrasEntity.snapToGround(sl, BlockPos.containing(tx, target.getY() + 1.0, tz));
+                net.minecraft.world.phys.Vec3 startPos = new net.minecraft.world.phys.Vec3(
+                        boss.getX(), boss.getY() + 1.6, boss.getZ());
+                net.minecraft.world.phys.Vec3 impact = new net.minecraft.world.phys.Vec3(tx, gp.getY() + 1.0, tz);
+                pendingMortars.add(new PendingMortar(startPos, impact, timer, timer + 18));
+
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendAoEIndicatorToPlayersAround(
+                        sl, gp, 2.0F, 20, 0x8855FF44);
+                sl.playSound(null, boss.getX(), boss.getY() + 1.5, boss.getZ(),
+                        net.minecraft.sounds.SoundEvents.WITCH_THROW, net.minecraft.sounds.SoundSource.HOSTILE, 0.9f, 1.2f);
+            }
+
+            var seedDust = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.35f, 1.0f, 0.25f), 1.6f);
+            var it = pendingMortars.iterator();
+            while (it.hasNext()) {
+                PendingMortar m = it.next();
+                if (timer < m.impactTick()) {
+                    float frac = (float) (timer - m.startTick()) / Math.max(1, m.impactTick() - m.startTick());
+                    double px = net.minecraft.util.Mth.lerp(frac, m.start().x, m.pos().x);
+                    double pz = net.minecraft.util.Mth.lerp(frac, m.start().z, m.pos().z);
+                    double py = net.minecraft.util.Mth.lerp(frac, m.start().y, m.pos().y) + Math.sin(frac * Math.PI) * 4.5;
+                    sl.sendParticles(seedDust, px, py, pz, 3, 0.08, 0.08, 0.08, 0.0);
+                    sl.sendParticles(ParticleTypes.FALLING_SPORE_BLOSSOM, px, py, pz, 2, 0.12, 0.12, 0.12, 0.02);
+                } else {
+                    it.remove();
+                    sl.playSound(null, m.pos().x, m.pos().y, m.pos().z,
+                            net.minecraft.sounds.SoundEvents.SLIME_SQUISH, net.minecraft.sounds.SoundSource.HOSTILE, 1.0f, 0.9f);
+                    sl.sendParticles(seedDust, m.pos().x, m.pos().y + 0.3, m.pos().z,
+                            16, 0.7, 0.3, 0.7, 0.05);
+                    sl.sendParticles(ParticleTypes.FALLING_SPORE_BLOSSOM, m.pos().x, m.pos().y + 0.5, m.pos().z,
+                            18, 0.7, 0.4, 0.7, 0.08);
+                    sl.sendParticles(ParticleTypes.COMPOSTER, m.pos().x, m.pos().y + 0.2, m.pos().z,
+                            14, 0.8, 0.2, 0.8, 0.08);
+
+                    net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
+                            m.pos().x - 2.0, m.pos().y - 0.8, m.pos().z - 2.0,
+                            m.pos().x + 2.0, m.pos().y + 2.0, m.pos().z + 2.0);
+                    for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, box,
+                            e -> e.isAlive() && (e instanceof Player || e.getPersistentData().getBoolean("OririSummoned")))) {
+                        hit.hurt(sl.damageSources().indirectMagic(boss, boss), 5.5F);
+                        hit.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0, false, true));
+                    }
+                }
+            }
+        }
+
         // ── Dirt particle burst at the "left_plant_mouth" locator ─────────────
-        // Window: tick 15 → 20 (every tick within this range)
-        // The locator approximation is +0.4 blocks in X, +1.6 blocks in Y.
-        // Replace with a proper locator lookup if you attach a locator-sync system.
         if (timer >= OVERGROWTH_PARTICLE_START && timer <= OVERGROWTH_PARTICLE_END) {
             if (boss.level() instanceof ServerLevel serverLevel) {
-                double lx = boss.getX() + 0.4;   // approximate left_plant_mouth X
-                double ly = boss.getY() + 1.6;   // approximate left_plant_mouth Y
+                double lx = boss.getX() + 0.4;
+                double ly = boss.getY() + 1.6;
                 double lz = boss.getZ();
                 serverLevel.sendParticles(
                         ParticleTypes.MYCELIUM,
                         lx, ly, lz,
-                        5,   // count per tick
-                        0.15, 0.1, 0.15, // spread
-                        0.0  // speed
-                );
+                        5, 0.15, 0.1, 0.15, 0.0);
             }
         }
     }
 
-    /**
-     * Vine Lock tick.
-     * Animation: deviartras_vine_lock (45 t)
-     *
-     * Uses the existing {@link RootAttackUtil#unleash} — the same mechanic fired
-     * by BossAttackDebugWandItem.ROOT_ATTACK.  RootAttackUtil has a built-in 60-tick
-     * (3 s) delay and shows an AoE indicator, then erupts vine visuals + applies
-     * STUNNED (80 t) to entities in a 2-block radius.
-     *
-     * We fire at animation tick 20 (midpoint of the 45-t animation) so the boss
-     * has a clear "charging" phase before the vines erupt.
-     *
-     * Particles: minecraft:falling_spore_blossom at "right_hand" locator,
-     *            from tick 5 to tick 40 (every tick within this range).
-     */
     private void tickVineLock() {
-        // ── Fire RootAttackUtil at animation start (once) ─────────────────
-        if (!actionFired && timer == 1) {
-            actionFired = true;
+        // Staggered 3-point sweeping root line along the target's movement path
+        if ((timer == 1 || timer == 10 || timer == 20) && boss.level() instanceof ServerLevel serverLevel) {
             LivingEntity target = boss.getTarget();
-            if (target != null && target.isAlive() && boss.level() instanceof ServerLevel serverLevel) {
-                // Ground-snap: vines erupt from the floor, not mid-air
-                BlockPos groundPos = target.blockPosition();
-                while (groundPos.getY() > serverLevel.getMinBuildHeight()
-                        && serverLevel.isEmptyBlock(groundPos.below())) {
-                    groundPos = groundPos.below();
-                }
-                while (!serverLevel.isEmptyBlock(groundPos)) {
-                    groundPos = groundPos.above();
-                }
-                // 3-second delayed vine eruption + AoE indicator + NATURE seal + STUNNED effect
+            if (target != null && target.isAlive()) {
+                double lead = (timer == 1) ? 0.0 : (timer == 10 ? 8.0 : 16.0);
+                net.minecraft.world.phys.Vec3 vel = target.getDeltaMovement();
+                double tx = target.getX() + vel.x * lead;
+                double tz = target.getZ() + vel.z * lead;
+                BlockPos groundPos = DeviartrasEntity.snapToGround(
+                        serverLevel, BlockPos.containing(tx, target.getY() + 1.0, tz));
                 RootAttackUtil.unleash(serverLevel, groundPos, boss.getId());
             }
         }
 
-        // ── Falling spore blossom particles at "right_hand" locator ──────────
-        // Approximate locator: +0.5 blocks in X, +1.4 blocks in Y.
         if (timer >= VINE_LOCK_PARTICLE_START && timer <= VINE_LOCK_PARTICLE_END) {
             if (boss.level() instanceof ServerLevel serverLevel) {
-                double rx = boss.getX() + 0.5;   // approximate right_hand X
-                double ry = boss.getY() + 1.4;   // approximate right_hand Y
+                double rx = boss.getX() + 0.5;
+                double ry = boss.getY() + 1.4;
                 double rz = boss.getZ();
                 serverLevel.sendParticles(
                         ParticleTypes.FALLING_SPORE_BLOSSOM,
                         rx, ry, rz,
-                        3,   // count per tick
-                        0.1, 0.1, 0.1,
-                        0.0
-                );
+                        3, 0.1, 0.1, 0.1, 0.0);
             }
         }
     }
 
-    /**
-     * Spore Blossom tick.
-     * Animation: deviartras_spore_blossom (40 t)
-     *
-     * CRITICAL: the eye_of_desolation spawn fires at EXACTLY tick 20.
-     */
     private void tickSporeBlossom() {
-        // Spawn the spore blossom(s) at the precise moment specified in the design doc
         if (!actionFired && timer == SPORE_BLOSSOM_SPAWN_TICK) {
             actionFired = true;
             boss.spawnSporeBlossom();
+
+            if (boss.level() instanceof ServerLevel sl) {
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                        sl, boss.position().add(0, 0.15, 0), new net.minecraft.world.phys.Vec3(0, 1, 0),
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.SHOCKWAVE_RING,
+                        8.5F, 16, 4);
+                sl.playSound(null, boss.getX(), boss.getY(), boss.getZ(),
+                        net.minecraft.sounds.SoundEvents.WITCH_THROW, net.minecraft.sounds.SoundSource.HOSTILE, 1.2f, 0.85f);
+            }
+        }
+
+        // Expanding jumpable Spore Wave: continuous visible 3D ring every tick from 20..32
+        if (timer >= 20 && timer <= 32 && boss.level() instanceof ServerLevel sl) {
+            float prog = (timer - 20) / 12.0F;
+            float visualR = 1.2F + prog * 7.3F;
+            var waveDust = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.4f, 0.95f, 0.3f), 1.3f);
+            int pts = 24;
+            for (int k = 0; k < pts; k++) {
+                double ang = (Math.PI * 2.0 * k) / pts;
+                double wx = boss.getX() + Math.cos(ang) * visualR;
+                double wz = boss.getZ() + Math.sin(ang) * visualR;
+                sl.sendParticles(waveDust, wx, boss.getY() + 0.45, wz, 1, 0.05, 0.08, 0.05, 0.0);
+                if ((k & 1) == 0) {
+                    sl.sendParticles(ParticleTypes.FALLING_SPORE_BLOSSOM, wx, boss.getY() + 0.65, wz, 1, 0.08, 0.1, 0.08, 0.01);
+                }
+            }
+        }
+
+        // Expanding jumpable Spore Wave hit checks (rings at 3.2 -> 5.8 -> 8.5 blocks)
+        if ((timer == 22 || timer == 26 || timer == 30) && boss.level() instanceof ServerLevel sl) {
+            float ringR = (timer == 22) ? 3.2F : (timer == 26 ? 5.8F : 8.5F);
+            float innerR = ringR - 2.4F;
+
+            net.minecraft.world.phys.AABB box = boss.getBoundingBox().inflate(ringR, 1.4, ringR);
+            for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, box,
+                    e -> e.isAlive() && (e instanceof Player || e.getPersistentData().getBoolean("OririSummoned")))) {
+                if (sporeWaveHitIds.contains(hit.getId())) continue;
+                if (hit.getY() - boss.getY() >= 1.35) continue; // Can jump over the low spore wave!
+                double dx = hit.getX() - boss.getX();
+                double dz = hit.getZ() - boss.getZ();
+                double distSq = dx * dx + dz * dz;
+                if (distSq >= innerR * innerR && distSq <= ringR * ringR) {
+                    sporeWaveHitIds.add(hit.getId());
+                    hit.hurt(sl.damageSources().indirectMagic(boss, boss), 6.0F);
+                    hit.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 0, false, true));
+                }
+            }
+        }
+    }
+
+    private void tickBurrow() {
+        if (!(boss.level() instanceof ServerLevel sl)) return;
+        if (timer == 1) {
+            sl.playSound(null, boss.getX(), boss.getY(), boss.getZ(),
+                    net.minecraft.sounds.SoundEvents.ROOTED_DIRT_BREAK, net.minecraft.sounds.SoundSource.HOSTILE, 1.4f, 0.8f);
+            sl.sendParticles(ParticleTypes.COMPOSTER, boss.getX(), boss.getY() + 0.5, boss.getZ(),
+                    22, 0.7, 0.4, 0.7, 0.1);
+        } else if (timer == 18) {
+            boss.setInvisible(true);
+            boss.setInvulnerable(true);
+
+            LivingEntity target = boss.getTarget();
+            double anchorX = target != null ? target.getX() : boss.getX();
+            double anchorZ = target != null ? target.getZ() : boss.getZ();
+            double angle = boss.getRandom().nextDouble() * Math.PI * 2.0;
+            double dist = 9.0 + boss.getRandom().nextDouble() * 3.5;
+            double ex = anchorX + Math.cos(angle) * dist;
+            double ez = anchorZ + Math.sin(angle) * dist;
+            BlockPos gp = DeviartrasEntity.snapToGround(sl, BlockPos.containing(ex, boss.getY() + 2.0, ez));
+            burrowDest = new net.minecraft.world.phys.Vec3(ex, gp.getY() + 1.0, ez);
+
+            net.ganyusbathwater.oririmod.network.NetworkHandler.sendAoEIndicatorToPlayersAround(
+                    sl, gp, 3.5F, 20, 0x8844EE55);
+        } else if (timer > 18 && timer < 36 && burrowDest != null) {
+            // Travelling underground root/dirt trail toward emergence point
+            float frac = (timer - 18) / 18.0F;
+            double tx = net.minecraft.util.Mth.lerp(frac, boss.getX(), burrowDest.x);
+            double ty = net.minecraft.util.Mth.lerp(frac, boss.getY(), burrowDest.y);
+            double tz = net.minecraft.util.Mth.lerp(frac, boss.getZ(), burrowDest.z);
+            sl.sendParticles(ParticleTypes.MYCELIUM, tx, ty + 0.2, tz, 6, 0.35, 0.15, 0.35, 0.04);
+            sl.sendParticles(ParticleTypes.COMPOSTER, tx, ty + 0.3, tz, 4, 0.3, 0.2, 0.3, 0.04);
+            sl.sendParticles(ParticleTypes.FALLING_SPORE_BLOSSOM,
+                    burrowDest.x, burrowDest.y + 0.4, burrowDest.z, 5, 0.9, 0.3, 0.9, 0.03);
+        } else if (timer == 36) {
+            boss.setInvisible(false);
+            boss.setInvulnerable(false);
+            if (burrowDest != null) {
+                boss.teleportTo(burrowDest.x, burrowDest.y, burrowDest.z);
+                sl.playSound(null, burrowDest.x, burrowDest.y, burrowDest.z,
+                        net.minecraft.sounds.SoundEvents.ROOTED_DIRT_PLACE, net.minecraft.sounds.SoundSource.HOSTILE, 1.5f, 0.9f);
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                        sl, burrowDest.add(0, 0.1, 0), new net.minecraft.world.phys.Vec3(0, 1, 0),
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                        net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.GROUND_SEAL,
+                        3.5F, 30, 8);
+                sl.sendParticles(ParticleTypes.FALLING_SPORE_BLOSSOM,
+                        burrowDest.x, burrowDest.y + 0.8, burrowDest.z, 28, 1.2, 0.6, 1.2, 0.1);
+
+                net.minecraft.world.phys.AABB box = new net.minecraft.world.phys.AABB(
+                        burrowDest.x - 3.5, burrowDest.y - 1.0, burrowDest.z - 3.5,
+                        burrowDest.x + 3.5, burrowDest.y + 2.5, burrowDest.z + 3.5);
+                for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, box,
+                        e -> e.isAlive() && (e instanceof Player || e.getPersistentData().getBoolean("OririSummoned")))) {
+                    hit.hurt(sl.damageSources().indirectMagic(boss, boss), 7.0F);
+                    hit.knockback(1.1, burrowDest.x - hit.getX(), burrowDest.z - hit.getZ());
+                }
+            }
+            boss.triggerAnim("attack_controller", "deviartras_idle");
         }
     }
 
@@ -276,21 +417,26 @@ public class DeviartrasAttackGoal extends Goal {
             case DeviartrasEntity.ATTACK_OVERGROWTH    -> OVERGROWTH_ANIM_TICKS;
             case DeviartrasEntity.ATTACK_VINE_LOCK     -> VINE_LOCK_ANIM_TICKS;
             case DeviartrasEntity.ATTACK_SPORE_BLOSSOM -> SPORE_BLOSSOM_ANIM_TICKS;
+            case DeviartrasEntity.ATTACK_BURROW        -> BURROW_ANIM_TICKS;
             default -> 20;
         };
     }
 
     /**
-     * Picks a random special attack from {OVERGROWTH, VINE_LOCK, SPORE_BLOSSOM}.
-     * Re-rolls once if the same attack as last time would be selected.
+     * Picks a special attack without repeating the previous one.
+     * In Phase 2, allows BURROW repositioning when the player crowds Deviartras.
      */
     private int pickSpecial() {
-        int[] options = {
-            DeviartrasEntity.ATTACK_OVERGROWTH,
-            DeviartrasEntity.ATTACK_VINE_LOCK,
-            DeviartrasEntity.ATTACK_SPORE_BLOSSOM
-        };
-        return options[boss.getRandom().nextInt(options.length)];
+        java.util.List<Integer> options = new java.util.ArrayList<>(4);
+        options.add(DeviartrasEntity.ATTACK_OVERGROWTH);
+        options.add(DeviartrasEntity.ATTACK_VINE_LOCK);
+        options.add(DeviartrasEntity.ATTACK_SPORE_BLOSSOM);
+        LivingEntity target = boss.getTarget();
+        if (boss.isPhase2() && target != null && boss.distanceToSqr(target) <= 36.0) {
+            options.add(DeviartrasEntity.ATTACK_BURROW);
+        }
+        options.remove(Integer.valueOf(lastAttack));
+        return options.get(boss.getRandom().nextInt(options.size()));
     }
 
     /** Fires the correct GeckoLib triggerable animation for the given attack. */
@@ -299,6 +445,7 @@ public class DeviartrasAttackGoal extends Goal {
             case DeviartrasEntity.ATTACK_OVERGROWTH    -> "deviartras_overgrowth";
             case DeviartrasEntity.ATTACK_VINE_LOCK     -> "deviartras_vine_lock";
             case DeviartrasEntity.ATTACK_SPORE_BLOSSOM -> "deviartras_spore_blossom";
+            case DeviartrasEntity.ATTACK_BURROW        -> "deviartras_burrow";
             default -> "deviartras_idle";
         };
         boss.triggerAnim("attack_controller", animName);

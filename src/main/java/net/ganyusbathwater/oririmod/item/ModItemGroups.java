@@ -442,6 +442,7 @@ public class ModItemGroups {
                                     enchs.put(net.ganyusbathwater.oririmod.enchantment.ModEnchantments.SNIPER, 1);
                                     enchs.put(net.ganyusbathwater.oririmod.enchantment.ModEnchantments.INVINCIBLE, 1);
                                     enchs.put(net.ganyusbathwater.oririmod.enchantment.ModEnchantments.TEACHER, 3);
+                                    enchs.put(net.ganyusbathwater.oririmod.enchantment.ModEnchantments.PALADIN, 1);
                                     enchs.put(
                                             net.ganyusbathwater.oririmod.enchantment.ModEnchantments.MANA_REGENERATION,
                                             1);

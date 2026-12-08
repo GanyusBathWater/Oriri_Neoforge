@@ -200,6 +200,8 @@
   "tooltip.oririmod.invincible": "The Item Will No Longer Loose Durability",
   "enchantment.oririmod.teacher": "Teacher",
   "tooltip.oririmod.teacher": "Increases the XP Gained. Only Works on Helmets",
+  "enchantment.oririmod.paladin": "Paladin",
+  "tooltip.oririmod.paladin": "Allows shields to block weak boss melee attacks and lets the Jade Shield reflect projectiles at 3x durability cost",
   "item.oririmod.elderberry": "Elderberry",
   "item.oririmod.dragon_fruit": "Dragon Fruit",
   "item.oririmod.the_first_apple": "The First Apple",

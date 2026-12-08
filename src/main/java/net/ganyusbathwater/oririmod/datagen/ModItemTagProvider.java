@@ -217,5 +217,11 @@ public class ModItemTagProvider extends ItemTagsProvider {
 
         this.tag(ItemTags.SAND)
                 .add(net.ganyusbathwater.oririmod.block.ModBlocks.ABYSS_SAND.get().asItem());
+
+        this.tag(net.ganyusbathwater.oririmod.util.ModTags.Items.SHIELDS)
+                .add(
+                        net.minecraft.world.item.Items.SHIELD,
+                        net.ganyusbathwater.oririmod.item.ModItems.JADE_SHIELD.get()
+                );
     }
 }

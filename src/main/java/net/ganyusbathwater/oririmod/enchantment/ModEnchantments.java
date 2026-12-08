@@ -25,6 +25,9 @@ public class ModEnchantments {
         public static final ResourceKey<Enchantment> TEACHER = ResourceKey.create(Registries.ENCHANTMENT,
                         ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "teacher"));
 
+        public static final ResourceKey<Enchantment> PALADIN = ResourceKey.create(Registries.ENCHANTMENT,
+                        ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "paladin"));
+
         public static final ResourceKey<Enchantment> MANA_REGENERATION = ResourceKey.create(Registries.ENCHANTMENT,
                         ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "mana_regeneration"));
         public static final ResourceKey<Enchantment> MANA_CAPACITY = ResourceKey.create(Registries.ENCHANTMENT,
@@ -178,6 +181,17 @@ public class ModEnchantments {
                                 Enchantment.enchantment(elementDef).exclusiveWith(exclusiveElements));
                 registerEnchantments(context, ELEMENT_DARKNESS,
                                 Enchantment.enchantment(elementDef).exclusiveWith(exclusiveElements));
+
+                // --- SHIELD ENCHANTMENT (RARE) ---
+                registerEnchantments(context, PALADIN, Enchantment.enchantment(Enchantment.definition(
+                                items.getOrThrow(net.ganyusbathwater.oririmod.util.ModTags.Items.SHIELDS),
+                                2,
+                                1,
+                                Enchantment.dynamicCost(18, 10),
+                                Enchantment.dynamicCost(48, 10),
+                                6,
+                                EquipmentSlotGroup.MAINHAND,
+                                EquipmentSlotGroup.OFFHAND)));
         }
 
         private static void registerEnchantments(BootstrapContext<Enchantment> registry, ResourceKey<Enchantment> key,

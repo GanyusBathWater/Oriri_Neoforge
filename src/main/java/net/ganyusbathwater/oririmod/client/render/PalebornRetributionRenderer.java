@@ -135,6 +135,13 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
             float chargeProg = supercharging
                     ? Mth.clamp((age - PalebornRetributionEntity.CHARGE_START_TICK) / 90.0f, 0f, 1f) : 0f;
 
+            var cam = net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera();
+            net.minecraft.world.phys.Vec3 camPos = cam.getPosition();
+            org.joml.Vector3f camLook = cam.getLookVector();
+            double entX = entity.getX();
+            double entY = entity.getY();
+            double entZ = entity.getZ();
+
             for (int i = 0; i < sats.length; i++) {
                 PalebornRetributionEntity.SatelliteCircle sc = sats[i];
                 float localAge = age - sc.igniteTick;
@@ -143,6 +150,14 @@ public class PalebornRetributionRenderer extends EntityRenderer<PalebornRetribut
                 float buildT = Mth.clamp(localAge / 24.0f, 0f, 1f);
                 float eased = 1.0f - (1.0f - buildT) * (1.0f - buildT);
                 float r = sc.radius * (0.50f + 0.50f * eased);
+
+                // Camera behind-plane culling for off-screen sky circles
+                double dx = (entX + sc.offsetX) - camPos.x;
+                double dy = (entY + sc.offsetY) - camPos.y;
+                double dz = (entZ + sc.offsetZ) - camPos.z;
+                if (dx * camLook.x + dy * camLook.y + dz * camLook.z < -r * 1.35) {
+                    continue;
+                }
                 float outerRot = ((i & 1) == 0 ? 1f : -1f) * localAge * 0.020f + i * 0.7f;
                 float innerRot = -outerRot * 0.75f;
 

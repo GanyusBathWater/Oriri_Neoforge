@@ -143,9 +143,9 @@ public class HairPhysicsController {
                 targetYaw = 0.0F;
 
                 // Behavior 3: Ultra-gentle lateral roll inertia only (never clips sideways into shoulders)
-                float strafeRoll = (float) (-strafeSpeed * 22.0);
-                float turnRoll = -deltaBodyYaw * 0.08F;
-                targetRoll = Mth.clamp(strafeRoll + turnRoll, -6.0F, 6.0F);
+                float strafeRoll = (float) (-strafeSpeed * 10.0);
+                float turnRoll = -deltaBodyYaw * 0.04F;
+                targetRoll = Mth.clamp(strafeRoll + turnRoll, -3.0F, 3.0F);
             }
 
             // Fast, responsive easing for strong hair motion without phase-inversion lag

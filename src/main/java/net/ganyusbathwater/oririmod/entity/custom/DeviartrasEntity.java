@@ -7,6 +7,9 @@ import net.ganyusbathwater.oririmod.entity.ai.DeviartrasFleeGoal;
 import net.ganyusbathwater.oririmod.item.ModItems;
 import net.ganyusbathwater.oririmod.network.NetworkHandler;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -141,9 +144,12 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
     private static final double MELEE_FLEE_RADIUS_SQ = 9.0;  // 3 blocks²
     private static final int    FLEE_TRIGGER_TICKS   = 100;  // 5 s
 
-    // ── Concurrent Melee State ─────────────────────────────────────────────────
+    // ── Concurrent Melee State (Briar Lash & Spore Repulse) ──────────────────
     private int meleeCooldown = 0;
     private int meleeAnimTimer = 0;
+    private boolean meleeSporeRepulse = false;
+    private net.minecraft.world.phys.Vec3 meleeLockedDir = new net.minecraft.world.phys.Vec3(0, 0, 1);
+    private int vineGlideCooldown = 50;
 
     // ── References to AI goals (for coordinating cooldowns) ───────────────────
     private DeviartrasAttackGoal attackGoal;
@@ -353,46 +359,82 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
             // ── Passive Fairy cooldown tick ─────────────────────────────────────
             if (fairyPassiveCooldown > 0) fairyPassiveCooldown--;
 
-            // ── Concurrent Melee Logic ────────────────────────────────────────
-            if (meleeCooldown > 0) meleeCooldown--;
-            if (meleeAnimTimer > 0) {
-                meleeAnimTimer--;
-                if (meleeAnimTimer == 15 - 7) { // Hit frame 7 (of 15)
-                    if (target != null && target.isAlive() && this.distanceToSqr(target) <= 16.0) {
-                        net.minecraft.world.phys.AABB sweepBox = target.getBoundingBox().inflate(2.0, 0.25, 2.0)
-                                .minmax(this.getBoundingBox().inflate(3.0, 0.5, 3.0));
-                        java.util.List<LivingEntity> hitTargets = this.level().getEntitiesOfClass(LivingEntity.class, sweepBox,
-                                e -> e instanceof Player || e.getPersistentData().getBoolean("OririSummoned"));
-                        boolean targetHit = false;
-                        boolean isGodsTrial = false;
+            // ── Lateral Vine-Glide (agile caster repositioning between attacks) ──
+            if (vineGlideCooldown > 0) vineGlideCooldown--;
+            if (vineGlideCooldown <= 0 && target != null && target.isAlive()
+                    && !isDefeated && getAttackType() == ATTACK_NONE
+                    && meleeAnimTimer == 0 && !isNoAi() && this.onGround()) {
+                double dSq = this.distanceToSqr(target);
+                if (dSq >= 20.0 && dSq <= 576.0) {
+                    double dx = target.getX() - this.getX();
+                    double dz = target.getZ() - this.getZ();
+                    double len = Math.sqrt(dx * dx + dz * dz);
+                    if (len > 1.0E-4) {
+                        double dirX = dx / len;
+                        double dirZ = dz / len;
+                        double sign = this.random.nextBoolean() ? 1.0 : -1.0;
+                        // Lateral + slight forward/back diagonal glide
+                        double glideX = (-dirZ * sign) * 0.72 + dirX * 0.22;
+                        double glideZ = (dirX * sign) * 0.72 + dirZ * 0.22;
+                        this.setDeltaMovement(glideX, 0.24, glideZ);
+                        this.hasImpulse = true;
+                        vineGlideCooldown = isPhase2() ? 55 + this.random.nextInt(20) : 70 + this.random.nextInt(25);
+
                         if (this.level() instanceof ServerLevel sl) {
-                            isGodsTrial = net.ganyusbathwater.oririmod.world.GodsTrialData.get(sl).isActive();
-                        }
-                        float poisonChance = isGodsTrial ? 0.25f : 0.10f;
-                        
-                        for (LivingEntity hit : hitTargets) {
-                            if (hit == target) targetHit = true;
-                            hit.hurt(this.damageSources().mobAttack(this), 10.0f);
-                            if (random.nextFloat() < poisonChance) {
-                                hit.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 0, false, true));
-                            }
-                            if (this.level() instanceof ServerLevel sl) {
-                                sl.sendParticles(net.minecraft.core.particles.ParticleTypes.SWEEP_ATTACK, hit.getX(), hit.getY() + 1.0, hit.getZ(), 1, 0, 0, 0, 0);
-                            }
-                        }
-                        if (!targetHit) {
-                            target.hurt(this.damageSources().mobAttack(this), 10.0f);
-                            if (random.nextFloat() < poisonChance) {
-                                target.addEffect(new MobEffectInstance(MobEffects.POISON, 100, 0, false, true));
-                            }
+                            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                                    SoundEvents.AZALEA_LEAVES_STEP, SoundSource.HOSTILE, 1.1f, 1.15f);
+                            sl.sendParticles(ParticleTypes.FALLING_SPORE_BLOSSOM,
+                                    this.getX(), this.getY() + 0.9, this.getZ(), 14, 0.45, 0.4, 0.45, 0.06);
+                            sl.sendParticles(ParticleTypes.COMPOSTER,
+                                    this.getX(), this.getY() + 0.4, this.getZ(), 10, 0.4, 0.2, 0.4, 0.05);
                         }
                     }
                 }
-            } else if (target != null && target.isAlive() && !isDefeated) {
-                if (this.distanceToSqr(target) <= 16.0 && meleeCooldown <= 0) {
-                    meleeAnimTimer = 15;
-                    meleeCooldown = 40; // 2 seconds between melee swings
+            }
+
+            // ── Concurrent Melee Logic (Briar Lash & Spore Repulse — unblockable) ──
+            if (meleeCooldown > 0) meleeCooldown--;
+            if (meleeAnimTimer > 0) {
+                meleeAnimTimer--;
+                if (meleeAnimTimer > 8 && meleeAnimTimer % 2 == 0 && this.level() instanceof ServerLevel sl) {
+                    var gatherDust = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.3f, 0.95f, 0.35f), 1.1f);
+                    sl.sendParticles(gatherDust, this.getX(), this.getY() + 1.35, this.getZ(), 4, 0.55, 0.35, 0.55, 0.02);
+                    sl.sendParticles(ParticleTypes.FALLING_SPORE_BLOSSOM, this.getX(), this.getY() + 1.5, this.getZ(), 2, 0.45, 0.3, 0.45, 0.02);
+                }
+                if (meleeAnimTimer == 15) {
+                    // Trigger 15-tick animation so midpoint lands right at execution (meleeAnimTimer == 8)
                     triggerAnim("melee_controller", "deviartras_normal_attack");
+                }
+                if (meleeAnimTimer == 8 && this.level() instanceof ServerLevel sl) {
+                    executeDeviartrasMelee(sl);
+                }
+            } else if (target != null && target.isAlive() && !isDefeated && getAttackType() == ATTACK_NONE) {
+                double distSq = this.distanceToSqr(target);
+                if (distSq <= 22.0 && meleeCooldown <= 0) {
+                    meleeSporeRepulse = distSq <= 9.0 || this.random.nextFloat() < 0.40F;
+                    double dx = target.getX() - this.getX();
+                    double dz = target.getZ() - this.getZ();
+                    double len = Math.sqrt(dx * dx + dz * dz);
+                    meleeLockedDir = len > 1.0E-4
+                            ? new net.minecraft.world.phys.Vec3(dx / len, 0.0, dz / len)
+                            : new net.minecraft.world.phys.Vec3(0.0, 0.0, 1.0);
+                    meleeAnimTimer = 40; // 32-tick (1.6s) telegraph before hit at tick 8
+                    meleeCooldown = isPhase2() ? 45 : 55;
+
+                    if (this.level() instanceof ServerLevel sl) {
+                        if (meleeSporeRepulse) {
+                            BlockPos centerGround = snapDeviartrasGround(sl, this.blockPosition());
+                            net.ganyusbathwater.oririmod.network.NetworkHandler.sendAoEIndicatorToPlayersAround(
+                                    sl, centerGround, 4.2F, 35, 0x8855FF44);
+                        } else {
+                            for (int i = 1; i <= 3; i++) {
+                                net.minecraft.world.phys.Vec3 p = this.position().add(meleeLockedDir.scale(i * 2.1));
+                                BlockPos gp = snapDeviartrasGround(sl, BlockPos.containing(p));
+                                net.ganyusbathwater.oririmod.network.NetworkHandler.sendAoEIndicatorToPlayersAround(
+                                        sl, gp, 1.65F, 35, 0x8833CC55);
+                            }
+                        }
+                    }
                 }
             }
 
@@ -404,6 +446,118 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
             // ── Delegate attack goal cooldown tick ────────────────────────────
             if (attackGoal != null) attackGoal.tickGlobalCooldown();
         }
+    }
+
+    private void executeDeviartrasMelee(ServerLevel sl) {
+        // Use indirectMagic so Deviartras's melee cannot be blocked by any shield (including Paladin)
+        net.minecraft.world.damagesource.DamageSource unblockableNature = this.damageSources().indirectMagic(this, this);
+        boolean isGodsTrial = net.ganyusbathwater.oririmod.world.GodsTrialData.get(sl).isActive();
+        int poisonDur = isGodsTrial ? 120 : 80;
+
+        if (meleeSporeRepulse) {
+            // Mode A: 360° Spore Repulse + Backstep
+            float rad = 4.2F;
+            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.WITCH_THROW, SoundSource.HOSTILE, 1.3f, 0.8f);
+            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 1.1f, 0.7f);
+            net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                    sl, this.position().add(0, 0.15, 0), new net.minecraft.world.phys.Vec3(0, 1, 0),
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                    net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.SHOCKWAVE_RING,
+                    rad, 14, 3);
+            sl.sendParticles(ParticleTypes.FALLING_SPORE_BLOSSOM, this.getX(), this.getY() + 1.1, this.getZ(),
+                    32, 1.8, 0.6, 1.8, 0.08);
+            sl.sendParticles(ParticleTypes.MYCELIUM, this.getX(), this.getY() + 0.4, this.getZ(),
+                    28, 2.0, 0.3, 2.0, 0.12);
+
+            net.minecraft.world.phys.AABB box = this.getBoundingBox().inflate(rad, 1.5, rad);
+            for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, box,
+                    e -> e.isAlive() && (e instanceof Player || e.getPersistentData().getBoolean("OririSummoned")))) {
+                double dx = hit.getX() - this.getX();
+                double dz = hit.getZ() - this.getZ();
+                if (dx * dx + dz * dz <= rad * rad) {
+                    hit.hurt(unblockableNature, isPhase2() ? 10.5F : 8.5F);
+                    hit.addEffect(new MobEffectInstance(MobEffects.POISON, poisonDur, 0, false, true));
+                    hit.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 50, 0, false, true));
+                    hit.knockback(1.45, this.getX() - hit.getX(), this.getZ() - hit.getZ());
+                }
+            }
+
+            // Backstep away from the locked target direction to reset spacing
+            this.setDeltaMovement(-meleeLockedDir.x * 0.85, 0.28, -meleeLockedDir.z * 0.85);
+            this.hasImpulse = true;
+        } else {
+            // Mode B: Briar Lash (directional 6.5-block thorny vine whip)
+            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.VINE_BREAK, SoundSource.HOSTILE, 1.4f, 0.85f);
+            sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                    SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 1.2f, 1.1f);
+
+            // Continuous 3D whipping vine arc from Deviartras out to 6.5 blocks
+            var vineDust = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.18f, 0.78f, 0.24f), 1.45f);
+            for (int step = 1; step <= 16; step++) {
+                double d = step * 0.4;
+                double arcY = Math.sin((step / 16.0) * Math.PI) * 0.65;
+                net.minecraft.world.phys.Vec3 vp = this.position().add(meleeLockedDir.scale(d));
+                sl.sendParticles(vineDust, vp.x, this.getY() + 0.9 + arcY, vp.z, 2, 0.08, 0.08, 0.08, 0.0);
+                if ((step & 1) == 0) {
+                    sl.sendParticles(ParticleTypes.COMPOSTER, vp.x, this.getY() + 0.7 + arcY, vp.z, 2, 0.15, 0.15, 0.15, 0.04);
+                }
+            }
+
+            java.util.Set<Integer> hitIds = new java.util.HashSet<>();
+            for (int i = 1; i <= 3; i++) {
+                net.minecraft.world.phys.Vec3 p = this.position().add(meleeLockedDir.scale(i * 2.1));
+                BlockPos gp = snapDeviartrasGround(sl, BlockPos.containing(p));
+                double py = gp.getY() + 1.05;
+
+                sl.sendParticles(ParticleTypes.COMPOSTER, p.x, py + 0.4, p.z, 12, 0.5, 0.4, 0.5, 0.08);
+                sl.sendParticles(ParticleTypes.FALLING_SPORE_BLOSSOM, p.x, py + 0.8, p.z, 10, 0.4, 0.4, 0.4, 0.05);
+
+                net.minecraft.world.phys.AABB segBox = new net.minecraft.world.phys.AABB(
+                        p.x - 1.65, py - 0.8, p.z - 1.65,
+                        p.x + 1.65, py + 2.2, p.z + 1.65);
+                for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, segBox,
+                        e -> e.isAlive() && (e instanceof Player || e.getPersistentData().getBoolean("OririSummoned")))) {
+                    if (hitIds.add(hit.getId())) {
+                        hit.hurt(unblockableNature, isPhase2() ? 11.5F : 9.5F);
+                        hit.addEffect(new MobEffectInstance(MobEffects.POISON, poisonDur + 20, 0, false, true));
+                        hit.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 2, false, true));
+                        hit.knockback(0.65, -meleeLockedDir.z, meleeLockedDir.x);
+                    }
+                }
+
+                if (isPhase2()) {
+                    net.minecraft.world.entity.AreaEffectCloud thornCloud = new net.minecraft.world.entity.AreaEffectCloud(sl, p.x, py, p.z);
+                    thornCloud.setOwner(this);
+                    thornCloud.setRadius(1.5F);
+                    thornCloud.setDuration(60);
+                    thornCloud.setWaitTime(5);
+                    thornCloud.setParticle(ParticleTypes.FALLING_SPORE_BLOSSOM);
+                    thornCloud.addEffect(new MobEffectInstance(MobEffects.POISON, 60, 1));
+                    thornCloud.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 1));
+                    sl.addFreshEntity(thornCloud);
+                }
+            }
+        }
+    }
+
+    public static BlockPos snapToGround(ServerLevel sl, BlockPos start) {
+        return snapDeviartrasGround(sl, start);
+    }
+
+    private static BlockPos snapDeviartrasGround(ServerLevel sl, BlockPos start) {
+        BlockPos p = start;
+        int steps = 0;
+        while (p.getY() > sl.getMinBuildHeight() + 1 && sl.isEmptyBlock(p) && steps++ < 8) {
+            p = p.below();
+        }
+        steps = 0;
+        while (p.getY() < sl.getMaxBuildHeight() - 2 && !sl.isEmptyBlock(p.above()) && steps++ < 6) {
+            p = p.above();
+        }
+        return p;
     }
 
     // ── Boss-bar lifecycle ─────────────────────────────────────────────────────
@@ -663,7 +817,12 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
      */
     public void spawnPlantTurrets() {
         if (!(level() instanceof ServerLevel serverLevel)) return;
-        int count = isPhase2 ? 2 : 1;
+        int existingTurrets = serverLevel.getEntitiesOfClass(
+                VenomousPlantEntity.class, this.getBoundingBox().inflate(36.0), Entity::isAlive).size();
+        int maxTurrets = 3;
+        if (existingTurrets >= maxTurrets) return;
+
+        int count = Math.min(isPhase2 ? 2 : 1, maxTurrets - existingTurrets);
         for (int i = 0; i < count; i++) {
             Entity turret = ModEntities.VENOMOUS_PLANT.get().create(serverLevel);
             if (turret == null) continue;
@@ -711,7 +870,13 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
      */
     public void spawnSporeBlossom() {
         if (!(level() instanceof ServerLevel serverLevel)) return;
-        int count = isPhase2 ? 2 : 1;
+        int existingBlossoms = serverLevel.getEntities(
+                this, this.getBoundingBox().inflate(36.0),
+                e -> e.isAlive() && e.getType() == ModEntities.SPORE_BLOSSOM.get()).size();
+        int maxBlossoms = 2;
+        if (existingBlossoms >= maxBlossoms) return;
+
+        int count = Math.min(isPhase2 ? 2 : 1, maxBlossoms - existingBlossoms);
         for (int i = 0; i < count; i++) {
             Entity eye = ModEntities.SPORE_BLOSSOM.get().create(serverLevel);
             if (eye == null) continue;

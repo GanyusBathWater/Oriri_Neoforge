@@ -18,6 +18,8 @@ public class CraterWorkerEntity extends Entity {
     private static final EntityDataAccessor<Integer> RADIUS = SynchedEntityData.defineId(CraterWorkerEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> MAX_TICKS = SynchedEntityData.defineId(CraterWorkerEntity.class, EntityDataSerializers.INT);
 
+    private final java.util.Set<Long> carvedChunks = new java.util.HashSet<>();
+
     public CraterWorkerEntity(EntityType<?> entityType, Level level) {
         super(entityType, level);
     }
@@ -58,6 +60,9 @@ public class CraterWorkerEntity extends Entity {
         if (!this.level().isClientSide()) {
             if (this.tickCount <= carveTicks) {
                 carveCraterLayer();
+                if (this.tickCount == carveTicks && this.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                    resyncCarvedChunks(sl, this.carvedChunks);
+                }
             }
         }
     }
@@ -91,7 +96,10 @@ public class CraterWorkerEntity extends Entity {
                 boolean isCenterOnFirstTick = (this.tickCount == 1 && dist == 0.0);
                 if ((dist > prevRadiusFloat && dist <= currRadiusFloat) || isCenterOnFirstTick) {
                     if (level instanceof net.minecraft.server.level.ServerLevel sl) {
-                        sl.getChunk((center.getX() + x) >> 4, (center.getZ() + z) >> 4);
+                        int cx = (center.getX() + x) >> 4;
+                        int cz = (center.getZ() + z) >> 4;
+                        sl.getChunk(cx, cz);
+                        this.carvedChunks.add(net.minecraft.world.level.ChunkPos.asLong(cx, cz));
                     }
                     
                     // Depth of the hemisphere at this X,Z
@@ -136,6 +144,27 @@ public class CraterWorkerEntity extends Entity {
                 }
             }
         }
+    }
+
+    protected static void resyncCarvedChunks(net.minecraft.server.level.ServerLevel sl, java.util.Set<Long> chunkKeys) {
+        if (chunkKeys.isEmpty()) return;
+        for (long key : chunkKeys) {
+            int cx = net.minecraft.world.level.ChunkPos.getX(key);
+            int cz = net.minecraft.world.level.ChunkPos.getZ(key);
+            net.minecraft.world.level.chunk.LevelChunk chunk = sl.getChunkSource().getChunkNow(cx, cz);
+            if (chunk == null) continue;
+            chunk.setUnsaved(true);
+            java.util.List<net.minecraft.server.level.ServerPlayer> players =
+                    sl.getChunkSource().chunkMap.getPlayers(chunk.getPos(), false);
+            if (players.isEmpty()) continue;
+            net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket pkt =
+                    new net.minecraft.network.protocol.game.ClientboundLevelChunkWithLightPacket(
+                            chunk, sl.getLightEngine(), null, null);
+            for (net.minecraft.server.level.ServerPlayer player : players) {
+                player.connection.send(pkt);
+            }
+        }
+        chunkKeys.clear();
     }
 
     @Override

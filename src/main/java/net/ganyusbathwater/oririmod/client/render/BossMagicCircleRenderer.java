@@ -8,9 +8,11 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -59,6 +61,7 @@ public final class BossMagicCircleRenderer {
         float pt = event.getPartialTick().getGameTimeDeltaPartialTick(mc.isPaused());
         PoseStack poseStack = event.getPoseStack();
         Vec3 camPos = event.getCamera().getPosition();
+        Frustum frustum = event.getFrustum();
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
 
         poseStack.pushPose();
@@ -67,31 +70,47 @@ public final class BossMagicCircleRenderer {
         for (BossMagicCircleClientState.ActiveCircle c : circles) {
             double maxDistSq = (c.mode == ElementalMagicCircleType.Mode.SKY_GATE)
                     ? SKY_GATE_RENDER_DIST_SQ : MAX_RENDER_DIST_SQ;
-            if (c.center.distanceToSqr(camPos) > maxDistSq) continue;
+            double distSq = c.center.distanceToSqr(camPos);
+            if (distSq > maxDistSq || !isCircleVisible(frustum, c.center, c.radius)) continue;
             float elapsed = (gameTime - c.startTick) + pt;
             if (elapsed < 0f || elapsed >= c.durationTicks) continue;
 
+            boolean useLod = c.mode != ElementalMagicCircleType.Mode.SKY_GATE
+                    && (c.radius < 4.0f || distSq > 28.0 * 28.0);
             renderCircle(poseStack, buffers, c.center, c.normal, c.element, c.mode,
-                    c.radius, elapsed, c.durationTicks, c.buildTicks);
+                    c.radius, elapsed, c.durationTicks, c.buildTicks, useLod);
         }
 
         for (BossMagicCircleClientState.ActiveCircle c : debugCircles) {
-            if (c.center.distanceToSqr(camPos) > MAX_RENDER_DIST_SQ) continue;
+            double distSq = c.center.distanceToSqr(camPos);
+            if (distSq > MAX_RENDER_DIST_SQ || !isCircleVisible(frustum, c.center, c.radius)) continue;
             float elapsed = Math.max(0f, (gameTime - c.startTick) + pt);
+            boolean useLod = c.mode != ElementalMagicCircleType.Mode.SKY_GATE
+                    && (c.radius < 4.0f || distSq > 28.0 * 28.0);
             renderCircle(poseStack, buffers, c.center, c.normal, c.element, c.mode,
-                    c.radius, elapsed, 1_000_000, c.buildTicks);
+                    c.radius, elapsed, 1_000_000, c.buildTicks, useLod);
         }
 
         for (BossMagicCircleClientState.ChargingCircle cc : chargingCircles) {
-            if (cc.center.distanceToSqr(camPos) > MAX_RENDER_DIST_SQ) continue;
+            double distSq = cc.center.distanceToSqr(camPos);
+            if (distSq > MAX_RENDER_DIST_SQ || !isCircleVisible(frustum, cc.center, cc.radius)) continue;
             float elapsed = Math.max(0f, (gameTime - cc.startTick) + pt);
+            boolean useLod = cc.radius < 4.0f || distSq > 28.0 * 28.0;
             // Very large duration so charging circles stay active cleanly until released
             renderCircle(poseStack, buffers, cc.center, cc.normal, cc.element, cc.mode,
-                    cc.radius, elapsed, 100000, 12);
+                    cc.radius, elapsed, 100000, 12, useLod);
         }
 
         poseStack.popPose();
         buffers.endBatch(ModRenderTypes.getAdditiveFlare());
+    }
+
+    private static boolean isCircleVisible(Frustum frustum, Vec3 center, float radius) {
+        if (frustum == null) return true;
+        double pad = Math.max(1.0, radius * 1.35);
+        return frustum.isVisible(new AABB(
+                center.x - pad, center.y - pad, center.z - pad,
+                center.x + pad, center.y + pad, center.z + pad));
     }
 
     /**
@@ -102,6 +121,15 @@ public final class BossMagicCircleRenderer {
                                     Vec3 center, Vec3 normal,
                                     ElementalMagicCircleType el, ElementalMagicCircleType.Mode mode,
                                     float radius, float elapsedTicks, int durationTicks, int buildTicks) {
+        renderCircle(poseStack, buffers, center, normal, el, mode, radius, elapsedTicks, durationTicks, buildTicks,
+                mode != ElementalMagicCircleType.Mode.SKY_GATE && radius < 4.0f);
+    }
+
+    public static void renderCircle(PoseStack poseStack, MultiBufferSource buffers,
+                                    Vec3 center, Vec3 normal,
+                                    ElementalMagicCircleType el, ElementalMagicCircleType.Mode mode,
+                                    float radius, float elapsedTicks, int durationTicks, int buildTicks,
+                                    boolean useLod) {
         Vec3 n = normal.lengthSqr() > 1e-6 ? normal.normalize() : new Vec3(0, 1, 0);
         Vec3 upRef = Math.abs(n.y) > 0.94 ? new Vec3(0, 0, 1) : new Vec3(0, 1, 0);
         Vec3 u = upRef.cross(n).normalize();
@@ -150,7 +178,7 @@ public final class BossMagicCircleRenderer {
         float maxW = (mode == ElementalMagicCircleType.Mode.SKY_GATE) ? 1.35f : 0.048f;
         float baseW = Mth.clamp(radius * 0.0115f, 0.013f, maxW);
 
-        ProceduralMagicCircleGeometry.CircleTemplate tpl = ProceduralMagicCircleGeometry.getTemplate(el);
+        ProceduralMagicCircleGeometry.CircleTemplate tpl = ProceduralMagicCircleGeometry.getTemplate(el, useLod);
         float depthUnit = Math.min(0.65f, Math.max(0.02f, radius * 0.025f));
         float scaleMod = radius * (1.0f + 0.10f * dissolveT);
 
@@ -159,8 +187,8 @@ public final class BossMagicCircleRenderer {
         ProceduralMagicCircleGeometry.emitLayer3D(vc, mat, tpl.outerBand(),
                 center, u, v, n, depthUnit, scaleMod, outerSpin, outerBuild, el, 0.92f * fadeAlpha);
 
-        // Delicate outer shimmer pulse framing the perimeter (clear of rune bands and medallions)
-        if (outerBuild > 0.35f && dissolveT < 0.5f) {
+        // Delicate outer shimmer pulse framing the perimeter (only on high-detail close/large circles)
+        if (!useLod && outerBuild > 0.35f && dissolveT < 0.5f) {
             float pulseAlpha = (1.0f - dissolveT * 2.0f) * fadeAlpha;
             float pulseAngle = elapsedTicks * 0.085f;
             float pulseSpan = 0.65f;

@@ -30,6 +30,8 @@ public class MoltenCraterWorkerEntity extends CraterWorkerEntity {
             Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS | Block.UPDATE_KNOWN_SHAPE;
     private static final int SHELL_STEP_TICKS = 3;
 
+    private final java.util.Set<Long> moltenCarvedChunks = new java.util.HashSet<>();
+
     public MoltenCraterWorkerEntity(EntityType<?> entityType, Level level) {
         super(entityType, level);
     }
@@ -55,6 +57,9 @@ public class MoltenCraterWorkerEntity extends CraterWorkerEntity {
             // Carve in 3-tick batched shells so each chunk section remeshes 3x less often on the client!
             if (this.tickCount % SHELL_STEP_TICKS == 1 || this.tickCount == carveTicks) {
                 carveMoltenCraterBatch(carveTicks);
+            }
+            if (this.tickCount == carveTicks && this.level() instanceof ServerLevel sl) {
+                resyncCarvedChunks(sl, this.moltenCarvedChunks);
             }
         }
     }
@@ -99,7 +104,10 @@ public class MoltenCraterWorkerEntity extends CraterWorkerEntity {
                 int wx = center.getX() + x;
                 int wz = center.getZ() + z;
                 // Force chunk load synchronously via getChunk(cx, cz) only within ticketed crater bounds
-                sl.getChunk(wx >> 4, wz >> 4);
+                int cx = wx >> 4;
+                int cz = wz >> 4;
+                sl.getChunk(cx, cz);
+                this.moltenCarvedChunks.add(net.minecraft.world.level.ChunkPos.asLong(cx, cz));
 
                 int maxDepth = (int) Math.round(Math.sqrt(Math.max(0.0, (double) r * r - (double) x * x - (double) z * z)) * depthRatio);
                 int topY = Math.min(sl.getMaxBuildHeight() - 1, center.getY() + Math.min(r, 44));
