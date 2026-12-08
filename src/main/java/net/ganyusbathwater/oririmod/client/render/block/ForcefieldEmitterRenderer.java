@@ -2,12 +2,16 @@ package net.ganyusbathwater.oririmod.client.render.block;
 
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
 import net.ganyusbathwater.oririmod.OririMod;
+import net.ganyusbathwater.oririmod.block.custom.ForcefieldEmitterBlock;
 import net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity;
 import net.ganyusbathwater.oririmod.client.model.block.ForcefieldEmitterModel;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.level.block.state.BlockState;
 import software.bernie.geckolib.cache.object.GeoBone;
 import software.bernie.geckolib.renderer.GeoBlockRenderer;
 import software.bernie.geckolib.renderer.layer.GeoRenderLayer;
@@ -32,6 +36,43 @@ public class ForcefieldEmitterRenderer extends GeoBlockRenderer<ForcefieldEmitte
                 getRenderer().reRender(bakedModel, poseStack, bufferSource, animatable, customRenderType, customBuffer, partialTick, packedLight, packedOverlay, animatable.getVariant().getColor());
             }
         });
+    }
+
+    @Override
+    protected Direction getFacing(ForcefieldEmitterBlockEntity block) {
+        BlockState state = block.getBlockState();
+        return state.hasProperty(ForcefieldEmitterBlock.FACING)
+                ? state.getValue(ForcefieldEmitterBlock.FACING)
+                : Direction.UP;
+    }
+
+    @Override
+    protected void rotateBlock(Direction facing, PoseStack poseStack) {
+        switch (facing) {
+            case DOWN -> {
+                poseStack.translate(0.0, 1.0, 0.0);
+                poseStack.mulPose(Axis.XP.rotationDegrees(180.0F));
+            }
+            case NORTH -> {
+                poseStack.translate(0.0, 0.5, 0.5);
+                poseStack.mulPose(Axis.XP.rotationDegrees(-90.0F));
+            }
+            case SOUTH -> {
+                poseStack.translate(0.0, 0.5, -0.5);
+                poseStack.mulPose(Axis.XP.rotationDegrees(90.0F));
+            }
+            case EAST -> {
+                poseStack.translate(-0.5, 0.5, 0.0);
+                poseStack.mulPose(Axis.ZP.rotationDegrees(-90.0F));
+            }
+            case WEST -> {
+                poseStack.translate(0.5, 0.5, 0.0);
+                poseStack.mulPose(Axis.ZP.rotationDegrees(90.0F));
+            }
+            case UP -> {
+                // Default floor-mounted orientation
+            }
+        }
     }
 
     @Override

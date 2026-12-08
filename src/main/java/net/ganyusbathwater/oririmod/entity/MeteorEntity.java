@@ -379,8 +379,30 @@ public class MeteorEntity extends Projectile {
         }
 
         // We ALWAYS trigger a vanilla blockless explosion to apply entity damage and knockback.
+        // Offset Y slightly above the impact point so ground blocks don't occlude explosion raycasts,
+        // and apply a direct AoE fallback so terrain edges never swallow meteor impact damage.
         float damagePower = Math.max(6.0f, explosionPower * 0.5f);
-        server.explode(this, getX(), getY(), getZ(), damagePower, ExplosionInteraction.NONE);
+        double explodeY = getY() + 0.75;
+        server.explode(this, getX(), explodeY, getZ(), damagePower, ExplosionInteraction.NONE);
+
+        int ownerId = getOwnerId();
+        net.minecraft.world.entity.Entity owner = ownerId > 0 ? server.getEntity(ownerId) : getOwner();
+        net.minecraft.world.damagesource.DamageSource dmgSource = server.damageSources().explosion(this, owner);
+        double blastRadius = Math.max(4.5, damagePower * 1.25);
+        float maxBlastDamage = Math.max(12.0f, damagePower * 2.5f);
+        net.minecraft.world.phys.AABB blastBox = new net.minecraft.world.phys.AABB(
+                getX() - blastRadius, explodeY - blastRadius, getZ() - blastRadius,
+                getX() + blastRadius, explodeY + blastRadius, getZ() + blastRadius);
+        for (net.minecraft.world.entity.LivingEntity target : server.getEntitiesOfClass(
+                net.minecraft.world.entity.LivingEntity.class, blastBox,
+                e -> e.isAlive() && (owner == null || e.getId() != owner.getId()))) {
+            double dist = Math.sqrt(target.distanceToSqr(getX(), explodeY, getZ()));
+            if (dist <= blastRadius) {
+                float falloff = (float) Math.max(0.25, 1.0 - (dist / blastRadius) * 0.75);
+                target.hurt(dmgSource, maxBlastDamage * falloff);
+                target.igniteForSeconds(4);
+            }
+        }
         if (canCarve) {
             igniteAround(server, this.blockPosition(), fireRadius);
         }

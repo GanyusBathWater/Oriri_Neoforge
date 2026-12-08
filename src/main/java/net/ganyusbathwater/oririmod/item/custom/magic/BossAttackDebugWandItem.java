@@ -359,7 +359,7 @@ public class BossAttackDebugWandItem extends Item {
                 // Staggered Sword Projectiles hitting empty safe cells between grid lines
                 int cellWaves = isGodsTrial ? 5 : 4;
                 for (int w = 0; w < cellWaves; w++) {
-                    int hover = 24 + w * 18;
+                    int hover = 42 + w * 22;
                     for (int s = 0; s < 2; s++) {
                         int cellX = serverLevel.random.nextInt(5) - 2; // -2 .. +2
                         int cellZ = serverLevel.random.nextInt(5) - 2;

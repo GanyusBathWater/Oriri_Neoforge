@@ -82,9 +82,9 @@ public class PandemoniusRenderer extends EntityRenderer<PandemoniusEntity> {
         int symbolTint = ominous ? 0xFFFFAA00 : (godsTrial ? 0xFFFFD700 : 0xFFB8FFFF);
 
         float spin = time * 3.0F;
-        renderCrystalPass(poseStack, buffer.getBuffer(BASE_RENDER_TYPE), spin, packedLight, 0xFFFFFFFF);
-        renderCrystalPass(poseStack, buffer.getBuffer(MAIN_RENDER_TYPE), spin, packedLight, mainTint);
-        renderCrystalPass(poseStack, buffer.getBuffer(SYMBOLS_RENDER_TYPE), spin, 0xF000F0, symbolTint);
+        renderCrystalPass(poseStack, buffer.getBuffer(BASE_RENDER_TYPE), spin, packedLight, 0xFFFFFFFF, 1.0F);
+        renderCrystalPass(poseStack, buffer.getBuffer(MAIN_RENDER_TYPE), spin, packedLight, mainTint, 1.002F);
+        renderCrystalPass(poseStack, buffer.getBuffer(SYMBOLS_RENDER_TYPE), spin, 0xF000F0, symbolTint, 1.006F);
         poseStack.popPose();
 
         // 2. Render Orbiting 3D Shield Blocks
@@ -102,10 +102,11 @@ public class PandemoniusRenderer extends EntityRenderer<PandemoniusEntity> {
         }
     }
 
-    private void renderCrystalPass(PoseStack poseStack, VertexConsumer vc, float spin, int light, int color) {
+    private void renderCrystalPass(PoseStack poseStack, VertexConsumer vc, float spin, int light, int color, float layerScale) {
         poseStack.pushPose();
         poseStack.mulPose(Axis.YP.rotationDegrees(spin));
         poseStack.translate(0.0F, 0.25F, 0.0F);
+        poseStack.scale(layerScale, layerScale, layerScale);
         poseStack.mulPose(Axis.XP.rotationDegrees(60.0F));
         poseStack.mulPose(Axis.ZP.rotationDegrees(60.0F));
         this.glass.render(poseStack, vc, light, OverlayTexture.NO_OVERLAY, color);

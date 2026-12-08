@@ -220,14 +220,30 @@ public class SoulShardItem extends Item {
             boundShard.setCount(1);
             boundShard.set(DataComponents.CUSTOM_DATA, CustomData.of(tag));
 
-            if (!player.getAbilities().instabuild) {
+            if (player.getAbilities().instabuild) {
+                if (stack.getCount() == 1) {
+                    player.setItemInHand(hand, boundShard);
+                } else if (!player.getInventory().add(boundShard)) {
+                    player.displayClientMessage(
+                            Component.translatable("message.oririmod.soul_shard_inventory_full").withStyle(ChatFormatting.RED),
+                            true);
+                    return InteractionResult.FAIL;
+                }
+            } else if (stack.getCount() <= 1) {
+                stack.shrink(1);
+                player.setItemInHand(hand, boundShard);
+            } else {
+                if (!player.getInventory().add(boundShard)) {
+                    player.displayClientMessage(
+                            Component.translatable("message.oririmod.soul_shard_inventory_full").withStyle(ChatFormatting.RED),
+                            true);
+                    return InteractionResult.FAIL;
+                }
                 stack.shrink(1);
             }
 
-            if (stack.isEmpty()) {
-                player.setItemInHand(hand, boundShard);
-            } else if (!player.getInventory().add(boundShard)) {
-                player.drop(boundShard, false);
+            if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                sp.inventoryMenu.broadcastChanges();
             }
 
             player.level().playSound(null, entity.blockPosition(), SoundEvents.SOUL_ESCAPE.value(), SoundSource.PLAYERS, 0.9F, 1.15F);

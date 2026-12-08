@@ -1127,4 +1127,43 @@ public class ServerEvents {
             data.remove(TAG_WATER_PRESSURE_AIR_REM);
         }
     }
+
+    @SubscribeEvent
+    public static void onDryadNatureBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
+        if (event.getLevel().isClientSide() || !(event.getLevel() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        net.minecraft.world.entity.player.Player player = event.getPlayer();
+        if (player == null || player.isCreative() || player.isSpectator()) {
+            return;
+        }
+
+        net.minecraft.world.level.block.state.BlockState state = event.getState();
+        boolean isProtectedNature = state.is(net.minecraft.tags.BlockTags.LOGS)
+                || state.is(net.minecraft.tags.BlockTags.LEAVES)
+                || state.is(net.minecraft.tags.BlockTags.FLOWERS)
+                || state.is(net.minecraft.tags.BlockTags.SAPLINGS)
+                || state.is(net.minecraft.tags.BlockTags.CROPS)
+                || state.is(net.minecraft.world.level.block.Blocks.SHORT_GRASS)
+                || state.is(net.minecraft.world.level.block.Blocks.TALL_GRASS)
+                || state.is(net.minecraft.world.level.block.Blocks.FERN)
+                || state.is(net.minecraft.world.level.block.Blocks.LARGE_FERN)
+                || state.is(net.minecraft.world.level.block.Blocks.SWEET_BERRY_BUSH);
+        if (!isProtectedNature) {
+            return;
+        }
+
+        net.minecraft.core.BlockPos pos = event.getPos();
+        net.minecraft.world.phys.AABB searchBox = new net.minecraft.world.phys.AABB(pos).inflate(20.0D);
+        List<net.ganyusbathwater.oririmod.entity.custom.DryadEntity> dryads = serverLevel.getEntitiesOfClass(
+                net.ganyusbathwater.oririmod.entity.custom.DryadEntity.class, searchBox);
+        for (net.ganyusbathwater.oririmod.entity.custom.DryadEntity dryad : dryads) {
+            if (dryad.isAlive()) {
+                dryad.setPersistentAngerTarget(player.getUUID());
+                dryad.startPersistentAngerTimer();
+                dryad.setTarget(player);
+                dryad.alertNearbyFairies(player);
+            }
+        }
+    }
 }

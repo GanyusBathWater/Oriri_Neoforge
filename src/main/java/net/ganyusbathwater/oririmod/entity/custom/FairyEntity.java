@@ -119,7 +119,7 @@ public class FairyEntity extends net.minecraft.world.entity.PathfinderMob implem
 
     @Override
     protected void registerGoals() {
-        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.2D, false));
+        this.goalSelector.addGoal(1, new MeleeAttackGoal(this, 1.35D, true));
         this.goalSelector.addGoal(5, new net.minecraft.world.entity.ai.goal.WaterAvoidingRandomFlyingGoal(this, 1.0D));
         
         this.targetSelector.addGoal(1, (new HurtByTargetGoal(this)).setAlertOthers());
@@ -230,20 +230,41 @@ public class FairyEntity extends net.minecraft.world.entity.PathfinderMob implem
 
         @Override
         public boolean canUse() {
-            AABB aabb = this.fairy.getBoundingBox().inflate(16.0D);
-            List<LivingEntity> dryads = this.fairy.level().getEntitiesOfClass(LivingEntity.class, aabb, 
-                entity -> entity.getType().is(DRYADS_TAG) && entity.getLastHurtByMob() != null);
-            
-            if (!dryads.isEmpty()) {
-                for (LivingEntity dryad : dryads) {
-                    LivingEntity threat = dryad.getLastHurtByMob();
-                    if (threat != null && threat != this.fairy && this.canAttack(threat, TargetingConditions.DEFAULT)) {
-                        this.attacker = threat;
-                        return true;
-                    }
+            LivingEntity ownerEntity = this.fairy.getOwner();
+            if (ownerEntity != null && ownerEntity.isAlive()) {
+                LivingEntity ownerThreat = resolveThreat(ownerEntity);
+                if (ownerThreat != null && ownerThreat != this.fairy && this.canAttack(ownerThreat, TargetingConditions.DEFAULT)) {
+                    this.attacker = ownerThreat;
+                    return true;
+                }
+            }
+
+            AABB aabb = this.fairy.getBoundingBox().inflate(20.0D);
+            List<LivingEntity> dryads = this.fairy.level().getEntitiesOfClass(LivingEntity.class, aabb,
+                    entity -> entity.getType().is(DRYADS_TAG) || entity instanceof DryadEntity);
+
+            for (LivingEntity dryad : dryads) {
+                LivingEntity threat = resolveThreat(dryad);
+                if (threat != null && threat != this.fairy && this.canAttack(threat, TargetingConditions.DEFAULT)) {
+                    this.attacker = threat;
+                    return true;
                 }
             }
             return false;
+        }
+
+        @Nullable
+        private LivingEntity resolveThreat(LivingEntity dryad) {
+            if (dryad instanceof net.minecraft.world.entity.Mob mob && mob.getTarget() != null && mob.getTarget().isAlive()) {
+                return mob.getTarget();
+            }
+            if (dryad.getLastHurtByMob() != null && dryad.getLastHurtByMob().isAlive()) {
+                return dryad.getLastHurtByMob();
+            }
+            if (dryad instanceof net.minecraft.world.entity.NeutralMob nm && nm.getPersistentAngerTarget() != null) {
+                return this.fairy.level().getPlayerByUUID(nm.getPersistentAngerTarget());
+            }
+            return null;
         }
 
         @Override

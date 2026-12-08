@@ -533,6 +533,7 @@ public class PalebornRetributionEntity extends Entity {
             double dist = Math.sqrt(target.distanceToSqr(impactVec));
             if (dist <= blastRad) {
                 float falloff = (float) Math.max(0.30, 1.0 - (dist / blastRad) * 0.70);
+                target.invulnerableTime = 0;
                 target.hurt(src, 65.0f * falloff);
                 target.igniteForSeconds(8);
                 double dx = target.getX() - impactVec.x;

@@ -595,7 +595,7 @@ public class PandemoniusEntity extends Monster {
                 double frac = count == 1 ? 0.0D : ((double) i / (count - 1)) * 2.0D - 1.0D;
                 double rad = Math.toRadians(frac * maxAngleDeg);
                 Vec3 dir = rotateY(forward, rad);
-                spawnGroundIndicatorBeam(level, origin.add(dir.scale(2.5D)), origin.add(dir.scale(44.0D)),
+                spawnGroundIndicatorBeam(level, origin.add(dir.scale(6.0D)), origin.add(dir.scale(44.0D)),
                         0.42F, beamColor, durationTicks, damage, chargeTicks);
             }
         } else if (pattern == 1) {

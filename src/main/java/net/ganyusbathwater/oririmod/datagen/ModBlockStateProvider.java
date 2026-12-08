@@ -297,23 +297,23 @@ public class ModBlockStateProvider extends BlockStateProvider {
                                                 .renderType("cutout"));
 
                 // ===== FORCEFIELD EMITTERS =====
-                simpleBlock(ModBlocks.REPELLENT_FORCEFIELD_EMITTER.get(),
+                directionalBlock(ModBlocks.REPELLENT_FORCEFIELD_EMITTER.get(),
                                 models().getBuilder("repellent_forcefield_emitter")
                                         .parent(new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile("minecraft:builtin/entity"))
                                         .texture("particle", modLoc("block/forcefield_emitter")));
-                simpleBlock(ModBlocks.ATTRACTING_FORCEFIELD_EMITTER.get(),
+                directionalBlock(ModBlocks.ATTRACTING_FORCEFIELD_EMITTER.get(),
                                 models().getBuilder("attracting_forcefield_emitter")
                                         .parent(new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile("minecraft:builtin/entity"))
                                         .texture("particle", modLoc("block/forcefield_emitter")));
-                simpleBlock(ModBlocks.PROTECTION_FORCEFIELD_EMITTER.get(),
+                directionalBlock(ModBlocks.PROTECTION_FORCEFIELD_EMITTER.get(),
                                 models().getBuilder("protection_forcefield_emitter")
                                         .parent(new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile("minecraft:builtin/entity"))
                                         .texture("particle", modLoc("block/forcefield_emitter")));
-                simpleBlock(ModBlocks.ANTI_GRIEF_FORCEFIELD_EMITTER.get(),
+                directionalBlock(ModBlocks.ANTI_GRIEF_FORCEFIELD_EMITTER.get(),
                                 models().getBuilder("anti_grief_forcefield_emitter")
                                         .parent(new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile("minecraft:builtin/entity"))
                                         .texture("particle", modLoc("block/forcefield_emitter")));
-                simpleBlock(ModBlocks.MODIFIER_FORCEFIELD_EMITTER.get(),
+                directionalBlock(ModBlocks.MODIFIER_FORCEFIELD_EMITTER.get(),
                                 models().getBuilder("modifier_forcefield_emitter")
                                         .parent(new net.neoforged.neoforge.client.model.generators.ModelFile.UncheckedModelFile("minecraft:builtin/entity"))
                                         .texture("particle", modLoc("block/forcefield_emitter")));

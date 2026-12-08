@@ -338,14 +338,14 @@ public class PatientiaAttackGoal extends Goal {
         sword.setPos(wx, groundY + 10.5, wz);
         sword.setOwner(boss);
         sword.setNoxusOwned(true);
-        sword.setFixedTargetPos(groundBlock, 24); // Crisp 1.2s red ground circle on that empty grid cell!
+        sword.setFixedTargetPos(groundBlock, 42); // 2.1s red ground circle telegraph before visible descent
         sl.addFreshEntity(sword);
 
         net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
                 sl, new Vec3(wx, groundY + 11.4, wz), new Vec3(0, -1, 0),
                 net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.LIGHT,
                 net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.PORTAL_GATE,
-                1.3f, 32, 10);
+                1.3f, 50, 10);
     }
 
     private void spawnSlice(ServerLevel sl, double x, double fallbackY, double z,

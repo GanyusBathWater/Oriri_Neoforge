@@ -47,7 +47,7 @@ public class DryadAttackGoal extends MeleeAttackGoal {
     }
 
     private boolean isEnemyWithinAttackDistance(LivingEntity target) {
-        return this.entity.distanceToSqr(target) <= 4.0;
+        return this.entity.distanceToSqr(target) <= 6.25 || this.entity.isWithinMeleeAttackRange(target);
     }
 
     protected void resetAttackCooldown() {

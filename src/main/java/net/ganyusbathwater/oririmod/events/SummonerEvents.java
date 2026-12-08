@@ -87,6 +87,17 @@ public class SummonerEvents {
                     mob.discard();
                 } else {
                     data.putInt(TICKS_TAG, remaining);
+                    if (mob instanceof net.minecraft.world.entity.monster.Slime slime && slime.tickCount % 10 == 0) {
+                        net.minecraft.world.entity.LivingEntity target = slime.getTarget();
+                        if (target != null && target.isAlive()
+                                && slime.getBoundingBox().inflate(0.35D).intersects(target.getBoundingBox())
+                                && slime.hasLineOfSight(target)) {
+                            if (slime.doHurtTarget(target)) {
+                                slime.playSound(net.minecraft.sounds.SoundEvents.SLIME_ATTACK, 1.0F,
+                                        (slime.getRandom().nextFloat() - slime.getRandom().nextFloat()) * 0.2F + 1.0F);
+                            }
+                        }
+                    }
                 }
             }
         }

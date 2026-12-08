@@ -82,7 +82,9 @@ public class DryadEntity extends net.minecraft.world.entity.PathfinderMob implem
         this.goalSelector.addGoal(5, new RandomLookAroundGoal(this));
         
         this.targetSelector.addGoal(1, (new HurtByTargetGoal(this)).setAlertOthers());
-        this.targetSelector.addGoal(2, new ResetUniversalAngerTargetGoal<>(this, true));
+        this.targetSelector.addGoal(2, new net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal<>(
+                this, Player.class, 10, true, false, this::isAngryAt));
+        this.targetSelector.addGoal(3, new ResetUniversalAngerTargetGoal<>(this, true));
     }
 
     @Override
@@ -107,12 +109,33 @@ public class DryadEntity extends net.minecraft.world.entity.PathfinderMob implem
     @Override
     public boolean hurt(DamageSource source, float amount) {
         boolean wasHurt = super.hurt(source, amount);
-        if (wasHurt && !this.level().isClientSide && fairySpawnCooldown <= 0) {
-            triggerAnim("hurt_controller", "dryad_hurt");
-            spawnFairy();
-            fairySpawnCooldown = 300; // 15 seconds cooldown
+        if (wasHurt && !this.level().isClientSide) {
+            if (source.getEntity() instanceof net.minecraft.world.entity.LivingEntity attacker
+                    && !(attacker instanceof Player p && (p.isCreative() || p.isSpectator()))) {
+                this.setTarget(attacker);
+                if (attacker instanceof Player p) {
+                    this.setPersistentAngerTarget(p.getUUID());
+                    this.startPersistentAngerTimer();
+                }
+                alertNearbyFairies(attacker);
+            }
+            if (fairySpawnCooldown <= 0) {
+                triggerAnim("hurt_controller", "dryad_hurt");
+                spawnFairy();
+                fairySpawnCooldown = 300; // 15 seconds cooldown
+            }
         }
         return wasHurt;
+    }
+
+    public void alertNearbyFairies(net.minecraft.world.entity.LivingEntity target) {
+        if (target == null || !target.isAlive()) return;
+        net.minecraft.world.phys.AABB box = this.getBoundingBox().inflate(20.0D);
+        for (FairyEntity fairy : this.level().getEntitiesOfClass(FairyEntity.class, box)) {
+            if (fairy.getTarget() == null && fairy.canAttack(target)) {
+                fairy.setTarget(target);
+            }
+        }
     }
 
     private void spawnFairy() {
@@ -124,6 +147,10 @@ public class DryadEntity extends net.minecraft.world.entity.PathfinderMob implem
             fairy.setPos(this.getX() + ox, this.getY() + 1.0, this.getZ() + oz);
             fairy.finalizeSpawn(serverLevel, serverLevel.getCurrentDifficultyAt(this.blockPosition()), MobSpawnType.MOB_SUMMONED, null);
             fairy.setOwner(this);
+            net.minecraft.world.entity.LivingEntity currentTarget = this.getTarget() != null ? this.getTarget() : this.getLastHurtByMob();
+            if (currentTarget != null && currentTarget.isAlive() && fairy.canAttack(currentTarget)) {
+                fairy.setTarget(currentTarget);
+            }
             serverLevel.addFreshEntity(fairy);
             net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
                     serverLevel, new net.minecraft.world.phys.Vec3(fairy.getX(), this.getY() + 0.08, fairy.getZ()),

@@ -220,7 +220,7 @@ public class SwordProjectileEntity extends ThrowableItemProjectile {
                 if (this.entityData.get(HAS_FIXED_TARGET)) {
                     BlockPos fixedGround = this.entityData.get(FIXED_TARGET_POS);
                     Vec3 targetVec = new Vec3(fixedGround.getX() + 0.5, fixedGround.getY() + 0.8, fixedGround.getZ() + 0.5);
-                    Vec3 shootVec = targetVec.subtract(this.position()).normalize().scale(1.65D);
+                    Vec3 shootVec = targetVec.subtract(this.position()).normalize().scale(0.65D);
                     this.setDeltaMovement(shootVec);
                     this.entityData.set(HAS_LOCKED, true);
                 } else {

@@ -1108,6 +1108,7 @@
   "tooltip.oririmod.soul_collector_stored_complete": "Empowered: %s (Ready!)",
   "tooltip.oririmod.soul_collector_open_hint": "Right-Click to open",
   "message.oririmod.soul_shard_bound": "Bound %s Soul (%s / %s) — Insert into a Soul Collector",
+  "message.oririmod.soul_shard_inventory_full": "Inventory full! Could not store bound Soul Shard.",
   "message.oririmod.soul_collector_progress": "Soul Collected: %s (%s / %s)",
   "message.oririmod.soul_collector_completed": "Soul Empowered! %s Soul Shard is ready for the Soul Harvester!",
   "gui.oririmod.soul_collector.insert_shard": "Insert Bound Shard",

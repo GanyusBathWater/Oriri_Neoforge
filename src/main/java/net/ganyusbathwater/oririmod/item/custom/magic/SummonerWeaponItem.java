@@ -280,6 +280,13 @@ public class SummonerWeaponItem extends Item implements ModRarityCarrier {
         new ArrayList<>(mob.targetSelector.getAvailableGoals())
                 .forEach(g -> mob.targetSelector.removeGoal(g.getGoal()));
 
+        // Slimes rely on their internal Slime*Goal classes (not PathfinderMob goals) to hop and chase targets.
+        // Preserve their movement/jump goals and only replace targetSelector.
+        if (mob instanceof net.minecraft.world.entity.monster.Slime) {
+            mob.targetSelector.addGoal(2, new SummonedMobGoal(mob));
+            return;
+        }
+
         // Clear all existing goals
         new ArrayList<>(mob.goalSelector.getAvailableGoals()).forEach(g -> mob.goalSelector.removeGoal(g.getGoal()));
 
