@@ -218,6 +218,12 @@ public class ModEntityLootTableProvider extends EntityLootSubProvider {
                 .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
                         .add(LootItem.lootTableItem(ModItems.LAMIA_SCALE.get()))
                         .when(LootItemRandomChanceWithEnchantedBonusCondition.randomChanceAndLootingBoost(this.registries, 0.10F, 0.05F))));
+
+        // Fairy: 0.1% chance to drop Fairy Essence
+        this.add(ModEntities.FAIRY.get(), LootTable.lootTable()
+                .withPool(LootPool.lootPool().setRolls(ConstantValue.exactly(1.0F))
+                        .add(LootItem.lootTableItem(ModItems.FAIRY_ESSENCE.get()))
+                        .when(net.minecraft.world.level.storage.loot.predicates.LootItemRandomChanceCondition.randomChance(0.001F))));
     }
 
     @Override
@@ -237,7 +243,8 @@ public class ModEntityLootTableProvider extends EntityLootSubProvider {
                 ModEntities.PATIENTIA.get(),
                 ModEntities.NOXUS_CULTIST.get(),
                 ModEntities.LAMIA.get(),
-                ModEntities.PANDEMONIUS.get()
+                ModEntities.PANDEMONIUS.get(),
+                ModEntities.FAIRY.get()
         );
     }
 }

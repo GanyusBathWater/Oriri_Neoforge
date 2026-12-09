@@ -498,6 +498,8 @@ public class ModItemGroups {
                         output.accept(ModItems.ELVEN_JEWLERY.get());
                         output.accept(ModItems.SILENT_NEREID_SCALE.get());
                         output.accept(ModItems.LIZARD_SCALE.get());
+                        output.accept(ModItems.FAIRY_ESSENCE.get());
+                        output.accept(ModItems.FELINE_ESSENCE.get());
 
                         // ------------Weapons------------
                         output.accept(ModItems.JADE_SHIELD);

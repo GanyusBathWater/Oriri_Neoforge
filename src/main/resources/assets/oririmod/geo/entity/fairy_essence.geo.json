@@ -1,0 +1,68 @@
+{
+	"format_version": "1.12.0",
+	"minecraft:geometry": [
+		{
+			"description": {
+				"identifier": "geometry.unknown",
+				"texture_width": 128,
+				"texture_height": 128,
+				"visible_bounds_width": 4,
+				"visible_bounds_height": 3.5,
+				"visible_bounds_offset": [0, 1.25, 0]
+			},
+			"bones": [
+				{
+					"name": "root",
+					"pivot": [0, 0, 0]
+				},
+				{
+					"name": "body",
+					"parent": "root",
+					"pivot": [0, 17.5, 2]
+				},
+				{
+					"name": "right_wing",
+					"parent": "body",
+					"pivot": [0, 17.5, 2],
+					"rotation": [0, -20, 0],
+					"cubes": [
+						{
+							"origin": [0, 7, 2],
+							"size": [0, 21, 18],
+							"inflate": 0.01,
+							"uv": {
+								"north": {"uv": [127, 107], "uv_size": [1, 21]},
+								"east": {"uv": [0, 18], "uv_size": [18, 21]},
+								"south": {"uv": [127, 107], "uv_size": [1, 21]},
+								"west": {"uv": [18, 18], "uv_size": [18, 21]},
+								"up": {"uv": [128, 110], "uv_size": [0, 18]},
+								"down": {"uv": [128, 128], "uv_size": [-1, -18]}
+							}
+						}
+					]
+				},
+				{
+					"name": "left_wing",
+					"parent": "body",
+					"pivot": [0, 17.5, 2],
+					"rotation": [0, 20, 0],
+					"cubes": [
+						{
+							"origin": [0, 7, 2],
+							"size": [0, 21, 18],
+							"inflate": 0.01,
+							"uv": {
+								"north": {"uv": [127, 107], "uv_size": [1, 21]},
+								"east": {"uv": [36, 18], "uv_size": [18, 21]},
+								"south": {"uv": [127, 107], "uv_size": [1, 21]},
+								"west": {"uv": [54, 18], "uv_size": [18, 21]},
+								"up": {"uv": [128, 110], "uv_size": [-1, 18]},
+								"down": {"uv": [128, 128], "uv_size": [-1, -18]}
+							}
+						}
+					]
+				}
+			]
+		}
+	]
+}

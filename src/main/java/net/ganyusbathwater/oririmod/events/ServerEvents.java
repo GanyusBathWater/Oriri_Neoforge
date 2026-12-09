@@ -1215,4 +1215,58 @@ public class ServerEvents {
             }
         }
     }
+
+    @SubscribeEvent
+    public static void onCatSilkTouchShear(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract event) {
+        if (!(event.getTarget() instanceof net.minecraft.world.entity.animal.Cat cat)) {
+            return;
+        }
+        net.minecraft.world.entity.player.Player player = event.getEntity();
+        ItemStack held = player.getItemInHand(event.getHand());
+        if (!held.is(net.minecraft.world.item.Items.SHEARS)) {
+            return;
+        }
+
+        var silkOpt = event.getLevel().registryAccess()
+                .lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .get(net.minecraft.world.item.enchantment.Enchantments.SILK_TOUCH);
+        if (silkOpt.isEmpty() || held.getEnchantmentLevel(silkOpt.get()) <= 0) {
+            return;
+        }
+
+        if (event.getLevel().isClientSide()) {
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+            return;
+        }
+
+        long now = event.getLevel().getGameTime();
+        long cooldownUntil = cat.getPersistentData().getLong("OririFelineShearCooldownUntil");
+        if (now < cooldownUntil) {
+            player.displayClientMessage(
+                    net.minecraft.network.chat.Component.translatable("message.oririmod.cat_shear_cooldown")
+                            .withStyle(net.minecraft.ChatFormatting.YELLOW),
+                    true);
+            event.setCanceled(true);
+            event.setCancellationResult(net.minecraft.world.InteractionResult.FAIL);
+            return;
+        }
+
+        cat.getPersistentData().putLong("OririFelineShearCooldownUntil", now + 36000L);
+        net.minecraft.world.entity.EquipmentSlot slot = event.getHand() == net.minecraft.world.InteractionHand.MAIN_HAND
+                ? net.minecraft.world.entity.EquipmentSlot.MAINHAND
+                : net.minecraft.world.entity.EquipmentSlot.OFFHAND;
+        held.hurtAndBreak(1, player, slot);
+
+        ItemStack essence = new ItemStack(net.ganyusbathwater.oririmod.item.ModItems.FELINE_ESSENCE.get());
+        if (!player.getInventory().add(essence)) {
+            player.drop(essence, false);
+        }
+
+        event.getLevel().playSound(null, cat.blockPosition(), SoundEvents.SHEEP_SHEAR, SoundSource.PLAYERS, 1.0F, 1.0F);
+        event.getLevel().playSound(null, cat.blockPosition(), SoundEvents.CAT_AMBIENT, SoundSource.NEUTRAL, 0.9F, 1.15F);
+
+        event.setCanceled(true);
+        event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
+    }
 }

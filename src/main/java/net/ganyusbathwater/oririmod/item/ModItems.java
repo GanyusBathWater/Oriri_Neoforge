@@ -86,6 +86,10 @@ public class ModItems {
                         () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.SilentNereidScaleItem(new Item.Properties().stacksTo(1).component(ModDataComponents.SILENT_NEREID_COLORS.get(), net.ganyusbathwater.oririmod.item.component.SilentNereidColors.DEFAULT)));
         public static final DeferredItem<Item> LIZARD_SCALE = ITEMS.register("lizard_scale",
                         () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.LizardScaleItem(new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.DEFAULT)));
+        public static final DeferredItem<Item> FAIRY_ESSENCE = ITEMS.register("fairy_essence",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.FairyEssenceItem(new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.FAIRY_DEFAULT)));
+        public static final DeferredItem<Item> FELINE_ESSENCE = ITEMS.register("feline_essence",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.FelineEssenceItem(new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.FELINE_DEFAULT)));
 
         public static final DeferredItem<Item> MANA_MANIFESTATION = ITEMS.register("mana_manifestation",
                         () -> new Item(new Item.Properties()));

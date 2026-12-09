@@ -18,6 +18,18 @@ public class LizardScaleDyeRecipe extends CustomRecipe {
         super(category);
     }
 
+    private static boolean isSupportedCosmetic(ItemStack stack) {
+        return !stack.isEmpty() && (stack.is(ModItems.LIZARD_SCALE.get())
+                || stack.is(ModItems.FAIRY_ESSENCE.get())
+                || stack.is(ModItems.FELINE_ESSENCE.get()));
+    }
+
+    private static LizardTailColors getDefaultColors(ItemStack stack) {
+        if (stack.is(ModItems.FAIRY_ESSENCE.get())) return LizardTailColors.FAIRY_DEFAULT;
+        if (stack.is(ModItems.FELINE_ESSENCE.get())) return LizardTailColors.FELINE_DEFAULT;
+        return LizardTailColors.DEFAULT;
+    }
+
     @Override
     public boolean matches(CraftingInput input, Level level) {
         int ingredientCount = input.ingredientCount();
@@ -32,7 +44,7 @@ public class LizardScaleDyeRecipe extends CustomRecipe {
         for (int y = 0; y < input.height(); y++) {
             for (int x = 0; x < input.width(); x++) {
                 ItemStack stack = input.getItem(x, y);
-                if (!stack.isEmpty() && stack.is(ModItems.LIZARD_SCALE.get())) {
+                if (isSupportedCosmetic(stack)) {
                     scaleX = x;
                     scaleY = y;
                     scaleCount++;
@@ -72,7 +84,7 @@ public class LizardScaleDyeRecipe extends CustomRecipe {
         for (int y = 0; y < input.height(); y++) {
             for (int x = 0; x < input.width(); x++) {
                 ItemStack stack = input.getItem(x, y);
-                if (stack.is(ModItems.LIZARD_SCALE.get())) {
+                if (isSupportedCosmetic(stack)) {
                     scaleX = x;
                     scaleY = y;
                     break;
@@ -88,7 +100,7 @@ public class LizardScaleDyeRecipe extends CustomRecipe {
         ItemStack scaleStack = input.getItem(scaleX, scaleY);
         LizardTailColors currentColors = scaleStack.getOrDefault(
                 ModDataComponents.LIZARD_TAIL_COLORS.get(),
-                LizardTailColors.DEFAULT);
+                getDefaultColors(scaleStack));
         int newPrimary = currentColors.primary();
         int newSecondary = currentColors.secondary();
 
