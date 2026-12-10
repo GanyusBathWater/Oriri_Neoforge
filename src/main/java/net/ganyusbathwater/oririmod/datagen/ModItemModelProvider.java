@@ -633,6 +633,9 @@ public class ModItemModelProvider extends ItemModelProvider {
                 withExistingParent(ModItems.MAGICAL_CARROT.getId().getPath(), mcLoc("item/generated"))
                         .texture("layer0", modLoc("item/rabbit_essence_primary"))
                         .texture("layer1", modLoc("item/rabbit_essence_secondary"));
+                withExistingParent(ModItems.DRYAD_BULB.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", modLoc("item/dryad_essence_primary"))
+                        .texture("layer1", modLoc("item/dryad_essence_secondary"));
 
                 withExistingParent(ModItems.DEVIARTRAS_SPAWN_EGG.getId().getPath(), mcLoc("item/template_spawn_egg"));
                 withExistingParent(ModItems.PATIENTIA_SPAWN_EGG.getId().getPath(), mcLoc("item/template_spawn_egg"));

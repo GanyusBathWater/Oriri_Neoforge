@@ -23,7 +23,8 @@ public class LizardScaleDyeRecipe extends CustomRecipe {
                 || stack.is(ModItems.FAIRY_ESSENCE.get())
                 || stack.is(ModItems.FELINE_ESSENCE.get())
                 || stack.is(ModItems.FUNGUS_ESSENCE.get())
-                || stack.is(ModItems.MAGICAL_CARROT.get()));
+                || stack.is(ModItems.MAGICAL_CARROT.get())
+                || stack.is(ModItems.DRYAD_BULB.get()));
     }
 
     private static LizardTailColors getDefaultColors(ItemStack stack) {
@@ -31,6 +32,7 @@ public class LizardScaleDyeRecipe extends CustomRecipe {
         if (stack.is(ModItems.FELINE_ESSENCE.get())) return LizardTailColors.FELINE_DEFAULT;
         if (stack.is(ModItems.FUNGUS_ESSENCE.get())) return LizardTailColors.FUNGUS_DEFAULT;
         if (stack.is(ModItems.MAGICAL_CARROT.get())) return LizardTailColors.RABBIT_DEFAULT;
+        if (stack.is(ModItems.DRYAD_BULB.get())) return LizardTailColors.DRYAD_DEFAULT;
         return LizardTailColors.DEFAULT;
     }
 

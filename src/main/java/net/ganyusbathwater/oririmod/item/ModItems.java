@@ -98,6 +98,8 @@ public class ModItems {
                         () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.ArachneEssenceItem(new Item.Properties().stacksTo(1).component(net.minecraft.core.component.DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(net.ganyusbathwater.oririmod.item.custom.cosmetic.ArachneEssenceItem.DEFAULT_COLOR, false))));
         public static final DeferredItem<Item> MAGICAL_CARROT = ITEMS.register("magical_carrot",
                         () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.MagicalCarrotItem(new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.RABBIT_DEFAULT)));
+        public static final DeferredItem<Item> DRYAD_BULB = ITEMS.register("dryad_bulb",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.DryadBulbItem(new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.DRYAD_DEFAULT)));
 
         public static final DeferredItem<Item> MANA_MANIFESTATION = ITEMS.register("mana_manifestation",
                         () -> new Item(new Item.Properties()));

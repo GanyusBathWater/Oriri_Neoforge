@@ -172,6 +172,11 @@ public class ModGlobalLootModifiersProvider extends GlobalLootModifierProvider {
         add("warden_crystal_warden", new AddLootTableModifier(
                 new LootItemCondition[]{LootItemEntityPropertyCondition.hasProperties(LootContext.EntityTarget.THIS, EntityPredicate.Builder.entity().of(EntityType.WARDEN)).build()},
                 ModInjectionLootTables.key("warden_crystal_warden")));
+
+        // Dryad Bulb: Dryad (1 in 1000 = 0.001)
+        add("dryad_bulb_dryad", new AddLootTableModifier(
+                new LootItemCondition[]{LootItemEntityPropertyCondition.hasProperties(LootContext.EntityTarget.THIS, EntityPredicate.Builder.entity().of(net.ganyusbathwater.oririmod.entity.ModEntities.DRYAD.get())).build()},
+                ModInjectionLootTables.key("dryad_bulb_dryad")));
         
         // Iras Soul: Ender Dragon
         add("iras_soul_dragon", new AddLootTableModifier(
@@ -240,5 +245,11 @@ public class ModGlobalLootModifiersProvider extends GlobalLootModifierProvider {
         add("magical_carrot_drop", new AddLootTableModifier(
                 new LootItemCondition[]{LootItemBlockStatePropertyCondition.hasBlockStateProperties(Blocks.CARROTS).build()},
                 ModInjectionLootTables.key("magical_carrot")));
+
+        // Dryad Bulb: All #minecraft:leaves blocks (1 in 25000 = 0.00004)
+        add("dryad_bulb_leaves", new net.ganyusbathwater.oririmod.loot.AddBlockTagLootModifier(
+                new LootItemCondition[]{},
+                net.minecraft.tags.BlockTags.LEAVES,
+                ModInjectionLootTables.key("dryad_bulb_leaves")));
     }
 }

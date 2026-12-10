@@ -53,8 +53,8 @@ public class RabbitCosmeticModel extends AbstractPlayerCosmeticModel<RabbitCosme
         // Tail wobble while the player moves
         GeoBone tail = getAnimationProcessor().getBone("tail");
         if (tail != null) {
-            float wobbleY = Mth.sin(walkPos * 1.6F) * 0.16F * walkSpeed;
-            float wobbleX = Mth.cos(walkPos * 3.2F) * 0.10F * walkSpeed;
+            float wobbleY = Mth.sin(walkPos * 1.4F) * 0.05F * walkSpeed;
+            float wobbleX = Mth.cos(walkPos * 2.8F) * 0.03F * walkSpeed;
             tail.setRotY(tail.getInitialSnapshot().getRotY() + wobbleY);
             tail.setRotX(tail.getInitialSnapshot().getRotX() + wobbleX);
         }

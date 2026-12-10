@@ -22,6 +22,9 @@ public class ModLootModifiers {
     public static final Supplier<MapCodec<AddPassiveMobLootModifier>> ADD_PASSIVE_MOB_LOOT =
             LOOT_MODIFIER_SERIALIZERS.register("add_passive_mob_loot", () -> AddPassiveMobLootModifier.CODEC);
 
+    public static final Supplier<MapCodec<AddBlockTagLootModifier>> ADD_BLOCK_TAG_LOOT =
+            LOOT_MODIFIER_SERIALIZERS.register("add_block_tag_loot", () -> AddBlockTagLootModifier.CODEC);
+
     public static void register(IEventBus eventBus) {
         LOOT_MODIFIER_SERIALIZERS.register(eventBus);
     }

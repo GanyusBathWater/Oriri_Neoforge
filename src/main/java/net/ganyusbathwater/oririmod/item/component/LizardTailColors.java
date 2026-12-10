@@ -14,6 +14,7 @@ public record LizardTailColors(int primary, int secondary) {
     public static final LizardTailColors FELINE_DEFAULT = new LizardTailColors(0x8B5A2B, 0xFFFFFF);
     public static final LizardTailColors FUNGUS_DEFAULT = new LizardTailColors(0xD9383A, 0xFFFFFF);
     public static final LizardTailColors RABBIT_DEFAULT = new LizardTailColors(0xFAEBD7, 0xFFFFFF);
+    public static final LizardTailColors DRYAD_DEFAULT = new LizardTailColors(0xFFE033, 0xFFFFFF);
 
     public static final Codec<LizardTailColors> CODEC = RecordCodecBuilder.create(instance ->
             instance.group(

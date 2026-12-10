@@ -105,6 +105,7 @@ public class ModInjectionLootTables {
             output.accept(key("dragon_fruit"), createSimpleTable(registries, ModItems.DRAGON_FRUIT.get(), 0.025f, false));
             output.accept(key("one_thousand_screams"), createSimpleTable(registries, ModItems.ONE_THOUSAND_SCREAMS.get(), 0.25f, false));
             output.accept(key("warden_crystal_warden"), createSimpleTable(registries, ModItems.WARDEN_CRYSTAL.get(), 0.10f, false));
+            output.accept(key("dryad_bulb_dryad"), createSimpleTable(registries, ModItems.DRYAD_BULB.get(), 0.001f, false));
             output.accept(key("iras_soul"), createSimpleTable(registries, ModItems.IRAS_SOUL_FRAGMENT.get(), 1.0f, false));
 
             output.accept(key("zombie_encyclopedia"), createSimpleTable(registries, ModItems.ZOMBIE_ENCYCLOPEDIA.get(), 0.01f, false));
@@ -126,6 +127,7 @@ public class ModInjectionLootTables {
             output.accept(key("four_leaf_clover"), createSimpleTable(null, ModItems.FOUR_LEAF_CLOVER.get(), 0.0001f, false));
             output.accept(key("miracle_seaweed"), createSimpleTable(null, ModItems.MIRACLE_SEAWEED.get(), 0.001f, false));
             output.accept(key("magical_carrot"), createSimpleTable(null, ModItems.MAGICAL_CARROT.get(), 0.0002f, false));
+            output.accept(key("dryad_bulb_leaves"), createSimpleTable(null, ModItems.DRYAD_BULB.get(), 0.00004f, false));
         }
     }
 }

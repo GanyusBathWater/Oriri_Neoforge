@@ -86,6 +86,13 @@ public class OririClient {
             if (tintIndex == 1) return colors.secondary() | 0xFF000000;
             return -1;
         }, ModItems.MAGICAL_CARROT.get());
+        event.register((stack, tintIndex) -> {
+            var colors = stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(),
+                    net.ganyusbathwater.oririmod.item.component.LizardTailColors.DRYAD_DEFAULT);
+            if (tintIndex == 0) return colors.primary() | 0xFF000000;
+            if (tintIndex == 1) return colors.secondary() | 0xFF000000;
+            return -1;
+        }, ModItems.DRYAD_BULB.get());
     }
 
     @SubscribeEvent

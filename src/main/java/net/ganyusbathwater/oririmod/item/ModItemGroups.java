@@ -504,6 +504,7 @@ public class ModItemGroups {
                         output.accept(ModItems.WARDEN_CRYSTAL.get());
                         output.accept(ModItems.ARACHNE_ESSENCE.get());
                         output.accept(ModItems.MAGICAL_CARROT.get());
+                        output.accept(ModItems.DRYAD_BULB.get());
 
                         // ------------Weapons------------
                         output.accept(ModItems.JADE_SHIELD);

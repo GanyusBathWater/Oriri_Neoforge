@@ -32,6 +32,7 @@ public class CosmeticPlayerRenderEventHandler {
     public static net.ganyusbathwater.oririmod.client.render.entity.WardenCosmeticRenderer WARDEN_COSMETIC_RENDERER;
     public static net.ganyusbathwater.oririmod.client.render.entity.ArachneCosmeticRenderer ARACHNE_COSMETIC_RENDERER;
     public static net.ganyusbathwater.oririmod.client.render.entity.RabbitCosmeticRenderer RABBIT_COSMETIC_RENDERER;
+    public static net.ganyusbathwater.oririmod.client.render.entity.DryadCosmeticRenderer DRYAD_COSMETIC_RENDERER;
 
     private static final java.util.Set<Integer> LIFTED_PLAYERS = new java.util.HashSet<>();
 
@@ -349,6 +350,20 @@ public class CosmeticPlayerRenderEventHandler {
             );
         }
 
+        if (DRYAD_COSMETIC_RENDERER == null) {
+            DRYAD_COSMETIC_RENDERER = new net.ganyusbathwater.oririmod.client.render.entity.DryadCosmeticRenderer(
+                new net.minecraft.client.renderer.entity.EntityRendererProvider.Context(
+                    net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher(),
+                    net.minecraft.client.Minecraft.getInstance().getItemRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getBlockRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getResourceManager(),
+                    net.minecraft.client.Minecraft.getInstance().getEntityModels(),
+                    net.minecraft.client.Minecraft.getInstance().font
+                )
+            );
+        }
+
         for (net.minecraft.client.resources.PlayerSkin.Model skin : event.getSkins()) {
             net.minecraft.client.renderer.entity.LivingEntityRenderer<net.minecraft.client.player.AbstractClientPlayer, net.minecraft.client.model.PlayerModel<net.minecraft.client.player.AbstractClientPlayer>> renderer = event.getSkin(skin);
             if (renderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer playerRenderer) {
@@ -364,6 +379,7 @@ public class CosmeticPlayerRenderEventHandler {
                 playerRenderer.addLayer(new net.ganyusbathwater.oririmod.client.render.layer.WardenCosmeticLayer(playerRenderer));
                 playerRenderer.addLayer(new net.ganyusbathwater.oririmod.client.render.layer.ArachneCosmeticLayer(playerRenderer));
                 playerRenderer.addLayer(new net.ganyusbathwater.oririmod.client.render.layer.RabbitCosmeticLayer(playerRenderer));
+                playerRenderer.addLayer(new net.ganyusbathwater.oririmod.client.render.layer.DryadCosmeticLayer(playerRenderer));
             }
         }
     }
