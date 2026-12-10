@@ -622,6 +622,17 @@ public class ModItemModelProvider extends ItemModelProvider {
                 withExistingParent(ModItems.FELINE_ESSENCE.getId().getPath(), mcLoc("item/generated"))
                         .texture("layer0", modLoc("item/cat_claw_primary"))
                         .texture("layer1", modLoc("item/cat_claw_secondary"));
+                withExistingParent(ModItems.FUNGUS_ESSENCE.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", modLoc("item/fungus_essence_base"))
+                        .texture("layer1", modLoc("item/fungus_essence_primary"))
+                        .texture("layer2", modLoc("item/fungus_essence_secondary"));
+                basicItem(ModItems.WARDEN_CRYSTAL.get());
+                withExistingParent(ModItems.ARACHNE_ESSENCE.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", modLoc("item/arachnae_egg_base"))
+                        .texture("layer1", modLoc("item/arachnae_egg_primary"));
+                withExistingParent(ModItems.MAGICAL_CARROT.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", modLoc("item/rabbit_essence_primary"))
+                        .texture("layer1", modLoc("item/rabbit_essence_secondary"));
 
                 withExistingParent(ModItems.DEVIARTRAS_SPAWN_EGG.getId().getPath(), mcLoc("item/template_spawn_egg"));
                 withExistingParent(ModItems.PATIENTIA_SPAWN_EGG.getId().getPath(), mcLoc("item/template_spawn_egg"));

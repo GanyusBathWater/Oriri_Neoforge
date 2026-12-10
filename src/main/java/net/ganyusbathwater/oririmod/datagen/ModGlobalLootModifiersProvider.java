@@ -115,6 +115,11 @@ public class ModGlobalLootModifiersProvider extends GlobalLootModifierProvider {
                 new LootItemCondition[]{LootTableIdCondition.builder(ResourceLocation.withDefaultNamespace("chests/trial_chambers/reward_ominous")).build()},
                 ModInjectionLootTables.key("end_weapons_trial")));
 
+        // Warden Crystal: Ancient City Chests (0.5%)
+        add("warden_crystal_ancient_city", new AddLootTableModifier(
+                new LootItemCondition[]{LootTableIdCondition.builder(ResourceLocation.withDefaultNamespace("chests/ancient_city")).build()},
+                ModInjectionLootTables.key("warden_crystal_ancient_city")));
+
         // Vestige Items: ANY structure chest. We can hook onto common chest loot tables.
         // NeoForge doesn't have a "is chest" condition, but we can hook common ones.
         String[] structures = {"abandoned_mineshaft", "buried_treasure", "desert_pyramid", "end_city_treasure", "igloo_chest", "jungle_temple", "nether_bridge", "pillager_outpost", "ruined_portal", "shipwreck_treasure", "simple_dungeon", "stronghold_corridor", "stronghold_crossing", "stronghold_library", "underwater_ruin_big", "underwater_ruin_small", "woodland_mansion", "ancient_city", "ancient_city_ice_box", "bastion_treasure", "bastion_other", "bastion_bridge", "bastion_hoglin_stable"};
@@ -162,6 +167,11 @@ public class ModGlobalLootModifiersProvider extends GlobalLootModifierProvider {
         add("one_thousand_screams_warden", new AddLootTableModifier(
                 new LootItemCondition[]{LootItemEntityPropertyCondition.hasProperties(LootContext.EntityTarget.THIS, EntityPredicate.Builder.entity().of(EntityType.WARDEN)).build()},
                 ModInjectionLootTables.key("one_thousand_screams")));
+
+        // Warden Crystal: Warden (10%)
+        add("warden_crystal_warden", new AddLootTableModifier(
+                new LootItemCondition[]{LootItemEntityPropertyCondition.hasProperties(LootContext.EntityTarget.THIS, EntityPredicate.Builder.entity().of(EntityType.WARDEN)).build()},
+                ModInjectionLootTables.key("warden_crystal_warden")));
         
         // Iras Soul: Ender Dragon
         add("iras_soul_dragon", new AddLootTableModifier(
@@ -225,5 +235,10 @@ public class ModGlobalLootModifiersProvider extends GlobalLootModifierProvider {
                         LootItemBlockStatePropertyCondition.hasBlockStateProperties(Blocks.TALL_SEAGRASS)
                 ).build()},
                 ModInjectionLootTables.key("miracle_seaweed")));
+
+        // Magical Carrot: Carrot Crop (1 in 5000 = 0.0002)
+        add("magical_carrot_drop", new AddLootTableModifier(
+                new LootItemCondition[]{LootItemBlockStatePropertyCondition.hasBlockStateProperties(Blocks.CARROTS).build()},
+                ModInjectionLootTables.key("magical_carrot")));
     }
 }

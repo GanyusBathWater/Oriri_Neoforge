@@ -103,6 +103,17 @@ public final class ColorHandler {
         };
         event.register(felineEssenceItem, net.ganyusbathwater.oririmod.item.ModItems.FELINE_ESSENCE.get());
 
+        ItemColor fungusEssenceItem = (stack, tintIndex) -> {
+            if (tintIndex == 0) return 0xFFFFFFFF; // _base texture is never dyed
+            net.ganyusbathwater.oririmod.item.component.LizardTailColors colors = stack.getOrDefault(
+                    net.ganyusbathwater.oririmod.item.component.ModDataComponents.LIZARD_TAIL_COLORS.get(),
+                    net.ganyusbathwater.oririmod.item.component.LizardTailColors.FUNGUS_DEFAULT);
+            if (tintIndex == 1) return colors.primary() | 0xFF000000;
+            if (tintIndex == 2) return colors.secondary() | 0xFF000000;
+            return 0xFFFFFFFF;
+        };
+        event.register(fungusEssenceItem, net.ganyusbathwater.oririmod.item.ModItems.FUNGUS_ESSENCE.get());
+
 
         ItemColor teleporterItem = (stack, tintIndex) -> {
             if (tintIndex == 0) {

@@ -21,12 +21,16 @@ public class LizardScaleDyeRecipe extends CustomRecipe {
     private static boolean isSupportedCosmetic(ItemStack stack) {
         return !stack.isEmpty() && (stack.is(ModItems.LIZARD_SCALE.get())
                 || stack.is(ModItems.FAIRY_ESSENCE.get())
-                || stack.is(ModItems.FELINE_ESSENCE.get()));
+                || stack.is(ModItems.FELINE_ESSENCE.get())
+                || stack.is(ModItems.FUNGUS_ESSENCE.get())
+                || stack.is(ModItems.MAGICAL_CARROT.get()));
     }
 
     private static LizardTailColors getDefaultColors(ItemStack stack) {
         if (stack.is(ModItems.FAIRY_ESSENCE.get())) return LizardTailColors.FAIRY_DEFAULT;
         if (stack.is(ModItems.FELINE_ESSENCE.get())) return LizardTailColors.FELINE_DEFAULT;
+        if (stack.is(ModItems.FUNGUS_ESSENCE.get())) return LizardTailColors.FUNGUS_DEFAULT;
+        if (stack.is(ModItems.MAGICAL_CARROT.get())) return LizardTailColors.RABBIT_DEFAULT;
         return LizardTailColors.DEFAULT;
     }
 

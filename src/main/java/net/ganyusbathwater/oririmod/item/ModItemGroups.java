@@ -500,6 +500,10 @@ public class ModItemGroups {
                         output.accept(ModItems.LIZARD_SCALE.get());
                         output.accept(ModItems.FAIRY_ESSENCE.get());
                         output.accept(ModItems.FELINE_ESSENCE.get());
+                        output.accept(ModItems.FUNGUS_ESSENCE.get());
+                        output.accept(ModItems.WARDEN_CRYSTAL.get());
+                        output.accept(ModItems.ARACHNE_ESSENCE.get());
+                        output.accept(ModItems.MAGICAL_CARROT.get());
 
                         // ------------Weapons------------
                         output.accept(ModItems.JADE_SHIELD);

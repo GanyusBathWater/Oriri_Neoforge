@@ -75,6 +75,20 @@ public class OririClient {
     }
 
     @SubscribeEvent
+    public static void registerItemColors(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item event) {
+        event.register((stack, tintIndex) -> tintIndex == 1
+                ? (net.ganyusbathwater.oririmod.item.custom.cosmetic.ArachneEssenceItem.getColor(stack) | 0xFF000000)
+                : -1, ModItems.ARACHNE_ESSENCE.get());
+        event.register((stack, tintIndex) -> {
+            var colors = stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(),
+                    net.ganyusbathwater.oririmod.item.component.LizardTailColors.RABBIT_DEFAULT);
+            if (tintIndex == 0) return colors.primary() | 0xFF000000;
+            if (tintIndex == 1) return colors.secondary() | 0xFF000000;
+            return -1;
+        }, ModItems.MAGICAL_CARROT.get());
+    }
+
+    @SubscribeEvent
     public static void registerParticleFactories(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ModParticles.SHINING_PARTICLES.get(), ShiningParticle.Provider::new);
         event.registerSpriteSet(ModParticles.ELDERWOODS_CAVE_PARTICLE.get(), ElderwoodsCaveParticle.Provider::new);

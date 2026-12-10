@@ -15,7 +15,8 @@
     "OceanMonumentPieceMixin",
     "NetherFossilStructureMixin",
     "TreeNodePositionMixin",
-    "ServerPlayerGameModeMixin"
+    "ServerPlayerGameModeMixin",
+    "PlayerDimensionsMixin"
   ],
   "client": [
     "ClientLevelMixin",

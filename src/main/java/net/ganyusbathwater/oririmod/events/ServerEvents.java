@@ -1269,4 +1269,25 @@ public class ServerEvents {
         event.setCanceled(true);
         event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
     }
+
+    @SubscribeEvent
+    public static void onMushroomBlockBreak(net.neoforged.neoforge.event.level.BlockEvent.BreakEvent event) {
+        if (event.getLevel().isClientSide() || !(event.getLevel() instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        net.minecraft.world.entity.player.Player player = event.getPlayer();
+        if (player == null || player.isCreative()) {
+            return;
+        }
+        net.minecraft.world.level.block.state.BlockState state = event.getState();
+        if (state.is(net.minecraft.world.level.block.Blocks.RED_MUSHROOM_BLOCK)
+                || state.is(net.minecraft.world.level.block.Blocks.BROWN_MUSHROOM_BLOCK)) {
+            if (serverLevel.random.nextInt(10000) == 0) {
+                net.minecraft.world.level.block.Block.popResource(
+                        serverLevel,
+                        event.getPos(),
+                        new ItemStack(net.ganyusbathwater.oririmod.item.ModItems.FUNGUS_ESSENCE.get()));
+            }
+        }
+    }
 }

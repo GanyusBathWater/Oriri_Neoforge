@@ -28,10 +28,11 @@ public abstract class HumanoidArmorLayerMixin<T extends LivingEntity, M extends 
         }
 
         if (slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET) {
-            boolean hasLamia = CuriosApi.getCuriosInventory(player)
-                    .map(inv -> inv.findFirstCurio(ModItems.LAMIA_SCALE.get()).isPresent())
+            boolean hasLamiaOrArachne = CuriosApi.getCuriosInventory(player)
+                    .map(inv -> inv.findFirstCurio(ModItems.LAMIA_SCALE.get()).isPresent()
+                            || inv.findFirstCurio(ModItems.ARACHNE_ESSENCE.get()).isPresent())
                     .orElse(false);
-            if (hasLamia) {
+            if (hasLamiaOrArachne) {
                 return true;
             }
 

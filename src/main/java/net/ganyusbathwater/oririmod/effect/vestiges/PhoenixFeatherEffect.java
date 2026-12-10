@@ -126,7 +126,12 @@ public final class PhoenixFeatherEffect implements VestigeEffect {
         if (roll >= clampedChance) return false;
 
         player.setHealth(1.0f);
-        player.removeAllEffects();
+        var effectsToRemove = player.getActiveEffects().stream()
+                .map(MobEffectInstance::getEffect)
+                .toList();
+        for (var effectHolder : effectsToRemove) {
+            player.removeEffect(effectHolder);
+        }
         player.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 1));
         player.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 100, 1));
         player.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 100, 0));

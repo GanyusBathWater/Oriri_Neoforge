@@ -90,6 +90,14 @@ public class ModItems {
                         () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.FairyEssenceItem(new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.FAIRY_DEFAULT)));
         public static final DeferredItem<Item> FELINE_ESSENCE = ITEMS.register("feline_essence",
                         () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.FelineEssenceItem(new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.FELINE_DEFAULT)));
+        public static final DeferredItem<Item> FUNGUS_ESSENCE = ITEMS.register("fungus_essence",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.FungusEssenceItem(new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.FUNGUS_DEFAULT)));
+        public static final DeferredItem<Item> WARDEN_CRYSTAL = ITEMS.register("warden_crystal",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.WardenCrystalItem(new Item.Properties().stacksTo(1)));
+        public static final DeferredItem<Item> ARACHNE_ESSENCE = ITEMS.register("arachne_essence",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.ArachneEssenceItem(new Item.Properties().stacksTo(1).component(net.minecraft.core.component.DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(net.ganyusbathwater.oririmod.item.custom.cosmetic.ArachneEssenceItem.DEFAULT_COLOR, false))));
+        public static final DeferredItem<Item> MAGICAL_CARROT = ITEMS.register("magical_carrot",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.MagicalCarrotItem(new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.RABBIT_DEFAULT)));
 
         public static final DeferredItem<Item> MANA_MANIFESTATION = ITEMS.register("mana_manifestation",
                         () -> new Item(new Item.Properties()));

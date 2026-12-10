@@ -28,6 +28,12 @@ public class CosmeticPlayerRenderEventHandler {
     public static net.ganyusbathwater.oririmod.client.render.entity.LizardTailCosmeticRenderer LIZARD_TAIL_COSMETIC_RENDERER;
     public static net.ganyusbathwater.oririmod.client.render.entity.FairyCosmeticRenderer FAIRY_COSMETIC_RENDERER;
     public static net.ganyusbathwater.oririmod.client.render.entity.FelineCosmeticRenderer FELINE_COSMETIC_RENDERER;
+    public static net.ganyusbathwater.oririmod.client.render.entity.FungusCosmeticRenderer FUNGUS_COSMETIC_RENDERER;
+    public static net.ganyusbathwater.oririmod.client.render.entity.WardenCosmeticRenderer WARDEN_COSMETIC_RENDERER;
+    public static net.ganyusbathwater.oririmod.client.render.entity.ArachneCosmeticRenderer ARACHNE_COSMETIC_RENDERER;
+    public static net.ganyusbathwater.oririmod.client.render.entity.RabbitCosmeticRenderer RABBIT_COSMETIC_RENDERER;
+
+    private static final java.util.Set<Integer> LIFTED_PLAYERS = new java.util.HashSet<>();
 
     private static boolean hasCurioEquipped(Player player, Item item) {
         return CuriosApi.getCuriosInventory(player)
@@ -108,6 +114,26 @@ public class CosmeticPlayerRenderEventHandler {
             event.getRenderer().getModel().leftLeg.visible = false;
             event.getRenderer().getModel().rightPants.visible = false;
             event.getRenderer().getModel().leftPants.visible = false;
+        }
+
+        if (!event.isCanceled() && hasCurioEquipped(player, ModItems.ARACHNE_ESSENCE.get())) {
+            event.getRenderer().getModel().rightLeg.visible = false;
+            event.getRenderer().getModel().leftLeg.visible = false;
+            event.getRenderer().getModel().rightPants.visible = false;
+            event.getRenderer().getModel().leftPants.visible = false;
+
+            if (!player.isVisuallySwimming() && !player.isFallFlying()) {
+                event.getPoseStack().pushPose();
+                event.getPoseStack().translate(0.0F, net.ganyusbathwater.oririmod.item.custom.cosmetic.ArachneEssenceItem.HEIGHT_OFFSET_BLOCKS, 0.0F);
+                LIFTED_PLAYERS.add(player.getId());
+            }
+        }
+    }
+
+    @SubscribeEvent(priority = EventPriority.LOWEST)
+    public static void onPlayerRenderPost(RenderPlayerEvent.Post event) {
+        if (LIFTED_PLAYERS.remove(event.getEntity().getId())) {
+            event.getPoseStack().popPose();
         }
     }
     
@@ -267,6 +293,62 @@ public class CosmeticPlayerRenderEventHandler {
             );
         }
 
+        if (FUNGUS_COSMETIC_RENDERER == null) {
+            FUNGUS_COSMETIC_RENDERER = new net.ganyusbathwater.oririmod.client.render.entity.FungusCosmeticRenderer(
+                new net.minecraft.client.renderer.entity.EntityRendererProvider.Context(
+                    net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher(),
+                    net.minecraft.client.Minecraft.getInstance().getItemRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getBlockRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getResourceManager(),
+                    net.minecraft.client.Minecraft.getInstance().getEntityModels(),
+                    net.minecraft.client.Minecraft.getInstance().font
+                )
+            );
+        }
+
+        if (WARDEN_COSMETIC_RENDERER == null) {
+            WARDEN_COSMETIC_RENDERER = new net.ganyusbathwater.oririmod.client.render.entity.WardenCosmeticRenderer(
+                new net.minecraft.client.renderer.entity.EntityRendererProvider.Context(
+                    net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher(),
+                    net.minecraft.client.Minecraft.getInstance().getItemRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getBlockRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getResourceManager(),
+                    net.minecraft.client.Minecraft.getInstance().getEntityModels(),
+                    net.minecraft.client.Minecraft.getInstance().font
+                )
+            );
+        }
+
+        if (ARACHNE_COSMETIC_RENDERER == null) {
+            ARACHNE_COSMETIC_RENDERER = new net.ganyusbathwater.oririmod.client.render.entity.ArachneCosmeticRenderer(
+                new net.minecraft.client.renderer.entity.EntityRendererProvider.Context(
+                    net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher(),
+                    net.minecraft.client.Minecraft.getInstance().getItemRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getBlockRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getResourceManager(),
+                    net.minecraft.client.Minecraft.getInstance().getEntityModels(),
+                    net.minecraft.client.Minecraft.getInstance().font
+                )
+            );
+        }
+
+        if (RABBIT_COSMETIC_RENDERER == null) {
+            RABBIT_COSMETIC_RENDERER = new net.ganyusbathwater.oririmod.client.render.entity.RabbitCosmeticRenderer(
+                new net.minecraft.client.renderer.entity.EntityRendererProvider.Context(
+                    net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher(),
+                    net.minecraft.client.Minecraft.getInstance().getItemRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getBlockRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher().getItemInHandRenderer(),
+                    net.minecraft.client.Minecraft.getInstance().getResourceManager(),
+                    net.minecraft.client.Minecraft.getInstance().getEntityModels(),
+                    net.minecraft.client.Minecraft.getInstance().font
+                )
+            );
+        }
+
         for (net.minecraft.client.resources.PlayerSkin.Model skin : event.getSkins()) {
             net.minecraft.client.renderer.entity.LivingEntityRenderer<net.minecraft.client.player.AbstractClientPlayer, net.minecraft.client.model.PlayerModel<net.minecraft.client.player.AbstractClientPlayer>> renderer = event.getSkin(skin);
             if (renderer instanceof net.minecraft.client.renderer.entity.player.PlayerRenderer playerRenderer) {
@@ -278,6 +360,10 @@ public class CosmeticPlayerRenderEventHandler {
                 playerRenderer.addLayer(new net.ganyusbathwater.oririmod.client.render.layer.LizardTailCosmeticLayer(playerRenderer));
                 playerRenderer.addLayer(new net.ganyusbathwater.oririmod.client.render.layer.FairyCosmeticLayer(playerRenderer));
                 playerRenderer.addLayer(new net.ganyusbathwater.oririmod.client.render.layer.FelineCosmeticLayer(playerRenderer));
+                playerRenderer.addLayer(new net.ganyusbathwater.oririmod.client.render.layer.FungusCosmeticLayer(playerRenderer));
+                playerRenderer.addLayer(new net.ganyusbathwater.oririmod.client.render.layer.WardenCosmeticLayer(playerRenderer));
+                playerRenderer.addLayer(new net.ganyusbathwater.oririmod.client.render.layer.ArachneCosmeticLayer(playerRenderer));
+                playerRenderer.addLayer(new net.ganyusbathwater.oririmod.client.render.layer.RabbitCosmeticLayer(playerRenderer));
             }
         }
     }
