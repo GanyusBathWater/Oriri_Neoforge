@@ -505,6 +505,22 @@ public class ModItemGroups {
                         output.accept(ModItems.ARACHNE_ESSENCE.get());
                         output.accept(ModItems.MAGICAL_CARROT.get());
                         output.accept(ModItems.DRYAD_BULB.get());
+                        output.accept(ModItems.UPGRADED_ELVEN_JEWLERY.get());
+                        output.accept(ModItems.UPGRADED_FELINE_ESSENCE.get());
+                        output.accept(ModItems.UPGRADED_MAGICAL_CARROT.get());
+                        output.accept(ModItems.UPGRADED_LAMIA_SCALE.get());
+                        output.accept(ModItems.UPGRADED_ARACHNE_ESSENCE.get());
+                        output.accept(ModItems.UPGRADED_FAIRY_ESSENCE.get());
+                        output.accept(ModItems.UPGRADED_DRYAD_BULB.get());
+                        output.accept(ModItems.UPGRADED_DWARF_ESSENCE.get());
+                        output.accept(ModItems.UPGRADED_WARDEN_CRYSTAL.get());
+                        output.accept(ModItems.UPGRADED_KITSUNE_BELL.get());
+                        output.accept(ModItems.UPGRADED_MERMAID_SCALE.get());
+                        output.accept(ModItems.UPGRADED_SILENT_NEREID_SCALE.get());
+                        output.accept(ModItems.UPGRADED_GOBLIN_ESSENCE.get());
+                        output.accept(ModItems.UPGRADED_ORC_ESSENCE.get());
+                        output.accept(ModItems.UPGRADED_LIZARD_SCALE.get());
+                        output.accept(ModItems.UPGRADED_FUNGUS_ESSENCE.get());
 
                         // ------------Weapons------------
                         output.accept(ModItems.JADE_SHIELD);

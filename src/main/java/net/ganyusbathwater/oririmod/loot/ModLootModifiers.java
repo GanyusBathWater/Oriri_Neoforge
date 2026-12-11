@@ -25,6 +25,9 @@ public class ModLootModifiers {
     public static final Supplier<MapCodec<AddBlockTagLootModifier>> ADD_BLOCK_TAG_LOOT =
             LOOT_MODIFIER_SERIALIZERS.register("add_block_tag_loot", () -> AddBlockTagLootModifier.CODEC);
 
+    public static final Supplier<MapCodec<DryadCropLootModifier>> DRYAD_CROP_LOOT =
+            LOOT_MODIFIER_SERIALIZERS.register("dryad_crop_loot", () -> DryadCropLootModifier.CODEC);
+
     public static void register(IEventBus eventBus) {
         LOOT_MODIFIER_SERIALIZERS.register(eventBus);
     }

@@ -30,11 +30,9 @@ public class ArachneCosmeticRenderer extends AbstractPlayerCosmeticRenderer<Arac
 
     public int getClothesColor() {
         if (this.currentEntity instanceof Player player) {
-            return CuriosApi.getCuriosInventory(player).map(inv ->
-                    inv.findFirstCurio(ModItems.ARACHNE_ESSENCE.get())
-                            .map(slotResult -> ArachneEssenceItem.getColor(slotResult.stack()))
-                            .orElse(ArachneEssenceItem.DEFAULT_COLOR)
-            ).orElse(ArachneEssenceItem.DEFAULT_COLOR);
+            net.minecraft.world.item.ItemStack stack = net.ganyusbathwater.oririmod.race.RaceHelper.getCosmeticOrRaceStack(
+                    player, ModItems.ARACHNE_ESSENCE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.ARACHNE);
+            return ArachneEssenceItem.getColor(stack);
         }
         return ArachneEssenceItem.DEFAULT_COLOR;
     }

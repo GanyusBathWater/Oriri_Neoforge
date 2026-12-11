@@ -14,6 +14,22 @@
     "oririmod:warden_crystal",
     "oririmod:arachne_essence",
     "oririmod:magical_carrot",
-    "oririmod:dryad_bulb"
+    "oririmod:dryad_bulb",
+    "oririmod:upgraded_elven_jewlery",
+    "oririmod:upgraded_feline_essence",
+    "oririmod:upgraded_magical_carrot",
+    "oririmod:upgraded_lamia_scale",
+    "oririmod:upgraded_arachne_essence",
+    "oririmod:upgraded_fairy_essence",
+    "oririmod:upgraded_dryad_bulb",
+    "oririmod:upgraded_dwarf_essence",
+    "oririmod:upgraded_warden_crystal",
+    "oririmod:upgraded_kitsune_bell",
+    "oririmod:upgraded_mermaid_scale",
+    "oririmod:upgraded_silent_nereid_scale",
+    "oririmod:upgraded_goblin_essence",
+    "oririmod:upgraded_orc_essence",
+    "oririmod:upgraded_lizard_scale",
+    "oririmod:upgraded_fungus_essence"
   ]
 }

@@ -101,6 +101,40 @@ public class ModItems {
         public static final DeferredItem<Item> DRYAD_BULB = ITEMS.register("dryad_bulb",
                         () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.DryadBulbItem(new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.DRYAD_DEFAULT)));
 
+        // --- Upgraded Racial Essences ---
+        public static final DeferredItem<Item> UPGRADED_ELVEN_JEWLERY = ITEMS.register("upgraded_elven_jewlery",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.ELF, new Item.Properties().stacksTo(1)));
+        public static final DeferredItem<Item> UPGRADED_FELINE_ESSENCE = ITEMS.register("upgraded_feline_essence",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.FELINE, new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.FELINE_DEFAULT)));
+        public static final DeferredItem<Item> UPGRADED_MAGICAL_CARROT = ITEMS.register("upgraded_magical_carrot",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.RABBIT, new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.RABBIT_DEFAULT)));
+        public static final DeferredItem<Item> UPGRADED_LAMIA_SCALE = ITEMS.register("upgraded_lamia_scale",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.LAMIA, new Item.Properties().stacksTo(1).component(net.minecraft.core.component.DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(net.ganyusbathwater.oririmod.item.custom.cosmetic.LamiaScaleItem.DEFAULT_COLOR, false))));
+        public static final DeferredItem<Item> UPGRADED_ARACHNE_ESSENCE = ITEMS.register("upgraded_arachne_essence",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.ARACHNE, new Item.Properties().stacksTo(1).component(net.minecraft.core.component.DataComponents.DYED_COLOR, new net.minecraft.world.item.component.DyedItemColor(net.ganyusbathwater.oririmod.item.custom.cosmetic.ArachneEssenceItem.DEFAULT_COLOR, false))));
+        public static final DeferredItem<Item> UPGRADED_FAIRY_ESSENCE = ITEMS.register("upgraded_fairy_essence",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.FAIRY, new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.FAIRY_DEFAULT)));
+        public static final DeferredItem<Item> UPGRADED_DRYAD_BULB = ITEMS.register("upgraded_dryad_bulb",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.DRYAD, new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.DRYAD_DEFAULT)));
+        public static final DeferredItem<Item> UPGRADED_DWARF_ESSENCE = ITEMS.register("upgraded_dwarf_essence",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.DWARF, new Item.Properties().stacksTo(1)));
+        public static final DeferredItem<Item> UPGRADED_WARDEN_CRYSTAL = ITEMS.register("upgraded_warden_crystal",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.WARDEN, new Item.Properties().stacksTo(1)));
+        public static final DeferredItem<Item> UPGRADED_KITSUNE_BELL = ITEMS.register("upgraded_kitsune_bell",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.KITSUNE, new Item.Properties().stacksTo(1).component(ModDataComponents.KITSUNE_COLORS.get(), net.ganyusbathwater.oririmod.item.component.KitsuneColors.DEFAULT)));
+        public static final DeferredItem<Item> UPGRADED_MERMAID_SCALE = ITEMS.register("upgraded_mermaid_scale",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.MERMAID, new Item.Properties().stacksTo(1).component(net.minecraft.core.component.DataComponents.BASE_COLOR, net.minecraft.world.item.DyeColor.CYAN)));
+        public static final DeferredItem<Item> UPGRADED_SILENT_NEREID_SCALE = ITEMS.register("upgraded_silent_nereid_scale",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.SILENT_NEREID, new Item.Properties().stacksTo(1).component(ModDataComponents.SILENT_NEREID_COLORS.get(), net.ganyusbathwater.oririmod.item.component.SilentNereidColors.DEFAULT)));
+        public static final DeferredItem<Item> UPGRADED_GOBLIN_ESSENCE = ITEMS.register("upgraded_goblin_essence",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.GOBLIN, new Item.Properties().stacksTo(1)));
+        public static final DeferredItem<Item> UPGRADED_ORC_ESSENCE = ITEMS.register("upgraded_orc_essence",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.ORC, new Item.Properties().stacksTo(1)));
+        public static final DeferredItem<Item> UPGRADED_LIZARD_SCALE = ITEMS.register("upgraded_lizard_scale",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.LIZARD, new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.DEFAULT)));
+        public static final DeferredItem<Item> UPGRADED_FUNGUS_ESSENCE = ITEMS.register("upgraded_fungus_essence",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.RacialEssenceItem(net.ganyusbathwater.oririmod.race.PlayerRace.MUSHROOM, new Item.Properties().stacksTo(1).component(ModDataComponents.LIZARD_TAIL_COLORS.get(), net.ganyusbathwater.oririmod.item.component.LizardTailColors.FUNGUS_DEFAULT)));
+
         public static final DeferredItem<Item> MANA_MANIFESTATION = ITEMS.register("mana_manifestation",
                         () -> new Item(new Item.Properties()));
         public static final DeferredItem<Item> PEARL = ITEMS.register("pearl",

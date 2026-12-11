@@ -110,6 +110,9 @@ public class ModManaUtil {
         // Creative-Modus: kein Verbrauch
         if (player.isCreative())
             return true;
+        if (net.ganyusbathwater.oririmod.race.RaceHelper.hasRace(player, net.ganyusbathwater.oririmod.race.PlayerRace.KITSUNE)) {
+            amount = Math.max(1, Math.round(amount * 0.75f));
+        }
         int current = getMana(player);
         if (current < amount) {
             player.displayClientMessage(net.minecraft.network.chat.Component.translatable("message.oririmod.not_enough_mana").withStyle(net.minecraft.ChatFormatting.RED), true);
@@ -137,6 +140,9 @@ public class ModManaUtil {
                 amount = Math.max(1, Math.round(amount * discount)); // Always costs at least 1 mana unless it's 0 to
                                                                      // begin with
             }
+        }
+        if (net.ganyusbathwater.oririmod.race.RaceHelper.hasRace(player, net.ganyusbathwater.oririmod.race.PlayerRace.KITSUNE)) {
+            amount = Math.max(1, Math.round(amount * 0.75f));
         }
 
         int current = getMana(player);
@@ -307,8 +313,10 @@ public class ModManaUtil {
         float arcanaMultiplier = hasArcanaMastery(player) ? ARCANA_MASTERY_REGEN_MULTIPLIER : 1.0f;
         int wishManaStacks = getWishManaRegenStacks(player);
         float wishMultiplier = wishManaStacks > 0 ? (1.0f / (1.0f + 0.5f * wishManaStacks)) : 1.0f;
+        float raceMultiplier = net.ganyusbathwater.oririmod.race.RaceHelper.hasRace(player, net.ganyusbathwater.oririmod.race.PlayerRace.FAIRY)
+                ? (1.0f / 3.0f) : 1.0f;
 
-        return Math.max(1, Math.round(baseTicks * enchantMultiplier * effectMultiplier * arcanaMultiplier * wishMultiplier));
+        return Math.max(1, Math.round(baseTicks * enchantMultiplier * effectMultiplier * arcanaMultiplier * wishMultiplier * raceMultiplier));
     }
 
     public static void resetRegenIntervalSeconds(Player player) {

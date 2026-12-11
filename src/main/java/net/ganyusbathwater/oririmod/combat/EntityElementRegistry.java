@@ -17,6 +17,9 @@ public final class EntityElementRegistry {
     }
 
     public static Element getElement(Entity entity) {
+        if (entity instanceof net.minecraft.world.entity.player.Player player) {
+            return net.ganyusbathwater.oririmod.race.RaceHelper.getPlayerRace(player).getElement();
+        }
         if (entity instanceof IElementalEntity elementalEntity) {
             return elementalEntity.getElement();
         }

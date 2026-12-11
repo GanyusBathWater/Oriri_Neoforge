@@ -35,12 +35,11 @@ public class RabbitCosmeticRenderer extends AbstractPlayerCosmeticRenderer<Rabbi
 
     public LizardTailColors getRabbitColors() {
         if (this.currentEntity instanceof Player player) {
-            return CuriosApi.getCuriosInventory(player).map(inv ->
-                    inv.findFirstCurio(ModItems.MAGICAL_CARROT.get()).map(slotResult -> {
-                        ItemStack stack = slotResult.stack();
-                        return stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(), LizardTailColors.RABBIT_DEFAULT);
-                    }).orElse(LizardTailColors.RABBIT_DEFAULT)
-            ).orElse(LizardTailColors.RABBIT_DEFAULT);
+            ItemStack stack = net.ganyusbathwater.oririmod.race.RaceHelper.getCosmeticOrRaceStack(
+                    player, ModItems.MAGICAL_CARROT.get(), net.ganyusbathwater.oririmod.race.PlayerRace.RABBIT);
+            if (!stack.isEmpty()) {
+                return stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(), LizardTailColors.RABBIT_DEFAULT);
+            }
         }
         return LizardTailColors.RABBIT_DEFAULT;
     }

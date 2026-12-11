@@ -52,7 +52,23 @@ public class EquinoxTableRecipe implements Recipe<RecipeInput> {
 
     @Override
     public ItemStack assemble(RecipeInput input, HolderLookup.Provider registries) {
-        return result.copy();
+        ItemStack out = result.copy();
+        ItemStack centerItem = input.getItem(2);
+        if (!centerItem.isEmpty()) {
+            copyComponentIfPresent(centerItem, out, net.minecraft.core.component.DataComponents.DYED_COLOR);
+            copyComponentIfPresent(centerItem, out, net.minecraft.core.component.DataComponents.BASE_COLOR);
+            copyComponentIfPresent(centerItem, out, net.ganyusbathwater.oririmod.item.component.ModDataComponents.KITSUNE_COLORS.get());
+            copyComponentIfPresent(centerItem, out, net.ganyusbathwater.oririmod.item.component.ModDataComponents.SILENT_NEREID_COLORS.get());
+            copyComponentIfPresent(centerItem, out, net.ganyusbathwater.oririmod.item.component.ModDataComponents.LIZARD_TAIL_COLORS.get());
+        }
+        return out;
+    }
+
+    private static <T> void copyComponentIfPresent(ItemStack from, ItemStack to, net.minecraft.core.component.DataComponentType<T> type) {
+        T val = from.get(type);
+        if (val != null && to.has(type)) {
+            to.set(type, val);
+        }
     }
 
     @Override

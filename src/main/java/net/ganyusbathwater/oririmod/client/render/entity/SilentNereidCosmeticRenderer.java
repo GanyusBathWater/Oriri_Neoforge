@@ -54,12 +54,11 @@ public class SilentNereidCosmeticRenderer extends AbstractPlayerCosmeticRenderer
 
     public SilentNereidColors getSilentNereidColors() {
         if (this.currentEntity instanceof Player player) {
-            return CuriosApi.getCuriosInventory(player).map(inv ->
-                    inv.findFirstCurio(ModItems.SILENT_NEREID_SCALE.get()).map(slotResult -> {
-                        ItemStack stack = slotResult.stack();
-                        return stack.getOrDefault(ModDataComponents.SILENT_NEREID_COLORS.get(), SilentNereidColors.DEFAULT);
-                    }).orElse(SilentNereidColors.DEFAULT)
-            ).orElse(SilentNereidColors.DEFAULT);
+            ItemStack stack = net.ganyusbathwater.oririmod.race.RaceHelper.getCosmeticOrRaceStack(
+                    player, ModItems.SILENT_NEREID_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.SILENT_NEREID);
+            if (!stack.isEmpty()) {
+                return stack.getOrDefault(ModDataComponents.SILENT_NEREID_COLORS.get(), SilentNereidColors.DEFAULT);
+            }
         }
         return SilentNereidColors.DEFAULT;
     }

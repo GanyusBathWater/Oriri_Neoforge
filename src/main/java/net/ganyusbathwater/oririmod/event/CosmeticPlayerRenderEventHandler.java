@@ -101,15 +101,15 @@ public class CosmeticPlayerRenderEventHandler {
             }
         }
         
-        if (hasCurioEquipped(player, ModItems.MERMAID_SCALE.get())) {
+        if (net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.MERMAID_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.MERMAID)) {
             handleAquaticScaleRenderPre(event, player, MERMAID_COSMETIC_RENDERER != null);
         }
 
-        if (hasCurioEquipped(player, ModItems.SILENT_NEREID_SCALE.get())) {
+        if (net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.SILENT_NEREID_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.SILENT_NEREID)) {
             handleAquaticScaleRenderPre(event, player, SILENT_NEREID_COSMETIC_RENDERER != null);
         }
 
-        if (hasCurioEquipped(player, ModItems.LAMIA_SCALE.get())) {
+        if (net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.LAMIA_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.LAMIA)) {
             // Hide player legs permanently while Lamia essence is equipped
             event.getRenderer().getModel().rightLeg.visible = false;
             event.getRenderer().getModel().leftLeg.visible = false;
@@ -117,7 +117,7 @@ public class CosmeticPlayerRenderEventHandler {
             event.getRenderer().getModel().leftPants.visible = false;
         }
 
-        if (!event.isCanceled() && hasCurioEquipped(player, ModItems.ARACHNE_ESSENCE.get())) {
+        if (!event.isCanceled() && net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.ARACHNE_ESSENCE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.ARACHNE)) {
             event.getRenderer().getModel().rightLeg.visible = false;
             event.getRenderer().getModel().leftLeg.visible = false;
             event.getRenderer().getModel().rightPants.visible = false;
@@ -448,7 +448,7 @@ public class CosmeticPlayerRenderEventHandler {
             }
         }
         
-        if (hasCurioEquipped(player, ModItems.MERMAID_SCALE.get())) {
+        if (net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.MERMAID_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.MERMAID)) {
             if (MERMAID_COSMETIC_RENDERER != null) {
                 int rawColor = CuriosApi.getCuriosInventory(player).map(inv ->
                         inv.findFirstCurio(ModItems.MERMAID_SCALE.get()).map(slotResult -> {
@@ -466,7 +466,7 @@ public class CosmeticPlayerRenderEventHandler {
             }
         }
 
-        if (hasCurioEquipped(player, ModItems.SILENT_NEREID_SCALE.get())) {
+        if (net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.SILENT_NEREID_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.SILENT_NEREID)) {
             if (SILENT_NEREID_COSMETIC_RENDERER != null) {
                 int rawColor = CuriosApi.getCuriosInventory(player).map(inv ->
                         inv.findFirstCurio(ModItems.SILENT_NEREID_SCALE.get()).map(slotResult ->

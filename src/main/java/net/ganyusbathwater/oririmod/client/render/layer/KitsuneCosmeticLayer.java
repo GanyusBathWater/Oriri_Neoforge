@@ -30,7 +30,7 @@ public class KitsuneCosmeticLayer extends RenderLayer<AbstractClientPlayer, Play
             float headPitch) {
         if (player.isSpectator()) return;
 
-        if (!hasCurioEquipped(player, ModItems.KITSUNE_BELL.get())) {
+        if (!net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.KITSUNE_BELL.get(), net.ganyusbathwater.oririmod.race.PlayerRace.KITSUNE)) {
             return;
         }
 

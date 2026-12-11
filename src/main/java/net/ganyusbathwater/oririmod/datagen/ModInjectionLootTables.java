@@ -88,6 +88,15 @@ public class ModInjectionLootTables {
             }
             output.accept(key("vestige_items"), LootTable.lootTable().withPool(vestigePool));
             output.accept(key("warden_crystal_ancient_city"), createSimpleTable(null, ModItems.WARDEN_CRYSTAL.get(), 0.005f, false));
+
+            LootPool.Builder racialPool = LootPool.lootPool().setRolls(ConstantValue.exactly(1.0f))
+                    .add(LootItem.lootTableItem(ModItems.UPGRADED_GOBLIN_ESSENCE.get())
+                            .when(LootItemRandomChanceCondition.randomChance(0.0001f)))
+                    .add(LootItem.lootTableItem(ModItems.UPGRADED_DWARF_ESSENCE.get())
+                            .when(LootItemRandomChanceCondition.randomChance(0.0001f)))
+                    .add(LootItem.lootTableItem(ModItems.UPGRADED_ORC_ESSENCE.get())
+                            .when(LootItemRandomChanceCondition.randomChance(0.0001f)));
+            output.accept(key("racial_essences_overworld"), LootTable.lootTable().withPool(racialPool));
         }
     }
 

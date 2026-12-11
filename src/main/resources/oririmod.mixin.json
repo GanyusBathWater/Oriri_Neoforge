@@ -16,7 +16,8 @@
     "NetherFossilStructureMixin",
     "TreeNodePositionMixin",
     "ServerPlayerGameModeMixin",
-    "PlayerDimensionsMixin"
+    "PlayerDimensionsMixin",
+    "ItemStackDurabilityMixin"
   ],
   "client": [
     "ClientLevelMixin",

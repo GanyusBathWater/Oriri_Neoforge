@@ -103,6 +103,17 @@ public final class ElementalDamageHandler {
         double elemMult = ElementEffectiveness.getMultiplier(attackerElement, defenderElement);
         float damage = (float) (baseDamage * elemMult);
 
+        if (target instanceof Player playerTarget
+                && net.ganyusbathwater.oririmod.race.RaceHelper.hasRace(playerTarget, net.ganyusbathwater.oririmod.race.PlayerRace.SILENT_NEREID)
+                && attackerElement == Element.EARTH) {
+            damage *= 1.15f;
+        }
+        if (owner instanceof Player playerAttacker
+                && net.ganyusbathwater.oririmod.race.RaceHelper.hasRace(playerAttacker, net.ganyusbathwater.oririmod.race.PlayerRace.MUSHROOM)
+                && defenderElement == Element.NATURE) {
+            damage *= 0.75f;
+        }
+
         // 2) Spieler\-Resistenz (nur wenn Ziel Spieler)
         if (target instanceof Player playerTarget) {
             float resist = getPlayerResistance(playerTarget, attackerElement); // z.B. 0.25 => 25%

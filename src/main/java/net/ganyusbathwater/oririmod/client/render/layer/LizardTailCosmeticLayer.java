@@ -30,7 +30,7 @@ public class LizardTailCosmeticLayer extends RenderLayer<AbstractClientPlayer, P
             float headPitch) {
         if (player.isSpectator()) return;
 
-        if (!hasCurioEquipped(player, ModItems.LIZARD_SCALE.get())) {
+        if (!net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.LIZARD_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.LIZARD)) {
             return;
         }
 

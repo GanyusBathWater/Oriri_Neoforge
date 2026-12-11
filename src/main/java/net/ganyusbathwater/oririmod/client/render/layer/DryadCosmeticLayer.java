@@ -30,7 +30,7 @@ public class DryadCosmeticLayer extends RenderLayer<AbstractClientPlayer, Player
                        float netHeadYaw, float headPitch) {
         if (player.isSpectator()) return;
 
-        if (!hasCurioEquipped(player, ModItems.DRYAD_BULB.get())) {
+        if (!net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.DRYAD_BULB.get(), net.ganyusbathwater.oririmod.race.PlayerRace.DRYAD)) {
             return;
         }
 

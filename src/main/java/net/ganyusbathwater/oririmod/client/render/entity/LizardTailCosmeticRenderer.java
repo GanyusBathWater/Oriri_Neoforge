@@ -32,12 +32,11 @@ public class LizardTailCosmeticRenderer extends AbstractPlayerCosmeticRenderer<L
 
     public LizardTailColors getLizardTailColors() {
         if (this.currentEntity instanceof Player player) {
-            return CuriosApi.getCuriosInventory(player).map(inv ->
-                    inv.findFirstCurio(ModItems.LIZARD_SCALE.get()).map(slotResult -> {
-                        ItemStack stack = slotResult.stack();
-                        return stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(), LizardTailColors.DEFAULT);
-                    }).orElse(LizardTailColors.DEFAULT)
-            ).orElse(LizardTailColors.DEFAULT);
+            ItemStack stack = net.ganyusbathwater.oririmod.race.RaceHelper.getCosmeticOrRaceStack(
+                    player, ModItems.LIZARD_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.LIZARD);
+            if (!stack.isEmpty()) {
+                return stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(), LizardTailColors.DEFAULT);
+            }
         }
         return LizardTailColors.DEFAULT;
     }

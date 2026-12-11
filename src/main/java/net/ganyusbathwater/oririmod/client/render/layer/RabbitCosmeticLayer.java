@@ -30,7 +30,7 @@ public class RabbitCosmeticLayer extends RenderLayer<AbstractClientPlayer, Playe
                        float netHeadYaw, float headPitch) {
         if (player.isSpectator()) return;
 
-        if (!hasCurioEquipped(player, ModItems.MAGICAL_CARROT.get())) {
+        if (!net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.MAGICAL_CARROT.get(), net.ganyusbathwater.oririmod.race.PlayerRace.RABBIT)) {
             return;
         }
 

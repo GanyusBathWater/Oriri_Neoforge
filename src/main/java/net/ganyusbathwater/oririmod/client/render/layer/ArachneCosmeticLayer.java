@@ -30,7 +30,7 @@ public class ArachneCosmeticLayer extends RenderLayer<AbstractClientPlayer, Play
                        float netHeadYaw, float headPitch) {
         if (player.isSpectator()) return;
 
-        if (!hasCurioEquipped(player, ModItems.ARACHNE_ESSENCE.get())) {
+        if (!net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.ARACHNE_ESSENCE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.ARACHNE)) {
             return;
         }
 

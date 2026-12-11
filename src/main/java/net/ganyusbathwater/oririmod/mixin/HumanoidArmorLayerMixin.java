@@ -28,18 +28,18 @@ public abstract class HumanoidArmorLayerMixin<T extends LivingEntity, M extends 
         }
 
         if (slot == EquipmentSlot.LEGS || slot == EquipmentSlot.FEET) {
-            boolean hasLamiaOrArachne = CuriosApi.getCuriosInventory(player)
-                    .map(inv -> inv.findFirstCurio(ModItems.LAMIA_SCALE.get()).isPresent()
-                            || inv.findFirstCurio(ModItems.ARACHNE_ESSENCE.get()).isPresent())
-                    .orElse(false);
+            boolean hasLamiaOrArachne = net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(
+                    player, ModItems.LAMIA_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.LAMIA)
+                    || net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(
+                    player, ModItems.ARACHNE_ESSENCE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.ARACHNE);
             if (hasLamiaOrArachne) {
                 return true;
             }
 
-            boolean hasAquaticScale = CuriosApi.getCuriosInventory(player)
-                    .map(inv -> inv.findFirstCurio(ModItems.MERMAID_SCALE.get()).isPresent()
-                            || inv.findFirstCurio(ModItems.SILENT_NEREID_SCALE.get()).isPresent())
-                    .orElse(false);
+            boolean hasAquaticScale = net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(
+                    player, ModItems.MERMAID_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.MERMAID)
+                    || net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(
+                    player, ModItems.SILENT_NEREID_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.SILENT_NEREID);
             if (hasAquaticScale) {
                 return player.isInWater() ||
                         player.isInFluidType((fluidType, height) -> player.canSwimInFluidType(fluidType)) ||

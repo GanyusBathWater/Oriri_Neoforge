@@ -30,7 +30,7 @@ public class ElvenEarsCosmeticLayer extends RenderLayer<AbstractClientPlayer, Pl
                        float headPitch) {
         if (player.isSpectator()) return;
 
-        if (!hasCurioEquipped(player, ModItems.ELVEN_JEWLERY.get())) {
+        if (!net.ganyusbathwater.oririmod.race.RaceHelper.shouldShowElvenEars(player)) {
             return;
         }
 

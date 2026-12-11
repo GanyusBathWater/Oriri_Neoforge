@@ -31,12 +31,11 @@ public class KitsuneCosmeticRenderer extends AbstractPlayerCosmeticRenderer<Kits
 
     public KitsuneColors getKitsuneColors() {
         if (this.currentEntity instanceof Player player) {
-            return CuriosApi.getCuriosInventory(player).map(inv ->
-                    inv.findFirstCurio(ModItems.KITSUNE_BELL.get()).map(slotResult -> {
-                        ItemStack stack = slotResult.stack();
-                        return stack.getOrDefault(ModDataComponents.KITSUNE_COLORS.get(), KitsuneColors.DEFAULT);
-                    }).orElse(KitsuneColors.DEFAULT)
-            ).orElse(KitsuneColors.DEFAULT);
+            ItemStack stack = net.ganyusbathwater.oririmod.race.RaceHelper.getCosmeticOrRaceStack(
+                    player, ModItems.KITSUNE_BELL.get(), net.ganyusbathwater.oririmod.race.PlayerRace.KITSUNE);
+            if (!stack.isEmpty()) {
+                return stack.getOrDefault(ModDataComponents.KITSUNE_COLORS.get(), KitsuneColors.DEFAULT);
+            }
         }
         return KitsuneColors.DEFAULT;
     }

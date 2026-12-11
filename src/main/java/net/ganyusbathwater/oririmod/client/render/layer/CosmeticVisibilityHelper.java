@@ -19,13 +19,16 @@ public final class CosmeticVisibilityHelper {
      * (Kitsune ears, Elven ears, Lamia ears, Mermaid headfins, or Silent Nereid headfins).
      */
     public static boolean hasHeadCosmeticEquipped(Player player) {
-        return CuriosApi.getCuriosInventory(player)
-                .map(inv -> inv.findFirstCurio(ModItems.KITSUNE_BELL.get()).isPresent()
-                        || inv.findFirstCurio(ModItems.ELVEN_JEWLERY.get()).isPresent()
-                        || inv.findFirstCurio(ModItems.LAMIA_SCALE.get()).isPresent()
-                        || inv.findFirstCurio(ModItems.MERMAID_SCALE.get()).isPresent()
-                        || inv.findFirstCurio(ModItems.SILENT_NEREID_SCALE.get()).isPresent())
-                .orElse(false);
+        if (net.ganyusbathwater.oririmod.race.RaceHelper.shouldShowElvenEars(player)) {
+            return true;
+        }
+        return net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.KITSUNE_BELL.get(), net.ganyusbathwater.oririmod.race.PlayerRace.KITSUNE)
+                || net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.LAMIA_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.LAMIA)
+                || net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.MERMAID_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.MERMAID)
+                || net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.SILENT_NEREID_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.SILENT_NEREID)
+                || net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.FELINE_ESSENCE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.FELINE)
+                || net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.MAGICAL_CARROT.get(), net.ganyusbathwater.oririmod.race.PlayerRace.RABBIT)
+                || net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.WARDEN_CRYSTAL.get(), net.ganyusbathwater.oririmod.race.PlayerRace.WARDEN);
     }
 
     /**

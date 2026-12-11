@@ -637,6 +637,49 @@ public class ModItemModelProvider extends ItemModelProvider {
                         .texture("layer0", modLoc("item/dryad_essence_primary"))
                         .texture("layer1", modLoc("item/dryad_essence_secondary"));
 
+                withExistingParent(ModItems.UPGRADED_ELVEN_JEWLERY.getId().getPath(), "item/generated")
+                        .texture("layer0", modLoc("item/elven_jewlery"));
+                withExistingParent(ModItems.UPGRADED_FELINE_ESSENCE.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", modLoc("item/cat_claw_primary"))
+                        .texture("layer1", modLoc("item/cat_claw_secondary"));
+                withExistingParent(ModItems.UPGRADED_MAGICAL_CARROT.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", modLoc("item/rabbit_essence_primary"))
+                        .texture("layer1", modLoc("item/rabbit_essence_secondary"));
+                withExistingParent(ModItems.UPGRADED_LAMIA_SCALE.getId().getPath(), "item/generated")
+                        .texture("layer0", modLoc("item/lamia_scale"));
+                withExistingParent(ModItems.UPGRADED_ARACHNE_ESSENCE.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", modLoc("item/arachnae_egg_base"))
+                        .texture("layer1", modLoc("item/arachnae_egg_primary"));
+                withExistingParent(ModItems.UPGRADED_FAIRY_ESSENCE.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", modLoc("item/fairy_wing_membrane_primary"))
+                        .texture("layer1", modLoc("item/fairy_wing_membrane_secondary"));
+                withExistingParent(ModItems.UPGRADED_DRYAD_BULB.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", modLoc("item/dryad_essence_primary"))
+                        .texture("layer1", modLoc("item/dryad_essence_secondary"));
+                withExistingParent(ModItems.UPGRADED_DWARF_ESSENCE.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", mcLoc("item/raw_gold"));
+                withExistingParent(ModItems.UPGRADED_WARDEN_CRYSTAL.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", modLoc("item/warden_crystal"));
+                withExistingParent(ModItems.UPGRADED_KITSUNE_BELL.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", modLoc("item/kitsune_bell_main"))
+                        .texture("layer1", modLoc("item/kitsune_bell_primary"))
+                        .texture("layer2", modLoc("item/kitsune_bell_secondary"));
+                withExistingParent(ModItems.UPGRADED_MERMAID_SCALE.getId().getPath(), "item/generated")
+                        .texture("layer0", modLoc("item/mermaid_scale"));
+                withExistingParent(ModItems.UPGRADED_SILENT_NEREID_SCALE.getId().getPath(), "item/generated")
+                        .texture("layer0", modLoc("item/silent_nereid_scale"));
+                withExistingParent(ModItems.UPGRADED_GOBLIN_ESSENCE.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", mcLoc("item/emerald"));
+                withExistingParent(ModItems.UPGRADED_ORC_ESSENCE.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", mcLoc("item/flint"));
+                withExistingParent(ModItems.UPGRADED_LIZARD_SCALE.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", modLoc("item/lizard_scale_primary"))
+                        .texture("layer1", modLoc("item/lizard_scale_secondary"));
+                withExistingParent(ModItems.UPGRADED_FUNGUS_ESSENCE.getId().getPath(), mcLoc("item/generated"))
+                        .texture("layer0", modLoc("item/fungus_essence_base"))
+                        .texture("layer1", modLoc("item/fungus_essence_primary"))
+                        .texture("layer2", modLoc("item/fungus_essence_secondary"));
+
                 withExistingParent(ModItems.DEVIARTRAS_SPAWN_EGG.getId().getPath(), mcLoc("item/template_spawn_egg"));
                 withExistingParent(ModItems.PATIENTIA_SPAWN_EGG.getId().getPath(), mcLoc("item/template_spawn_egg"));
                 withExistingParent(ModItems.PANDEMONIUS_SPAWN_EGG.getId().getPath(), mcLoc("item/template_spawn_egg"));

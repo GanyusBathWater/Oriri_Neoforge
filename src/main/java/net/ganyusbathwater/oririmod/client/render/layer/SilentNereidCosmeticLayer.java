@@ -30,7 +30,7 @@ public class SilentNereidCosmeticLayer extends RenderLayer<AbstractClientPlayer,
                        float headPitch) {
         if (player.isSpectator()) return;
 
-        if (!hasCurioEquipped(player, ModItems.SILENT_NEREID_SCALE.get())) {
+        if (!net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.SILENT_NEREID_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.SILENT_NEREID)) {
             return;
         }
 

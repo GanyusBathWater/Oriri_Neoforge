@@ -30,7 +30,7 @@ public class LamiaCosmeticLayer extends RenderLayer<AbstractClientPlayer, Player
                        float headPitch) {
         if (player.isSpectator()) return;
 
-        if (!hasCurioEquipped(player, ModItems.LAMIA_SCALE.get())) {
+        if (!net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.LAMIA_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.LAMIA)) {
             return;
         }
 

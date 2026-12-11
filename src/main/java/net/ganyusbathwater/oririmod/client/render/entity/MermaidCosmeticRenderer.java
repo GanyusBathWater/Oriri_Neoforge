@@ -40,17 +40,15 @@ public class MermaidCosmeticRenderer extends AbstractPlayerCosmeticRenderer<Merm
     @Override
     public software.bernie.geckolib.util.Color getRenderColor(MermaidCosmeticAnimatable animatable, float partialTick, int packedLight) {
         if (this.currentEntity instanceof Player player) {
-            // Find the item in Curios to get the dye color
-            int color = CuriosApi.getCuriosInventory(player).map(inv -> {
-                return inv.findFirstCurio(ModItems.MERMAID_SCALE.get()).map(slotResult -> {
-                    ItemStack stack = slotResult.stack();
-                    net.minecraft.world.item.DyeColor baseColor = stack.get(DataComponents.BASE_COLOR);
-                    if (baseColor != null) {
-                        return baseColor.getTextureDiffuseColor();
-                    }
-                    return 0xFFFFFF;
-                }).orElse(0xFFFFFF);
-            }).orElse(0xFFFFFF);
+            ItemStack stack = net.ganyusbathwater.oririmod.race.RaceHelper.getCosmeticOrRaceStack(
+                    player, ModItems.MERMAID_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.MERMAID);
+            int color = 0xFFFFFF;
+            if (!stack.isEmpty()) {
+                net.minecraft.world.item.DyeColor baseColor = stack.get(DataComponents.BASE_COLOR);
+                if (baseColor != null) {
+                    color = baseColor.getTextureDiffuseColor();
+                }
+            }
             
             if (color != 0xFFFFFF) {
                 return software.bernie.geckolib.util.Color.ofOpaque(color);

@@ -30,7 +30,7 @@ public class MermaidCosmeticLayer extends RenderLayer<AbstractClientPlayer, Play
             float headPitch) {
         if (player.isSpectator()) return;
         
-        if (!hasCurioEquipped(player, ModItems.MERMAID_SCALE.get())) {
+        if (!net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.MERMAID_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.MERMAID)) {
             return;
         }
 

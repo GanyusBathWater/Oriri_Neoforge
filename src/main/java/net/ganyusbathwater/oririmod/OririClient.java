@@ -78,21 +78,21 @@ public class OririClient {
     public static void registerItemColors(net.neoforged.neoforge.client.event.RegisterColorHandlersEvent.Item event) {
         event.register((stack, tintIndex) -> tintIndex == 1
                 ? (net.ganyusbathwater.oririmod.item.custom.cosmetic.ArachneEssenceItem.getColor(stack) | 0xFF000000)
-                : -1, ModItems.ARACHNE_ESSENCE.get());
+                : -1, ModItems.ARACHNE_ESSENCE.get(), ModItems.UPGRADED_ARACHNE_ESSENCE.get());
         event.register((stack, tintIndex) -> {
             var colors = stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(),
                     net.ganyusbathwater.oririmod.item.component.LizardTailColors.RABBIT_DEFAULT);
             if (tintIndex == 0) return colors.primary() | 0xFF000000;
             if (tintIndex == 1) return colors.secondary() | 0xFF000000;
             return -1;
-        }, ModItems.MAGICAL_CARROT.get());
+        }, ModItems.MAGICAL_CARROT.get(), ModItems.UPGRADED_MAGICAL_CARROT.get());
         event.register((stack, tintIndex) -> {
             var colors = stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(),
                     net.ganyusbathwater.oririmod.item.component.LizardTailColors.DRYAD_DEFAULT);
             if (tintIndex == 0) return colors.primary() | 0xFF000000;
             if (tintIndex == 1) return colors.secondary() | 0xFF000000;
             return -1;
-        }, ModItems.DRYAD_BULB.get());
+        }, ModItems.DRYAD_BULB.get(), ModItems.UPGRADED_DRYAD_BULB.get());
     }
 
     @SubscribeEvent

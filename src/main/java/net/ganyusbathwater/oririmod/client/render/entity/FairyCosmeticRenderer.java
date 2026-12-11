@@ -32,12 +32,11 @@ public class FairyCosmeticRenderer extends AbstractPlayerCosmeticRenderer<FairyC
 
     public LizardTailColors getFairyColors() {
         if (this.currentEntity instanceof Player player) {
-            return CuriosApi.getCuriosInventory(player).map(inv ->
-                    inv.findFirstCurio(ModItems.FAIRY_ESSENCE.get()).map(slotResult -> {
-                        ItemStack stack = slotResult.stack();
-                        return stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(), LizardTailColors.FAIRY_DEFAULT);
-                    }).orElse(LizardTailColors.FAIRY_DEFAULT)
-            ).orElse(LizardTailColors.FAIRY_DEFAULT);
+            ItemStack stack = net.ganyusbathwater.oririmod.race.RaceHelper.getCosmeticOrRaceStack(
+                    player, ModItems.FAIRY_ESSENCE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.FAIRY);
+            if (!stack.isEmpty()) {
+                return stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(), LizardTailColors.FAIRY_DEFAULT);
+            }
         }
         return LizardTailColors.FAIRY_DEFAULT;
     }

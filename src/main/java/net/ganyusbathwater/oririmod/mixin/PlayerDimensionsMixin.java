@@ -20,14 +20,24 @@ public abstract class PlayerDimensionsMixin {
             return;
         }
         Player player = (Player) (Object) this;
-        boolean hasArachne = CuriosApi.getCuriosInventory(player)
-                .map(inv -> inv.findFirstCurio(ModItems.ARACHNE_ESSENCE.get()).isPresent())
-                .orElse(false);
+        boolean hasArachne = net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(
+                player, ModItems.ARACHNE_ESSENCE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.ARACHNE);
         if (hasArachne) {
             EntityDimensions base = cir.getReturnValue();
             float offset = ArachneEssenceItem.HEIGHT_OFFSET_BLOCKS;
             cir.setReturnValue(EntityDimensions.scalable(base.width(), base.height() + offset)
                     .withEyeHeight(base.eyeHeight() + offset));
+        }
+    }
+
+    @Inject(method = "makeStuckInBlock(Lnet/minecraft/world/level/block/state/BlockState;Lnet/minecraft/world/phys/Vec3;)V", at = @At("HEAD"), cancellable = true)
+    private void oririmod$ignoreCobwebSlowness(net.minecraft.world.level.block.state.BlockState state, net.minecraft.world.phys.Vec3 motionMultiplier, org.spongepowered.asm.mixin.injection.callback.CallbackInfo ci) {
+        if (state.is(net.minecraft.world.level.block.Blocks.COBWEB)) {
+            Player player = (Player) (Object) this;
+            if (net.ganyusbathwater.oririmod.race.RaceHelper.hasRace(player, net.ganyusbathwater.oririmod.race.PlayerRace.ARACHNE)) {
+                player.resetFallDistance();
+                ci.cancel();
+            }
         }
     }
 }

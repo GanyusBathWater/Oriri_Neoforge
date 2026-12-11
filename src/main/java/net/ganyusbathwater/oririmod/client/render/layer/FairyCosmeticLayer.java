@@ -30,7 +30,7 @@ public class FairyCosmeticLayer extends RenderLayer<AbstractClientPlayer, Player
                        float netHeadYaw, float headPitch) {
         if (player.isSpectator()) return;
 
-        if (!hasCurioEquipped(player, ModItems.FAIRY_ESSENCE.get())) {
+        if (!net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(player, ModItems.FAIRY_ESSENCE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.FAIRY)) {
             return;
         }
 

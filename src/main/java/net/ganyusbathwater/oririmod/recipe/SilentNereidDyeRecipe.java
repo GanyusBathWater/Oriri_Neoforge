@@ -33,7 +33,7 @@ public class SilentNereidDyeRecipe extends CustomRecipe {
             for (int x = 0; x < input.width(); x++) {
                 ItemStack stack = input.getItem(x, y);
                 if (!stack.isEmpty()) {
-                    if (stack.is(ModItems.SILENT_NEREID_SCALE.get())) {
+                    if (stack.is(ModItems.SILENT_NEREID_SCALE.get()) || stack.is(ModItems.UPGRADED_SILENT_NEREID_SCALE.get())) {
                         scaleX = x;
                         scaleY = y;
                         scaleCount++;
@@ -74,7 +74,7 @@ public class SilentNereidDyeRecipe extends CustomRecipe {
         for (int y = 0; y < input.height(); y++) {
             for (int x = 0; x < input.width(); x++) {
                 ItemStack stack = input.getItem(x, y);
-                if (stack.is(ModItems.SILENT_NEREID_SCALE.get())) {
+                if (stack.is(ModItems.SILENT_NEREID_SCALE.get()) || stack.is(ModItems.UPGRADED_SILENT_NEREID_SCALE.get())) {
                     scaleX = x;
                     scaleY = y;
                     break;

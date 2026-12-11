@@ -35,12 +35,11 @@ public class FungusCosmeticRenderer extends AbstractPlayerCosmeticRenderer<Fungu
 
     public LizardTailColors getFungusColors() {
         if (this.currentEntity instanceof Player player) {
-            return CuriosApi.getCuriosInventory(player).map(inv ->
-                    inv.findFirstCurio(ModItems.FUNGUS_ESSENCE.get()).map(slotResult -> {
-                        ItemStack stack = slotResult.stack();
-                        return stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(), LizardTailColors.FUNGUS_DEFAULT);
-                    }).orElse(LizardTailColors.FUNGUS_DEFAULT)
-            ).orElse(LizardTailColors.FUNGUS_DEFAULT);
+            ItemStack stack = net.ganyusbathwater.oririmod.race.RaceHelper.getCosmeticOrRaceStack(
+                    player, ModItems.FUNGUS_ESSENCE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.MUSHROOM);
+            if (!stack.isEmpty()) {
+                return stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(), LizardTailColors.FUNGUS_DEFAULT);
+            }
         }
         return LizardTailColors.FUNGUS_DEFAULT;
     }

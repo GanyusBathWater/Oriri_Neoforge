@@ -129,6 +129,13 @@ public class ModGlobalLootModifiersProvider extends GlobalLootModifierProvider {
                     ModInjectionLootTables.key("vestige_items")));
         }
 
+        String[] overworldChests = {"abandoned_mineshaft", "buried_treasure", "desert_pyramid", "igloo_chest", "jungle_temple", "pillager_outpost", "shipwreck_treasure", "simple_dungeon", "stronghold_corridor", "stronghold_crossing", "stronghold_library", "underwater_ruin_big", "underwater_ruin_small", "woodland_mansion", "ancient_city", "ancient_city_ice_box"};
+        for (String chest : overworldChests) {
+            add("racial_essences_" + chest, new AddLootTableModifier(
+                    new LootItemCondition[]{LootTableIdCondition.builder(ResourceLocation.withDefaultNamespace("chests/" + chest)).build()},
+                    ModInjectionLootTables.key("racial_essences_overworld")));
+        }
+
 
         // --- Entity Drops ---
         // Moonstone: Mobs during Celestial Events
@@ -251,5 +258,8 @@ public class ModGlobalLootModifiersProvider extends GlobalLootModifierProvider {
                 new LootItemCondition[]{},
                 net.minecraft.tags.BlockTags.LEAVES,
                 ModInjectionLootTables.key("dryad_bulb_leaves")));
+
+        // Dryad Race: 50% doubled drops on mature crops
+        add("dryad_crop_double", new net.ganyusbathwater.oririmod.loot.DryadCropLootModifier(new LootItemCondition[]{}));
     }
 }

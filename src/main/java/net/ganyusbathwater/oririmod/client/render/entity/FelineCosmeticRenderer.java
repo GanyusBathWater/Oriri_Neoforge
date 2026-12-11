@@ -35,12 +35,11 @@ public class FelineCosmeticRenderer extends AbstractPlayerCosmeticRenderer<Felin
 
     public LizardTailColors getFelineColors() {
         if (this.currentEntity instanceof Player player) {
-            return CuriosApi.getCuriosInventory(player).map(inv ->
-                    inv.findFirstCurio(ModItems.FELINE_ESSENCE.get()).map(slotResult -> {
-                        ItemStack stack = slotResult.stack();
-                        return stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(), LizardTailColors.FELINE_DEFAULT);
-                    }).orElse(LizardTailColors.FELINE_DEFAULT)
-            ).orElse(LizardTailColors.FELINE_DEFAULT);
+            ItemStack stack = net.ganyusbathwater.oririmod.race.RaceHelper.getCosmeticOrRaceStack(
+                    player, ModItems.FELINE_ESSENCE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.FELINE);
+            if (!stack.isEmpty()) {
+                return stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(), LizardTailColors.FELINE_DEFAULT);
+            }
         }
         return LizardTailColors.FELINE_DEFAULT;
     }

@@ -24,15 +24,21 @@ public class LizardScaleDyeRecipe extends CustomRecipe {
                 || stack.is(ModItems.FELINE_ESSENCE.get())
                 || stack.is(ModItems.FUNGUS_ESSENCE.get())
                 || stack.is(ModItems.MAGICAL_CARROT.get())
-                || stack.is(ModItems.DRYAD_BULB.get()));
+                || stack.is(ModItems.DRYAD_BULB.get())
+                || stack.is(ModItems.UPGRADED_LIZARD_SCALE.get())
+                || stack.is(ModItems.UPGRADED_FAIRY_ESSENCE.get())
+                || stack.is(ModItems.UPGRADED_FELINE_ESSENCE.get())
+                || stack.is(ModItems.UPGRADED_FUNGUS_ESSENCE.get())
+                || stack.is(ModItems.UPGRADED_MAGICAL_CARROT.get())
+                || stack.is(ModItems.UPGRADED_DRYAD_BULB.get()));
     }
 
     private static LizardTailColors getDefaultColors(ItemStack stack) {
-        if (stack.is(ModItems.FAIRY_ESSENCE.get())) return LizardTailColors.FAIRY_DEFAULT;
-        if (stack.is(ModItems.FELINE_ESSENCE.get())) return LizardTailColors.FELINE_DEFAULT;
-        if (stack.is(ModItems.FUNGUS_ESSENCE.get())) return LizardTailColors.FUNGUS_DEFAULT;
-        if (stack.is(ModItems.MAGICAL_CARROT.get())) return LizardTailColors.RABBIT_DEFAULT;
-        if (stack.is(ModItems.DRYAD_BULB.get())) return LizardTailColors.DRYAD_DEFAULT;
+        if (stack.is(ModItems.FAIRY_ESSENCE.get()) || stack.is(ModItems.UPGRADED_FAIRY_ESSENCE.get())) return LizardTailColors.FAIRY_DEFAULT;
+        if (stack.is(ModItems.FELINE_ESSENCE.get()) || stack.is(ModItems.UPGRADED_FELINE_ESSENCE.get())) return LizardTailColors.FELINE_DEFAULT;
+        if (stack.is(ModItems.FUNGUS_ESSENCE.get()) || stack.is(ModItems.UPGRADED_FUNGUS_ESSENCE.get())) return LizardTailColors.FUNGUS_DEFAULT;
+        if (stack.is(ModItems.MAGICAL_CARROT.get()) || stack.is(ModItems.UPGRADED_MAGICAL_CARROT.get())) return LizardTailColors.RABBIT_DEFAULT;
+        if (stack.is(ModItems.DRYAD_BULB.get()) || stack.is(ModItems.UPGRADED_DRYAD_BULB.get())) return LizardTailColors.DRYAD_DEFAULT;
         return LizardTailColors.DEFAULT;
     }
 

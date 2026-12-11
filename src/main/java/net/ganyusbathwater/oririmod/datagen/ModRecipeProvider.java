@@ -1065,12 +1065,42 @@ public class ModRecipeProvider extends RecipeProvider implements IConditionBuild
                             .save(recipeOutput, "oririmod:soul_harvester_player_kill_upgrade_1");
                 }
 
-                makeMermaidScaleDyeRecipes(recipeOutput);
+                makeMermaidScaleDyeRecipes(recipeOutput, ModItems.MERMAID_SCALE.get(), "mermaid_scale_dye_");
+                makeMermaidScaleDyeRecipes(recipeOutput, ModItems.UPGRADED_MERMAID_SCALE.get(), "upgraded_mermaid_scale_dye_");
                 makeTrueVisionPotionRecipe(recipeOutput);
                 net.minecraft.data.recipes.SpecialRecipeBuilder.special(net.ganyusbathwater.oririmod.recipe.KitsuneDyeRecipe::new).save(recipeOutput, "oririmod:kitsune_dye");
                 net.minecraft.data.recipes.SpecialRecipeBuilder.special(net.ganyusbathwater.oririmod.recipe.SilentNereidDyeRecipe::new).save(recipeOutput, "oririmod:silent_nereid_dye");
                 net.minecraft.data.recipes.SpecialRecipeBuilder.special(net.ganyusbathwater.oririmod.recipe.LamiaDyeRecipe::new).save(recipeOutput, "oririmod:lamia_dye");
                 net.minecraft.data.recipes.SpecialRecipeBuilder.special(net.ganyusbathwater.oririmod.recipe.LizardScaleDyeRecipe::new).save(recipeOutput, "oririmod:lizard_scale_dye");
+
+                makeEquinoxRaceUpgrade(recipeOutput, ModItems.ELVEN_JEWLERY.get(), ModItems.UPGRADED_ELVEN_JEWLERY.get(), "upgraded_elven_jewlery");
+                makeEquinoxRaceUpgrade(recipeOutput, ModItems.FELINE_ESSENCE.get(), ModItems.UPGRADED_FELINE_ESSENCE.get(), "upgraded_feline_essence");
+                makeEquinoxRaceUpgrade(recipeOutput, ModItems.MAGICAL_CARROT.get(), ModItems.UPGRADED_MAGICAL_CARROT.get(), "upgraded_magical_carrot");
+                makeEquinoxRaceUpgrade(recipeOutput, ModItems.LAMIA_SCALE.get(), ModItems.UPGRADED_LAMIA_SCALE.get(), "upgraded_lamia_scale");
+                makeEquinoxRaceUpgrade(recipeOutput, ModItems.ARACHNE_ESSENCE.get(), ModItems.UPGRADED_ARACHNE_ESSENCE.get(), "upgraded_arachne_essence");
+                makeEquinoxRaceUpgrade(recipeOutput, ModItems.FAIRY_ESSENCE.get(), ModItems.UPGRADED_FAIRY_ESSENCE.get(), "upgraded_fairy_essence");
+                makeEquinoxRaceUpgrade(recipeOutput, ModItems.DRYAD_BULB.get(), ModItems.UPGRADED_DRYAD_BULB.get(), "upgraded_dryad_bulb");
+                makeEquinoxRaceUpgrade(recipeOutput, ModItems.WARDEN_CRYSTAL.get(), ModItems.UPGRADED_WARDEN_CRYSTAL.get(), "upgraded_warden_crystal");
+                makeEquinoxRaceUpgrade(recipeOutput, ModItems.KITSUNE_BELL.get(), ModItems.UPGRADED_KITSUNE_BELL.get(), "upgraded_kitsune_bell");
+                makeEquinoxRaceUpgrade(recipeOutput, ModItems.MERMAID_SCALE.get(), ModItems.UPGRADED_MERMAID_SCALE.get(), "upgraded_mermaid_scale");
+                makeEquinoxRaceUpgrade(recipeOutput, ModItems.SILENT_NEREID_SCALE.get(), ModItems.UPGRADED_SILENT_NEREID_SCALE.get(), "upgraded_silent_nereid_scale");
+                makeEquinoxRaceUpgrade(recipeOutput, ModItems.LIZARD_SCALE.get(), ModItems.UPGRADED_LIZARD_SCALE.get(), "upgraded_lizard_scale");
+                makeEquinoxRaceUpgrade(recipeOutput, ModItems.FUNGUS_ESSENCE.get(), ModItems.UPGRADED_FUNGUS_ESSENCE.get(), "upgraded_fungus_essence");
+        }
+
+        private void makeEquinoxRaceUpgrade(RecipeOutput recipeOutput, Item centerCosmetic, Item resultRaceItem, String id) {
+                recipeOutput.accept(
+                                net.minecraft.resources.ResourceLocation.fromNamespaceAndPath(net.ganyusbathwater.oririmod.OririMod.MOD_ID, id),
+                                new net.ganyusbathwater.oririmod.recipe.EquinoxTableRecipe(
+                                                Ingredient.of(ModItems.HOLLOW_SOUL.get()),
+                                                Ingredient.of(ModBlocks.MANA_CRYSTAL_BLOCK.get()),
+                                                Ingredient.of(centerCosmetic),
+                                                Ingredient.of(ModBlocks.MANA_CRYSTAL_BLOCK.get()),
+                                                Ingredient.of(ModBlocks.JADE_BLOCK.get()),
+                                                Ingredient.of(ModItems.MAGIC_UPGRADE_TEMPLATE.get()),
+                                                new net.minecraft.world.item.ItemStack(resultRaceItem),
+                                                150),
+                                null);
         }
 
         private void makeTrueVisionPotionRecipe(RecipeOutput recipeOutput) {
@@ -1122,17 +1152,17 @@ public class ModRecipeProvider extends RecipeProvider implements IConditionBuild
                                 .save(recipeOutput, "oririmod:true_vision_potion");
         }
 
-        private void makeMermaidScaleDyeRecipes(RecipeOutput recipeOutput) {
+        private void makeMermaidScaleDyeRecipes(RecipeOutput recipeOutput, Item scaleItem, String prefix) {
                 for (net.minecraft.world.item.DyeColor color : net.minecraft.world.item.DyeColor.values()) {
                         Item dyeItem = net.minecraft.world.item.DyeItem.byColor(color);
-                        net.minecraft.world.item.ItemStack outputStack = new net.minecraft.world.item.ItemStack(ModItems.MERMAID_SCALE.get());
+                        net.minecraft.world.item.ItemStack outputStack = new net.minecraft.world.item.ItemStack(scaleItem);
                         outputStack.set(net.minecraft.core.component.DataComponents.BASE_COLOR, color);
 
                         ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, outputStack)
-                                        .requires(ModItems.MERMAID_SCALE.get())
+                                        .requires(scaleItem)
                                         .requires(dyeItem)
-                                        .unlockedBy("has_mermaid_scale", has(ModItems.MERMAID_SCALE.get()))
-                                        .save(recipeOutput, "oririmod:mermaid_scale_dye_" + color.getName());
+                                        .unlockedBy("has_" + prefix + "scale", has(scaleItem))
+                                        .save(recipeOutput, "oririmod:" + prefix + color.getName());
                 }
         }
 

@@ -33,7 +33,7 @@ public class KitsuneDyeRecipe extends CustomRecipe {
             for (int x = 0; x < input.width(); x++) {
                 ItemStack stack = input.getItem(x, y);
                 if (!stack.isEmpty()) {
-                    if (stack.is(ModItems.KITSUNE_BELL.get())) {
+                    if (stack.is(ModItems.KITSUNE_BELL.get()) || stack.is(ModItems.UPGRADED_KITSUNE_BELL.get())) {
                         bellX = x;
                         bellY = y;
                         bellCount++;
@@ -74,7 +74,7 @@ public class KitsuneDyeRecipe extends CustomRecipe {
         for (int y = 0; y < input.height(); y++) {
             for (int x = 0; x < input.width(); x++) {
                 ItemStack stack = input.getItem(x, y);
-                if (stack.is(ModItems.KITSUNE_BELL.get())) {
+                if (stack.is(ModItems.KITSUNE_BELL.get()) || stack.is(ModItems.UPGRADED_KITSUNE_BELL.get())) {
                     bellX = x;
                     bellY = y;
                     break;

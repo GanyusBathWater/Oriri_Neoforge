@@ -18,18 +18,16 @@ public class LamiaTailRenderer extends AbstractPlayerCosmeticRenderer<LamiaTailA
 
     public int getScaleColor() {
         if (this.currentEntity instanceof Player player) {
-            return CuriosApi.getCuriosInventory(player).map(inv ->
-                    inv.findFirstCurio(ModItems.LAMIA_SCALE.get()).map(slotResult ->
-                            LamiaScaleItem.getColor(slotResult.stack())
-                    ).orElseGet(() -> {
-                        if (player.getMainHandItem().is(ModItems.LAMIA_SCALE.get())) {
-                            return LamiaScaleItem.getColor(player.getMainHandItem());
-                        } else if (player.getOffhandItem().is(ModItems.LAMIA_SCALE.get())) {
-                            return LamiaScaleItem.getColor(player.getOffhandItem());
-                        }
-                        return LamiaScaleItem.DEFAULT_COLOR;
-                    })
-            ).orElse(LamiaScaleItem.DEFAULT_COLOR);
+            net.minecraft.world.item.ItemStack stack = net.ganyusbathwater.oririmod.race.RaceHelper.getCosmeticOrRaceStack(
+                    player, ModItems.LAMIA_SCALE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.LAMIA);
+            if (!stack.isEmpty()) {
+                return LamiaScaleItem.getColor(stack);
+            }
+            if (player.getMainHandItem().is(ModItems.LAMIA_SCALE.get()) || player.getMainHandItem().is(ModItems.UPGRADED_LAMIA_SCALE.get())) {
+                return LamiaScaleItem.getColor(player.getMainHandItem());
+            } else if (player.getOffhandItem().is(ModItems.LAMIA_SCALE.get()) || player.getOffhandItem().is(ModItems.UPGRADED_LAMIA_SCALE.get())) {
+                return LamiaScaleItem.getColor(player.getOffhandItem());
+            }
         }
         return LamiaScaleItem.DEFAULT_COLOR;
     }

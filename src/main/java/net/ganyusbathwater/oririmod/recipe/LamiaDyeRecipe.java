@@ -31,7 +31,8 @@ public class LamiaDyeRecipe extends CustomRecipe {
         for (int i = 0; i < input.size(); i++) {
             ItemStack stack = input.getItem(i);
             if (!stack.isEmpty()) {
-                if (stack.is(ModItems.LAMIA_SCALE.get()) || stack.is(ModItems.ARACHNE_ESSENCE.get())) {
+                if (stack.is(ModItems.LAMIA_SCALE.get()) || stack.is(ModItems.ARACHNE_ESSENCE.get())
+                        || stack.is(ModItems.UPGRADED_LAMIA_SCALE.get()) || stack.is(ModItems.UPGRADED_ARACHNE_ESSENCE.get())) {
                     if (hasScale) return false;
                     hasScale = true;
                 } else if (stack.getItem() instanceof DyeItem) {
@@ -54,7 +55,8 @@ public class LamiaDyeRecipe extends CustomRecipe {
         for (int i = 0; i < input.size(); i++) {
             ItemStack stack = input.getItem(i);
             if (!stack.isEmpty()) {
-                if (stack.is(ModItems.LAMIA_SCALE.get()) || stack.is(ModItems.ARACHNE_ESSENCE.get())) {
+                if (stack.is(ModItems.LAMIA_SCALE.get()) || stack.is(ModItems.ARACHNE_ESSENCE.get())
+                        || stack.is(ModItems.UPGRADED_LAMIA_SCALE.get()) || stack.is(ModItems.UPGRADED_ARACHNE_ESSENCE.get())) {
                     scaleStack = stack;
                 } else if (stack.getItem() instanceof DyeItem dye) {
                     dyeItem = dye;

@@ -35,12 +35,11 @@ public class DryadCosmeticRenderer extends AbstractPlayerCosmeticRenderer<DryadC
 
     public LizardTailColors getDryadColors() {
         if (this.currentEntity instanceof Player player) {
-            return CuriosApi.getCuriosInventory(player).map(inv ->
-                    inv.findFirstCurio(ModItems.DRYAD_BULB.get()).map(slotResult -> {
-                        ItemStack stack = slotResult.stack();
-                        return stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(), LizardTailColors.DRYAD_DEFAULT);
-                    }).orElse(LizardTailColors.DRYAD_DEFAULT)
-            ).orElse(LizardTailColors.DRYAD_DEFAULT);
+            ItemStack stack = net.ganyusbathwater.oririmod.race.RaceHelper.getCosmeticOrRaceStack(
+                    player, ModItems.DRYAD_BULB.get(), net.ganyusbathwater.oririmod.race.PlayerRace.DRYAD);
+            if (!stack.isEmpty()) {
+                return stack.getOrDefault(ModDataComponents.LIZARD_TAIL_COLORS.get(), LizardTailColors.DRYAD_DEFAULT);
+            }
         }
         return LizardTailColors.DRYAD_DEFAULT;
     }
