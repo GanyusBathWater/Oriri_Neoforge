@@ -89,7 +89,8 @@ public class ElderwoodsPortalBlock extends Block implements Portal {
         Direction.Axis axis = facing.getAxis();
         Direction.Axis portalAxis = state.getValue(AXIS);
         boolean flag = portalAxis != axis && axis.isHorizontal();
-        return !flag && !facingState.is(this) && !(new PortalShape(level, currentPos, portalAxis)).isComplete()
+        boolean isFrame = facingState.is(ModBlocks.MANA_CRYSTAL_BLOCK.get());
+        return !flag && !facingState.is(this) && (!isFrame || !(new PortalShape(level, currentPos, portalAxis)).isComplete())
                 ? Blocks.AIR.defaultBlockState()
                 : super.updateShape(state, facing, facingState, level, currentPos, facingPos);
     }

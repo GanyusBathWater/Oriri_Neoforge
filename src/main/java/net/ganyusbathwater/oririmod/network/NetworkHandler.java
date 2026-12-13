@@ -337,6 +337,28 @@ public final class NetworkHandler {
                     }
                 }));
 
+        // Clocker Grid Sync: client -> server
+        registrar.playToServer(
+                net.ganyusbathwater.oririmod.network.packet.SyncClockerGridPayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.SyncClockerGridPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    var player = ctx.player();
+                    if (player instanceof net.minecraft.server.level.ServerPlayer sp) {
+                        var serverLevel = sp.serverLevel();
+                        if (serverLevel.isLoaded(payload.pos())
+                                && serverLevel.getBlockEntity(payload.pos()) instanceof net.ganyusbathwater.oririmod.block.entity.EmissiveClockerBlockEntity) {
+                            var mode = net.ganyusbathwater.oririmod.block.entity.EmissiveClockerBlockEntity.Mode.values()[
+                                    net.minecraft.util.Mth.clamp(payload.mode(), 0, 2)];
+                            int count = net.ganyusbathwater.oririmod.block.entity.EmissiveClockerBlockEntity.applyConfigToGrid(
+                                    serverLevel, payload.pos(), mode,
+                                    payload.delay(), payload.timeOn(), payload.timeOff(),
+                                    payload.useSeconds(), payload.emitLight());
+                            sp.displayClientMessage(net.minecraft.network.chat.Component.translatable(
+                                    "gui.oririmod.clocker.grid_synced", count), true);
+                        }
+                    }
+                }));
+
         // Marker GUI: client -> server
         registrar.playToServer(
                 net.ganyusbathwater.oririmod.network.packet.SyncMarkerDataPayload.TYPE,

@@ -12,6 +12,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.SignalGetter;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
@@ -98,14 +99,47 @@ public class EmissiveClockerBlock extends BaseEntityBlock {
         if (!state.getValue(LIT)) {
             return 0;
         }
-        // Emits power to all sides EXCEPT the input face (which is FACING.getOpposite())
-        return direction == state.getValue(FACING).getOpposite() ? 0 : 15;
+        // direction is from the querying neighbor toward this block, so direction == FACING
+        // means the neighbor is on the input side (FACING.getOpposite()).
+        return direction == state.getValue(FACING) ? 0 : 15;
+    }
+
+    @Override
+    public int getDirectSignal(BlockState state, BlockGetter level, BlockPos pos, Direction direction) {
+        return getSignal(state, level, pos, direction);
+    }
+
+    @Override
+    public boolean shouldCheckWeakPower(BlockState state, SignalGetter level, BlockPos pos, Direction side) {
+        // Prevent strong power from passing straight through an unlit Emissive Clocker to the next one
+        return false;
+    }
+
+    public static void updateOutputNeighbors(Level level, BlockPos pos, BlockState state) {
+        Direction inputSide = state.getValue(FACING).getOpposite();
+        Block block = state.getBlock();
+        for (Direction dir : Direction.values()) {
+            if (dir != inputSide) {
+                BlockPos neighborPos = pos.relative(dir);
+                // Non-conductors (dust, repeaters, lamps, other clockers) were already notified by setBlock(..., 3).
+                // Only solid conductors need their own neighbors notified for strong power (getDirectSignal).
+                if (level.getBlockState(neighborPos).isRedstoneConductor(level, neighborPos)) {
+                    level.updateNeighborsAt(neighborPos, block);
+                }
+            }
+        }
     }
 
     @Override
     public void neighborChanged(BlockState state, Level level, BlockPos pos, Block block, BlockPos fromPos, boolean isMoving) {
         if (!level.isClientSide) {
-            boolean isPowered = isReceivingPower(level, pos, state);
+            Direction inputDir = state.getValue(FACING).getOpposite();
+            BlockPos inputPos = pos.relative(inputDir);
+            // Fast-path: ignore direct neighbor updates from the 5 output faces
+            if (!fromPos.equals(inputPos) && fromPos.distManhattan(pos) == 1) {
+                return;
+            }
+            boolean isPowered = level.getSignal(inputPos, inputDir) > 0;
             BlockEntity entity = level.getBlockEntity(pos);
             if (entity instanceof EmissiveClockerBlockEntity clocker) {
                 clocker.onNeighborUpdate(isPowered);
@@ -113,7 +147,7 @@ public class EmissiveClockerBlock extends BaseEntityBlock {
         }
     }
 
-    private boolean isReceivingPower(Level level, BlockPos pos, BlockState state) {
+    public boolean isReceivingPower(Level level, BlockPos pos, BlockState state) {
         Direction inputDirection = state.getValue(FACING).getOpposite();
         BlockPos inputPos = pos.relative(inputDirection);
         return level.getSignal(inputPos, inputDirection) > 0;
@@ -130,6 +164,9 @@ public class EmissiveClockerBlock extends BaseEntityBlock {
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!state.is(newState.getBlock())) {
+            if (!level.isClientSide && state.getValue(LIT)) {
+                updateOutputNeighbors(level, pos, state);
+            }
             super.onRemove(state, level, pos, newState, isMoving);
         }
     }

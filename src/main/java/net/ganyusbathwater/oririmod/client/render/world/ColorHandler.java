@@ -42,7 +42,9 @@ public final class ColorHandler {
             }
             return 0xFFFFFFFF;
         };
-        event.register(mermaidScaleItem, net.ganyusbathwater.oririmod.item.ModItems.MERMAID_SCALE.get());
+        event.register(mermaidScaleItem,
+                net.ganyusbathwater.oririmod.item.ModItems.MERMAID_SCALE.get(),
+                net.ganyusbathwater.oririmod.item.ModItems.UPGRADED_MERMAID_SCALE.get());
 
         ItemColor kitsuneBellItem = (stack, tintIndex) -> {
             net.ganyusbathwater.oririmod.item.component.KitsuneColors colors = stack.getOrDefault(
@@ -52,7 +54,9 @@ public final class ColorHandler {
             if (tintIndex == 2) return colors.secondary() | 0xFF000000;
             return 0xFFFFFFFF;
         };
-        event.register(kitsuneBellItem, net.ganyusbathwater.oririmod.item.ModItems.KITSUNE_BELL.get());
+        event.register(kitsuneBellItem,
+                net.ganyusbathwater.oririmod.item.ModItems.KITSUNE_BELL.get(),
+                net.ganyusbathwater.oririmod.item.ModItems.UPGRADED_KITSUNE_BELL.get());
 
         ItemColor lamiaScaleItem = (stack, tintIndex) -> {
             if (tintIndex == 0) {
@@ -60,7 +64,9 @@ public final class ColorHandler {
             }
             return 0xFFFFFFFF;
         };
-        event.register(lamiaScaleItem, net.ganyusbathwater.oririmod.item.ModItems.LAMIA_SCALE.get());
+        event.register(lamiaScaleItem,
+                net.ganyusbathwater.oririmod.item.ModItems.LAMIA_SCALE.get(),
+                net.ganyusbathwater.oririmod.item.ModItems.UPGRADED_LAMIA_SCALE.get());
 
         ItemColor silentNereidScaleItem = (stack, tintIndex) -> {
             if (tintIndex == 0) {
@@ -71,7 +77,9 @@ public final class ColorHandler {
             }
             return 0xFFFFFFFF;
         };
-        event.register(silentNereidScaleItem, net.ganyusbathwater.oririmod.item.ModItems.SILENT_NEREID_SCALE.get());
+        event.register(silentNereidScaleItem,
+                net.ganyusbathwater.oririmod.item.ModItems.SILENT_NEREID_SCALE.get(),
+                net.ganyusbathwater.oririmod.item.ModItems.UPGRADED_SILENT_NEREID_SCALE.get());
 
         ItemColor lizardScaleItem = (stack, tintIndex) -> {
             net.ganyusbathwater.oririmod.item.component.LizardTailColors colors = stack.getOrDefault(
@@ -81,7 +89,9 @@ public final class ColorHandler {
             if (tintIndex == 1) return colors.secondary() | 0xFF000000;
             return 0xFFFFFFFF;
         };
-        event.register(lizardScaleItem, net.ganyusbathwater.oririmod.item.ModItems.LIZARD_SCALE.get());
+        event.register(lizardScaleItem,
+                net.ganyusbathwater.oririmod.item.ModItems.LIZARD_SCALE.get(),
+                net.ganyusbathwater.oririmod.item.ModItems.UPGRADED_LIZARD_SCALE.get());
 
         ItemColor fairyEssenceItem = (stack, tintIndex) -> {
             net.ganyusbathwater.oririmod.item.component.LizardTailColors colors = stack.getOrDefault(
@@ -91,7 +101,9 @@ public final class ColorHandler {
             if (tintIndex == 1) return colors.secondary() | 0xFF000000;
             return 0xFFFFFFFF;
         };
-        event.register(fairyEssenceItem, net.ganyusbathwater.oririmod.item.ModItems.FAIRY_ESSENCE.get());
+        event.register(fairyEssenceItem,
+                net.ganyusbathwater.oririmod.item.ModItems.FAIRY_ESSENCE.get(),
+                net.ganyusbathwater.oririmod.item.ModItems.UPGRADED_FAIRY_ESSENCE.get());
 
         ItemColor felineEssenceItem = (stack, tintIndex) -> {
             net.ganyusbathwater.oririmod.item.component.LizardTailColors colors = stack.getOrDefault(
@@ -101,7 +113,9 @@ public final class ColorHandler {
             if (tintIndex == 1) return colors.secondary() | 0xFF000000;
             return 0xFFFFFFFF;
         };
-        event.register(felineEssenceItem, net.ganyusbathwater.oririmod.item.ModItems.FELINE_ESSENCE.get());
+        event.register(felineEssenceItem,
+                net.ganyusbathwater.oririmod.item.ModItems.FELINE_ESSENCE.get(),
+                net.ganyusbathwater.oririmod.item.ModItems.UPGRADED_FELINE_ESSENCE.get());
 
         ItemColor fungusEssenceItem = (stack, tintIndex) -> {
             if (tintIndex == 0) return 0xFFFFFFFF; // _base texture is never dyed
@@ -112,7 +126,9 @@ public final class ColorHandler {
             if (tintIndex == 2) return colors.secondary() | 0xFF000000;
             return 0xFFFFFFFF;
         };
-        event.register(fungusEssenceItem, net.ganyusbathwater.oririmod.item.ModItems.FUNGUS_ESSENCE.get());
+        event.register(fungusEssenceItem,
+                net.ganyusbathwater.oririmod.item.ModItems.FUNGUS_ESSENCE.get(),
+                net.ganyusbathwater.oririmod.item.ModItems.UPGRADED_FUNGUS_ESSENCE.get());
 
 
         ItemColor teleporterItem = (stack, tintIndex) -> {

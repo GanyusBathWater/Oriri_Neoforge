@@ -4,6 +4,7 @@ import com.mojang.serialization.MapCodec;
 import net.ganyusbathwater.oririmod.OririMod;
 import net.ganyusbathwater.oririmod.worldgen.processor.LootTableChestProcessor;
 import net.ganyusbathwater.oririmod.worldgen.processor.OutpostTerrainBlendProcessor;
+import net.ganyusbathwater.oririmod.worldgen.processor.PandemoniaSpawnProcessor;
 import net.ganyusbathwater.oririmod.worldgen.processor.PandemoniusSpawnProcessor;
 import net.ganyusbathwater.oririmod.worldgen.processor.StructureFogProcessor;
 import net.minecraft.core.registries.Registries;
@@ -29,6 +30,9 @@ public class ModStructureProcessors {
 
     public static final Supplier<StructureProcessorType<PandemoniusSpawnProcessor>> PANDEMONIUS_SPAWN =
             PROCESSORS.register("pandemonius_spawn", () -> () -> PandemoniusSpawnProcessor.CODEC);
+
+    public static final Supplier<StructureProcessorType<PandemoniaSpawnProcessor>> PANDEMONIA_SPAWN =
+            PROCESSORS.register("pandemonia_spawn", () -> () -> PandemoniaSpawnProcessor.CODEC);
 
     public static void register(IEventBus eventBus) {
         PROCESSORS.register(eventBus);

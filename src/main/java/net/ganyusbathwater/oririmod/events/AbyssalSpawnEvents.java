@@ -4,8 +4,10 @@ import net.ganyusbathwater.oririmod.OririMod;
 import net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity;
 import net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal;
 import net.ganyusbathwater.oririmod.worldgen.ElderwoodsBiomeSource;
+import net.ganyusbathwater.oririmod.worldgen.ModDimensions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.entity.MobSpawnType;
@@ -53,12 +55,16 @@ public class AbyssalSpawnEvents {
         }
 
         ServerLevelAccessor levelAccessor = event.getLevel();
+        if (!levelAccessor.getLevel().dimension().equals(ModDimensions.ELDERWOODS_LEVEL_KEY)) {
+            return;
+        }
         BlockPos pos = event.getPos();
         if (levelAccessor instanceof Level level && ForcefieldEmitterBlockEntity.isAttractingNearby(level, pos)) {
             return;
         }
 
-        AbyssZone zone = classifyAbyssZone(levelAccessor, pos);
+        boolean isWorldGen = spawnType == MobSpawnType.CHUNK_GENERATION || levelAccessor instanceof WorldGenRegion;
+        AbyssZone zone = classifyAbyssZone(levelAccessor, pos, isWorldGen);
         if (zone == AbyssZone.NONE) {
             return;
         }
@@ -69,13 +75,15 @@ public class AbyssalSpawnEvents {
             return;
         }
 
-        MobCategory category = event.getEntityType().getCategory();
-        if (exceedsCategoryDensityCap(levelAccessor, pos, category, zone)) {
-            event.setResult(MobSpawnEvent.SpawnPlacementCheck.Result.FAIL);
+        if (!isWorldGen) {
+            MobCategory category = event.getEntityType().getCategory();
+            if (exceedsCategoryDensityCap(levelAccessor, pos, category, zone)) {
+                event.setResult(MobSpawnEvent.SpawnPlacementCheck.Result.FAIL);
+            }
         }
     }
 
-    private static AbyssZone classifyAbyssZone(ServerLevelAccessor level, BlockPos pos) {
+    private static AbyssZone classifyAbyssZone(ServerLevelAccessor level, BlockPos pos, boolean isWorldGen) {
         Holder<Biome> biome = level.getBiome(pos);
         if (FleeSilentDepthsGoal.isAbyssalBiome(biome)) {
             return AbyssZone.INSIDE;
@@ -88,6 +96,10 @@ public class AbyssalSpawnEvents {
 
         if (isSilentOcean && pos.getY() <= APHOTIC_WATER_Y_THRESHOLD) {
             return AbyssZone.NEAR;
+        }
+
+        if (isWorldGen) {
+            return AbyssZone.NONE;
         }
 
         int abyssDepthY = Math.min(pos.getY(), 34);

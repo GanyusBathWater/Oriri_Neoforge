@@ -44,7 +44,7 @@ public class ElderwoodsPortalForcer {
 
     public Optional<BlockUtil.FoundRectangle> findPortalAround(BlockPos pos, boolean isEntrance,
             WorldBorder worldBorder) {
-        int radius = isEntrance ? 16 : 48;
+        int radius = isEntrance ? 16 : 128;
         Block portalBlock = ModBlocks.ELDERWOODS_PORTAL_BLOCK.get();
 
         int minBlockX = Math.max((int) worldBorder.getMinX() + 1, pos.getX() - radius);
@@ -153,8 +153,15 @@ public class ElderwoodsPortalForcer {
         if (fallbackDock) {
             int fallbackX = clampToBorder(pos.getX(), worldBorder.getMinX(), worldBorder.getMaxX());
             int fallbackZ = clampToBorder(pos.getZ(), worldBorder.getMinZ(), worldBorder.getMaxZ());
-            int safeY = Math.max(level.getSeaLevel() + 1,
-                    level.getHeight(Heightmap.Types.WORLD_SURFACE, fallbackX, fallbackZ));
+            int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, fallbackX, fallbackZ);
+            // Walk down past any existing portal frame/blocks so fallback portals never stack on top of old ones
+            BlockPos.MutableBlockPos scan = new BlockPos.MutableBlockPos(fallbackX, surfaceY - 1, fallbackZ);
+            while (scan.getY() > level.getSeaLevel() + 1 && (level.getBlockState(scan).isAir()
+                    || level.getBlockState(scan).is(ModBlocks.MANA_CRYSTAL_BLOCK.get())
+                    || level.getBlockState(scan).is(ModBlocks.ELDERWOODS_PORTAL_BLOCK.get()))) {
+                scan.move(Direction.DOWN);
+            }
+            int safeY = Math.max(level.getSeaLevel() + 1, scan.getY() + 1);
             safeY = Math.min(level.getMaxBuildHeight() - 7, safeY);
             targetPos = new BlockPos(fallbackX, safeY, fallbackZ);
         }

@@ -40,5 +40,8 @@ public class ModEntityEvents {
         event.put(ModEntities.NOXUS_CULTIST.get(), net.ganyusbathwater.oririmod.entity.custom.NoxusCultistEntity.createAttributes().build());
         event.put(ModEntities.PATIENTIA.get(), net.ganyusbathwater.oririmod.entity.custom.PatientiaEntity.createAttributes().build());
         event.put(ModEntities.PANDEMONIUS.get(), net.ganyusbathwater.oririmod.entity.custom.PandemoniusEntity.createAttributes().build());
+        event.put(ModEntities.PANDEMONIA.get(), net.ganyusbathwater.oririmod.entity.custom.PandemoniaEntity.createAttributes().build());
+        event.put(ModEntities.PANDEMONIA_EYE.get(), net.ganyusbathwater.oririmod.entity.custom.PandemoniaEyeEntity.createAttributes().build());
+        event.put(ModEntities.PANDEMONIA_CRYSTAL.get(), net.ganyusbathwater.oririmod.entity.custom.PandemoniaCrystalEntity.createAttributes().build());
     }
 }

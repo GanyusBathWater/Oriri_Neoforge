@@ -684,6 +684,48 @@ public final class ModEntities {
                                                                                         "pandemonius")
                                                                         .toString()));
 
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.PandemoniaEntity>> PANDEMONIA = ENTITIES
+                        .register("pandemonia",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.PandemoniaEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.PandemoniaEntity::new,
+                                                                        MobCategory.MONSTER)
+                                                        .sized(1.0F, 1.0F)
+                                                        .clientTrackingRange(128)
+                                                        .updateInterval(1)
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "pandemonia")
+                                                                        .toString()));
+
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.PandemoniaEyeEntity>> PANDEMONIA_EYE = ENTITIES
+                        .register("pandemonia_eye",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.PandemoniaEyeEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.PandemoniaEyeEntity::new,
+                                                                        MobCategory.MONSTER)
+                                                        .sized(0.95F, 0.95F)
+                                                        .clientTrackingRange(128)
+                                                        .updateInterval(1)
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "pandemonia_eye")
+                                                                        .toString()));
+
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.PandemoniaCrystalEntity>> PANDEMONIA_CRYSTAL = ENTITIES
+                        .register("pandemonia_crystal",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.PandemoniaCrystalEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.PandemoniaCrystalEntity::new,
+                                                                        MobCategory.MONSTER)
+                                                        .sized(2.4F, 2.2F)
+                                                        .clientTrackingRange(128)
+                                                        .updateInterval(1)
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "pandemonia_crystal")
+                                                                        .toString()));
+
         public static final DeferredHolder<EntityType<?>, EntityType<SpectralWallEntity>> SPECTRAL_WALL = ENTITIES
                         .register("spectral_wall",
                                         () -> EntityType.Builder

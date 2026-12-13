@@ -9,6 +9,15 @@
         "processors": "oririmod:pandemonius_bossroom",
         "projection": "rigid"
       }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "oririmod:trial_camber_bossroom_2_0_0",
+        "processors": "oririmod:pandemonia_bossroom",
+        "projection": "rigid"
+      }
     }
   ]
 }

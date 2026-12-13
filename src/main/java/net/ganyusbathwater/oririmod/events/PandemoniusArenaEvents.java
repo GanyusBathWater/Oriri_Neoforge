@@ -1,6 +1,7 @@
 package net.ganyusbathwater.oririmod.events;
 
 import net.ganyusbathwater.oririmod.OririMod;
+import net.ganyusbathwater.oririmod.entity.custom.PandemoniaEntity;
 import net.ganyusbathwater.oririmod.entity.custom.PandemoniusEntity;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -55,6 +56,13 @@ public class PandemoniusArenaEvents {
         List<PandemoniusEntity> bosses = level.getEntitiesOfClass(PandemoniusEntity.class, search,
                 b -> b.isAlive() && !b.isDormant());
         for (PandemoniusEntity boss : bosses) {
+            if (boss.getArenaBounds().contains(pos)) {
+                return true;
+            }
+        }
+        List<PandemoniaEntity> verticalBosses = level.getEntitiesOfClass(PandemoniaEntity.class, search,
+                b -> b.isAlive() && !b.isDormant());
+        for (PandemoniaEntity boss : verticalBosses) {
             if (boss.getArenaBounds().contains(pos)) {
                 return true;
             }

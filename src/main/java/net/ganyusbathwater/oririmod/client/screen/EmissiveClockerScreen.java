@@ -2,7 +2,9 @@ package net.ganyusbathwater.oririmod.client.screen;
 
 import net.ganyusbathwater.oririmod.network.packet.OpenClockerScreenPayload;
 import net.ganyusbathwater.oririmod.network.packet.SyncClockerDataPayload;
+import net.ganyusbathwater.oririmod.network.packet.SyncClockerGridPayload;
 import net.minecraft.ChatFormatting;
+import net.minecraft.Util;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.EditBox;
@@ -28,7 +30,7 @@ import java.util.List;
 public class EmissiveClockerScreen extends Screen {
 
     private static final int PANEL_W = 264;
-    private static final int PANEL_H = 224;
+    private static final int PANEL_H = 248;
     private static final String[] MODES = {"REPEATER", "PULSE", "CLOCK"};
 
     private final BlockPos pos;
@@ -54,8 +56,13 @@ public class EmissiveClockerScreen extends Screen {
 
     private TogglePillButton unitToggle;
     private TogglePillButton lightToggle;
+    private ConsoleActionButton gridSyncButton;
     private ConsoleActionButton cancelButton;
     private ConsoleActionButton saveButton;
+
+    private boolean showGridWarning = false;
+    private ConsoleActionButton warningCancelButton;
+    private ConsoleActionButton warningProceedButton;
 
     public EmissiveClockerScreen(OpenClockerScreenPayload payload) {
         super(Component.translatable("gui.oririmod.clocker.title"));
@@ -151,7 +158,14 @@ public class EmissiveClockerScreen extends Screen {
         );
         this.addRenderableWidget(this.lightToggle);
 
-        // === 4. BOTTOM ACTION BAR ===
+        // === 4. GRID SYNC + BOTTOM ACTION BAR ===
+        this.gridSyncButton = new ConsoleActionButton(
+                this.left + 14, this.top + PANEL_H - 52, PANEL_W - 28, 20,
+                Component.translatable("gui.oririmod.clocker.sync_grid"), true,
+                this::openGridWarning
+        );
+        this.addRenderableWidget(this.gridSyncButton);
+
         int btnY = this.top + PANEL_H - 28;
         this.cancelButton = new ConsoleActionButton(
                 this.left + 14, btnY, 96, 20,
@@ -167,16 +181,37 @@ public class EmissiveClockerScreen extends Screen {
         );
         this.addRenderableWidget(this.saveButton);
 
+        // === 5. GRID OVERWRITE WARNING MODAL BUTTONS ===
+        int modalW = 244;
+        int modalH = 156;
+        int modalX = this.left + (PANEL_W - modalW) / 2;
+        int modalY = this.top + (PANEL_H - modalH) / 2;
+        int modalBtnY = modalY + modalH - 30;
+        this.warningCancelButton = new ConsoleActionButton(
+                modalX + 12, modalBtnY, 102, 20,
+                Component.translatable("gui.oririmod.clocker.cancel"), false,
+                this::dismissGridWarning
+        );
+        this.addRenderableWidget(this.warningCancelButton);
+
+        this.warningProceedButton = new ConsoleActionButton(
+                modalX + modalW - 114, modalBtnY, 102, 20,
+                Component.translatable("gui.oririmod.clocker.grid_warning.proceed"), true,
+                this::confirmApplyToGrid
+        );
+        this.addRenderableWidget(this.warningProceedButton);
+
         updateRowVisibility();
     }
 
     private EditBox createNumericBox(int x, int y, int initialValue) {
-        EditBox box = new EditBox(this.font, x + 5, y + 4, 52, 11, Component.empty());
+        EditBox box = new SelectableNumericEditBox(this.font, x + 4, y + 2, 54, 14, Component.empty());
         box.setBordered(false);
         box.setMaxLength(7);
         box.setFilter(s -> s.matches("\\d*"));
         box.setTextColor(0xFFFFE7B8);
         box.setValue(String.valueOf(initialValue));
+        box.setResponder(s -> syncValuesFromBoxes());
         return box;
     }
 
@@ -189,8 +224,16 @@ public class EmissiveClockerScreen extends Screen {
     }
 
     private void updateRowVisibility() {
-        boolean showOn = this.currentModeIndex >= 1;   // PULSE, CLOCK
-        boolean showOff = this.currentModeIndex == 2;  // CLOCK
+        boolean mainVisible = !this.showGridWarning;
+        boolean showOn = mainVisible && this.currentModeIndex >= 1;   // PULSE, CLOCK
+        boolean showOff = mainVisible && this.currentModeIndex == 2;  // CLOCK
+
+        for (ModeTabButton tab : this.modeTabs) {
+            tab.visible = mainVisible;
+        }
+        this.delayMinus.visible = mainVisible;
+        this.delayBox.visible = mainVisible;
+        this.delayPlus.visible = mainVisible;
 
         this.onMinus.visible = showOn;
         this.timeOnBox.visible = showOn;
@@ -199,6 +242,41 @@ public class EmissiveClockerScreen extends Screen {
         this.offMinus.visible = showOff;
         this.timeOffBox.visible = showOff;
         this.offPlus.visible = showOff;
+
+        this.unitToggle.visible = mainVisible;
+        this.lightToggle.visible = mainVisible;
+        this.gridSyncButton.visible = mainVisible;
+        this.cancelButton.visible = mainVisible;
+        this.saveButton.visible = mainVisible;
+
+        this.warningCancelButton.visible = this.showGridWarning;
+        this.warningProceedButton.visible = this.showGridWarning;
+    }
+
+    private void openGridWarning() {
+        syncValuesFromBoxes();
+        this.showGridWarning = true;
+        this.setFocused(null);
+        updateRowVisibility();
+    }
+
+    private void dismissGridWarning() {
+        this.showGridWarning = false;
+        updateRowVisibility();
+    }
+
+    private void confirmApplyToGrid() {
+        syncValuesFromBoxes();
+        PacketDistributor.sendToServer(new SyncClockerGridPayload(
+                this.pos,
+                this.currentModeIndex,
+                this.delayVal,
+                this.timeOnVal,
+                this.timeOffVal,
+                this.useSeconds,
+                this.emitLight
+        ));
+        this.onClose();
     }
 
     private void syncValuesFromBoxes() {
@@ -233,6 +311,17 @@ public class EmissiveClockerScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (this.showGridWarning) {
+            if (keyCode == GLFW.GLFW_KEY_ESCAPE) {
+                dismissGridWarning();
+                return true;
+            }
+            if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
+                confirmApplyToGrid();
+                return true;
+            }
+            return true;
+        }
         if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
             saveAndClose();
             return true;
@@ -256,7 +345,6 @@ public class EmissiveClockerScreen extends Screen {
     @Override
     public void renderBackground(GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
         this.renderTransparentBackground(gui);
-        syncValuesFromBoxes();
 
         // Monotonic wall-clock time (20 ticks/sec) in double precision so the oscilloscope never snaps back
         // during tick freezes or loses 32-bit float precision on long-running worlds.
@@ -324,7 +412,55 @@ public class EmissiveClockerScreen extends Screen {
     @Override
     public void render(GuiGraphics gui, int mouseX, int mouseY, float partialTick) {
         super.render(gui, mouseX, mouseY, partialTick);
-        renderHoverTooltips(gui, mouseX, mouseY);
+        if (this.showGridWarning) {
+            drawGridWarningModal(gui);
+            // Re-render modal buttons on top of the modal backdrop
+            this.warningCancelButton.render(gui, mouseX, mouseY, partialTick);
+            this.warningProceedButton.render(gui, mouseX, mouseY, partialTick);
+        } else {
+            renderHoverTooltips(gui, mouseX, mouseY);
+        }
+    }
+
+    private void drawGridWarningModal(GuiGraphics gui) {
+        gui.fill(this.left + 4, this.top + 4, this.left + PANEL_W - 4, this.top + PANEL_H - 4, 0xCC0A0B0F);
+
+        int modalW = 244;
+        int modalH = 156;
+        int mx = this.left + (PANEL_W - modalW) / 2;
+        int my = this.top + (PANEL_H - modalH) / 2;
+
+        // Warning frame (crimson/amber caution border)
+        gui.fill(mx, my, mx + modalW, my + modalH, 0xFF121317);
+        gui.fill(mx + 1, my + 1, mx + modalW - 1, my + modalH - 1, 0xFFD95338);
+        gui.fill(mx + 2, my + 2, mx + modalW - 2, my + modalH - 2, 0xFF6B2418);
+        gui.fillGradient(mx + 3, my + 3, mx + modalW - 3, my + modalH - 3, 0xFF241819, 0xFF171316);
+
+        // Warning badge [!]
+        int bx = mx + 12;
+        int by = my + 11;
+        gui.fill(bx, by, bx + 14, by + 14, 0xFFFFB74D);
+        gui.fill(bx + 1, by + 1, bx + 13, by + 13, 0xFF5A2614);
+        gui.drawString(this.font, "!", bx + 5, by + 3, 0xFFFFE082, false);
+
+        gui.drawString(this.font, Component.translatable("gui.oririmod.clocker.grid_warning.title"),
+                bx + 20, by + 3, 0xFFFF9E80, false);
+
+        int textX = mx + 12;
+        int ty = my + 32;
+        int wrapW = modalW - 24;
+        for (var line : this.font.split(Component.translatable("gui.oririmod.clocker.grid_warning.body1"), wrapW)) {
+            gui.drawString(this.font, line, textX, ty, 0xFFE6DFD8, false);
+            ty += 10;
+        }
+        ty += 4;
+        for (var line : this.font.split(Component.translatable("gui.oririmod.clocker.grid_warning.body2"), wrapW)) {
+            gui.drawString(this.font, line, textX, ty, 0xFFB8B0A8, false);
+            ty += 10;
+        }
+        ty += 6;
+        gui.drawString(this.font, Component.translatable("gui.oririmod.clocker.grid_warning.question"),
+                textX, ty, 0xFFFFD480, false);
     }
 
     private void drawChassisPanel(GuiGraphics gui, int x, int y, int w, int h) {
@@ -580,6 +716,10 @@ public class EmissiveClockerScreen extends Screen {
             gui.renderComponentTooltip(this.font, List.of(
                     Component.translatable("gui.oririmod.clocker.tooltip.light").withStyle(ChatFormatting.GRAY)
             ), mouseX, mouseY);
+        } else if (this.gridSyncButton.isMouseOver(mouseX, mouseY)) {
+            gui.renderComponentTooltip(this.font, List.of(
+                    Component.translatable("gui.oririmod.clocker.tooltip.sync_grid").withStyle(ChatFormatting.GOLD)
+            ), mouseX, mouseY);
         }
     }
 
@@ -764,6 +904,50 @@ public class EmissiveClockerScreen extends Screen {
         @Override
         protected void updateWidgetNarration(NarrationElementOutput output) {
             this.defaultButtonNarrationText(output);
+        }
+    }
+
+    /**
+     * EditBox subclass that supports mouse drag text selection and double-click select-all.
+     */
+    private class SelectableNumericEditBox extends EditBox {
+        private int dragAnchorPos = 0;
+        private long lastClickMillis = 0L;
+
+        SelectableNumericEditBox(net.minecraft.client.gui.Font font, int x, int y, int width, int height, Component message) {
+            super(font, x, y, width, height, message);
+        }
+
+        @Override
+        public void onClick(double mouseX, double mouseY) {
+            long now = Util.getMillis();
+            if (now - this.lastClickMillis <= 250L) {
+                this.moveCursorToEnd(false);
+                this.setHighlightPos(0);
+                this.dragAnchorPos = 0;
+                this.lastClickMillis = 0L;
+                return;
+            }
+            this.lastClickMillis = now;
+            super.onClick(mouseX, mouseY);
+            if (!hasShiftDown()) {
+                this.dragAnchorPos = this.getCursorPosition();
+            }
+        }
+
+        @Override
+        protected void onDrag(double mouseX, double mouseY, double dragX, double dragY) {
+            int pos = charIndexAt(mouseX);
+            this.setCursorPosition(pos);
+            this.setHighlightPos(this.dragAnchorPos);
+        }
+
+        private int charIndexAt(double mouseX) {
+            String value = this.getValue();
+            if (value.isEmpty()) return 0;
+            int relX = Mth.floor(mouseX) - this.getX();
+            String visible = font.plainSubstrByWidth(value, this.getInnerWidth());
+            return Mth.clamp(font.plainSubstrByWidth(visible, Math.max(0, relX)).length(), 0, value.length());
         }
     }
 }

@@ -140,6 +140,12 @@ public class ModEntityClient {
                                 net.ganyusbathwater.oririmod.client.render.PalebornRetributionRenderer::new);
                 event.registerEntityRenderer(ModEntities.PANDEMONIUS.get(),
                                 net.ganyusbathwater.oririmod.client.render.PandemoniusRenderer::new);
+                event.registerEntityRenderer(ModEntities.PANDEMONIA.get(),
+                                net.ganyusbathwater.oririmod.client.render.PandemoniaRenderer::new);
+                event.registerEntityRenderer(ModEntities.PANDEMONIA_EYE.get(),
+                                net.ganyusbathwater.oririmod.client.render.PandemoniaEyeRenderer::new);
+                event.registerEntityRenderer(ModEntities.PANDEMONIA_CRYSTAL.get(),
+                                net.ganyusbathwater.oririmod.client.render.PandemoniaCrystalRenderer::new);
                 event.registerEntityRenderer(ModEntities.SPECTRAL_WALL.get(),
                                 net.ganyusbathwater.oririmod.client.render.SpectralWallRenderer::new);
                 event.registerEntityRenderer(ModEntities.ARENA_ESCAPE_PORTAL.get(),

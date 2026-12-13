@@ -28,6 +28,7 @@ public class ArachneCosmeticModel extends AbstractPlayerCosmeticModel<ArachneCos
 
     private enum PoseMode {
         SLEEPING,
+        PASSENGER,
         ELYTRA,
         CREATIVE_FLYING,
         SWIM_SPRINT,
@@ -83,6 +84,7 @@ public class ArachneCosmeticModel extends AbstractPlayerCosmeticModel<ArachneCos
 
     private PoseMode detectPoseMode(LivingEntity living) {
         if (living.isSleeping()) return PoseMode.SLEEPING;
+        if (living.isPassenger()) return PoseMode.PASSENGER;
         if (living.isFallFlying()) return PoseMode.ELYTRA;
         if (living instanceof Player player && player.getAbilities().flying && !living.onGround()) {
             return PoseMode.CREATIVE_FLYING;
@@ -157,9 +159,14 @@ public class ArachneCosmeticModel extends AbstractPlayerCosmeticModel<ArachneCos
 
         switch (mode) {
             case SLEEPING -> {
-                // +rotX rotates +Z (abdomen) toward -Y (the foot of the bed), so it extends out straight like Lamia's tail
+                // +rotX = ~90 deg rotates +Z (abdomen) horizontally out past the foot of the bed, clearing the ground
                 rotY = 0.0F;
-                rotX = 1.25F;
+                rotX = 1.58F;
+            }
+            case PASSENGER -> {
+                // Tilt abdomen slightly upward (-rotX) so it clears the back of the boat/minecart
+                rotY = 0.0F;
+                rotX = -0.18F + Mth.sin(time * 0.07F) * 0.03F;
             }
             case ELYTRA -> {
                 rotX = 0.18F + Mth.sin(time * 0.45F) * 0.08F;
@@ -208,11 +215,30 @@ public class ArachneCosmeticModel extends AbstractPlayerCosmeticModel<ArachneCos
 
         switch (mode) {
             case SLEEPING -> {
-                // Sweep legs back toward the foot of the bed and clench them neatly together
-                swing = (-0.50F - legIndex * 0.08F) * sideSign;
-                lift = 0.55F;
-                kneeBend = 0.85F;
-                tipCurl = 0.45F;
+                // Swing all legs away from -Z (sky when lying on back) and fold tightly alongside/under the body
+                float bedSwing = switch (legIndex) {
+                    case 0 -> 0.95F;
+                    case 1 -> 0.55F;
+                    case 2 -> 0.15F;
+                    default -> -0.35F;
+                };
+                swing = bedSwing * sideSign;
+                lift = -0.95F;
+                kneeBend = -1.35F;
+                tipCurl = -0.55F;
+            }
+            case PASSENGER -> {
+                // Align legs along the boat hull and fold tightly underneath lower_body
+                float boatSwing = switch (legIndex) {
+                    case 0 -> 0.55F;
+                    case 1 -> 0.25F;
+                    case 2 -> -0.15F;
+                    default -> -0.55F;
+                };
+                swing = boatSwing * sideSign;
+                lift = -0.85F;
+                kneeBend = -1.35F;
+                tipCurl = -0.55F;
             }
             case ELYTRA -> {
                 swing = -0.65F * sideSign;

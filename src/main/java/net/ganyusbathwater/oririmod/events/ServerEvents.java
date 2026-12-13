@@ -1056,6 +1056,9 @@ public class ServerEvents {
             event.setResult(net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.FAIL);
             return;
         }
+        if (!level.getLevel().dimension().equals(net.ganyusbathwater.oririmod.worldgen.ModDimensions.ELDERWOODS_LEVEL_KEY)) {
+            return;
+        }
         if (event.getEntity() instanceof net.ganyusbathwater.oririmod.entity.custom.SilentNereidEntity
                 || event.getEntity() instanceof net.ganyusbathwater.oririmod.entity.custom.SilentClamEntity) {
             return;
@@ -1081,11 +1084,14 @@ public class ServerEvents {
                     event.setResult(net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.FAIL);
                     return;
                 }
-                if (net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(level.getBiome(pos.east(18)))
-                        || net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(level.getBiome(pos.west(18)))
-                        || net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(level.getBiome(pos.north(18)))
-                        || net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(level.getBiome(pos.south(18)))) {
-                    event.setResult(net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.FAIL);
+                if (event.getSpawnType() != net.minecraft.world.entity.MobSpawnType.CHUNK_GENERATION
+                        && !(level instanceof net.minecraft.server.level.WorldGenRegion)) {
+                    if (net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(level.getBiome(pos.east(18)))
+                            || net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(level.getBiome(pos.west(18)))
+                            || net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(level.getBiome(pos.north(18)))
+                            || net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(level.getBiome(pos.south(18)))) {
+                        event.setResult(net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.FAIL);
+                    }
                 }
             }
         }
