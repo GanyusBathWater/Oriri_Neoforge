@@ -6,10 +6,16 @@ import com.mojang.serialization.DataResult;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
 import it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap;
+import net.ganyusbathwater.oririmod.OririMod;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.core.QuartPos;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.WorldGenerationContext;
 import net.minecraft.world.level.levelgen.heightproviders.HeightProvider;
@@ -41,6 +47,9 @@ import java.util.Optional;
  * </ol>
  */
 public final class SafeUndergroundJigsawStructure extends Structure {
+    private static final ResourceKey<Biome> ELYSIAN_ABYSS_KEY =
+            ResourceKey.create(Registries.BIOME, ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "elysian_abyss"));
+
     public static final int DEFAULT_MIN_SURFACE_COVER = 14;
     public static final int DEFAULT_MIN_BEDROCK_CLEARANCE = 8;
     public static final int DEFAULT_CORE_CHECK_RADIUS = 48;
@@ -240,11 +249,31 @@ public final class SafeUndergroundJigsawStructure extends Structure {
         boxes.sort(Comparator.comparingInt(BoundingBox::maxY).reversed());
 
         for (BoundingBox box : boxes) {
-            if (!this.isPieceSafelyBuried(context, box, surfaceCache)) {
+            if (!this.isPieceSafelyBuried(context, box, surfaceCache) || this.intersectsElysianAbyss(context, box)) {
                 return false;
             }
         }
         return true;
+    }
+
+    private boolean intersectsElysianAbyss(Structure.GenerationContext context, BoundingBox box) {
+        Climate.Sampler sampler = context.randomState().sampler();
+        var biomeSource = context.chunkGenerator().getBiomeSource();
+        int[] xs = { box.minX(), box.getCenter().getX(), box.maxX() };
+        int[] ys = { box.minY(), box.getCenter().getY(), box.maxY() };
+        int[] zs = { box.minZ(), box.getCenter().getZ(), box.maxZ() };
+        for (int x : xs) {
+            int qx = QuartPos.fromBlock(x);
+            for (int z : zs) {
+                int qz = QuartPos.fromBlock(z);
+                for (int y : ys) {
+                    if (biomeSource.getNoiseBiome(qx, QuartPos.fromBlock(y), qz, sampler).is(ELYSIAN_ABYSS_KEY)) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     private boolean isPieceSafelyBuried(

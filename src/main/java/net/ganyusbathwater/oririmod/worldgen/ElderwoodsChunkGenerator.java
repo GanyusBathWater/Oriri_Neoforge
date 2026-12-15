@@ -2799,6 +2799,68 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
         }
     }
 
+    public boolean getElysianCavernBounds(int x, int z, RandomState random, int[] outFloorCeiling) {
+        initSeedFromRandomState(random);
+        int surfaceY = getSurfaceHeight(x, z);
+        if (surfaceY < 58) {
+            return false;
+        }
+        int caveFloor = getCaveFloorHeight(x, z, -115);
+        int caveCeiling = getCaveCeilingHeight(x, z, surfaceY);
+        if (caveCeiling - caveFloor < 30) {
+            return false;
+        }
+        double abyssNoise = getAbyssNoise(x, z);
+        double abyssT = Mth.clamp((abyssNoise - 0.06) / 0.16, 0.0, 1.0);
+        double oceanFloorFactor = Mth.clamp((surfaceY - 58.0) / 12.0, 0.0, 1.0);
+        double abyssOceanFade = oceanFloorFactor * oceanFloorFactor * (3.0 - 2.0 * oceanFloorFactor);
+
+        double colHumNoise = getScarletHumidityNoise(x, z);
+        double sf = Mth.clamp((0.45 - colHumNoise) / 0.15, 0.0, 1.0);
+        double abyssScarletFade = sf * sf * (3.0 - 2.0 * sf);
+
+        double abyssVileFade = 1.0;
+        if (this.biomeSource instanceof ElderwoodsBiomeSource ebs) {
+            double colTemp = ebs.sampleTemperatureNoise(x, z);
+            double vf = Mth.clamp((colTemp - (ElderwoodsBiomeSource.VILE_TEMP_THRESHOLD + 0.03)) / 0.08, 0.0, 1.0);
+            abyssVileFade = vf * vf * (3.0 - 2.0 * vf);
+        }
+
+        double abyssIntensity = abyssT * abyssT * (3.0 - 2.0 * abyssT) * abyssScarletFade * abyssVileFade * abyssOceanFade;
+        if (abyssIntensity < 0.70) {
+            return false;
+        }
+
+        int maxAirY = Integer.MIN_VALUE;
+        int minAirY = Integer.MAX_VALUE;
+        int scanTop = Math.min(caveCeiling, surfaceY - 14);
+        for (int y = scanTop; y >= caveFloor; y -= 3) {
+            double density = getElysianCavernDensity(x, y, z, caveFloor, caveCeiling, abyssIntensity);
+            if (density < 0.15) {
+                maxAirY = y;
+                break;
+            }
+        }
+        if (maxAirY == Integer.MIN_VALUE) {
+            return false;
+        }
+        for (int y = caveFloor; y <= maxAirY - 28; y += 3) {
+            double density = getElysianCavernDensity(x, y, z, caveFloor, caveCeiling, abyssIntensity);
+            if (density < 0.15) {
+                minAirY = y;
+                break;
+            }
+        }
+
+        if (minAirY == Integer.MAX_VALUE || (maxAirY - minAirY) < 28) {
+            return false;
+        }
+
+        outFloorCeiling[0] = minAirY - 1;
+        outFloorCeiling[1] = maxAirY + 1;
+        return true;
+    }
+
     @Override
     public int getBaseHeight(int x, int z, Heightmap.Types types, LevelHeightAccessor level, RandomState random) {
         initSeedFromRandomState(random);

@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Detects the 2x2 WAXED_OXIDIZED_COPPER_GRATE formation in trial_camber_bossroom_2_0_0
+ * Detects the 2x2 WAXED_OXIDIZED_COPPER_GRATE formation in trial_chamber_bossroom_2_0_0
  * and spawns Pandemonia centered on top of it.
  */
 public class PandemoniaSpawnProcessor extends StructureProcessor {

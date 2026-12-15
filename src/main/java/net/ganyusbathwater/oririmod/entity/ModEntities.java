@@ -690,7 +690,7 @@ public final class ModEntities {
                                                         .<net.ganyusbathwater.oririmod.entity.custom.PandemoniaEntity>of(
                                                                         net.ganyusbathwater.oririmod.entity.custom.PandemoniaEntity::new,
                                                                         MobCategory.MONSTER)
-                                                        .sized(1.0F, 1.0F)
+                                                        .sized(4.0F, 31.0F)
                                                         .clientTrackingRange(128)
                                                         .updateInterval(1)
                                                         .build(ResourceLocation
@@ -724,6 +724,20 @@ public final class ModEntities {
                                                         .build(ResourceLocation
                                                                         .fromNamespaceAndPath(OririMod.MOD_ID,
                                                                                         "pandemonia_crystal")
+                                                                        .toString()));
+
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.PandemoniaSegmentEntity>> PANDEMONIA_SEGMENT = ENTITIES
+                        .register("pandemonia_segment",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.PandemoniaSegmentEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.PandemoniaSegmentEntity::new,
+                                                                        MobCategory.MISC)
+                                                        .sized(4.0F, 9.0F)
+                                                        .clientTrackingRange(128)
+                                                        .updateInterval(5)
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "pandemonia_segment")
                                                                         .toString()));
 
         public static final DeferredHolder<EntityType<?>, EntityType<SpectralWallEntity>> SPECTRAL_WALL = ENTITIES

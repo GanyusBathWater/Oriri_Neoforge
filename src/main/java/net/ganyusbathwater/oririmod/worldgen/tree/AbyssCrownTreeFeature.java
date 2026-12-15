@@ -12,14 +12,21 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.RotatedPillarBlock;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.levelgen.feature.Feature;
 import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
 import net.minecraft.world.level.levelgen.feature.stateproviders.BlockStateProvider;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
+
+import java.util.Map;
 
 public class AbyssCrownTreeFeature extends Feature<AbyssCrownTreeConfig> {
     private static final ResourceKey<Biome> ELYSIAN_ABYSS_KEY = ResourceKey.create(Registries.BIOME,
@@ -68,6 +75,29 @@ public class AbyssCrownTreeFeature extends Feature<AbyssCrownTreeConfig> {
             BlockPos targetPos = isSapling ? pos.immutable() : pos;
             level.setBlock(targetPos, provider.getState(rnd, targetPos), flags);
         }
+    }
+
+    private static boolean isInsideStructureBoundingBox(WorldGenLevel level, BlockPos pos) {
+        ChunkAccess chunk = level.getChunk(pos);
+        for (Map.Entry<Structure, it.unimi.dsi.fastutil.longs.LongSet> entry : chunk.getAllReferences().entrySet()) {
+            var it = entry.getValue().iterator();
+            while (it.hasNext()) {
+                long packedChunk = it.nextLong();
+                int sx = ChunkPos.getX(packedChunk);
+                int sz = ChunkPos.getZ(packedChunk);
+                if (!level.hasChunk(sx, sz)) continue;
+                StructureStart start = level.getChunk(sx, sz).getStartForStructure(entry.getKey());
+                if (start != null && start.isValid()) {
+                    BoundingBox box = start.getBoundingBox();
+                    if (pos.getX() >= box.minX() - 8 && pos.getX() <= box.maxX() + 8
+                            && pos.getZ() >= box.minZ() - 8 && pos.getZ() <= box.maxZ() + 8
+                            && pos.getY() >= box.minY() - 8 && pos.getY() <= box.maxY() + 24) {
+                        return true;
+                    }
+                }
+            }
+        }
+        return false;
     }
 
     @Override
@@ -121,6 +151,10 @@ public class AbyssCrownTreeFeature extends Feature<AbyssCrownTreeConfig> {
 
             if (!foundCeiling)
                 return false;
+
+            if (isInsideStructureBoundingBox(level, origin)) {
+                return false;
+            }
 
             // Y-range guard: reject if ceiling attach point is outside valid cave ceiling
             // zone

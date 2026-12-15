@@ -1,0 +1,77 @@
+{
+  "fallback": "oririmod:elysian_outpost/plattform",
+  "elements": [
+    {
+      "weight": 9,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "oririmod:elysian_outpost_bridge_middle_0_0",
+        "processors": "oririmod:elysian_outpost",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "oririmod:elysian_outpost_plattform_broken_0_0",
+        "processors": "oririmod:elysian_outpost",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "oririmod:elysian_outpost_plattform_farm1_0_0",
+        "processors": "oririmod:elysian_outpost",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "oririmod:elysian_outpost_plattform_farm2_0_0",
+        "processors": "oririmod:elysian_outpost",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "oririmod:elysian_outpost_plattform_smith_0_0",
+        "processors": "oririmod:elysian_outpost",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "oririmod:elysian_outpost_plattform_portal_0_0",
+        "processors": "oririmod:elysian_outpost",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 3,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "oririmod:elysian_outpost_plattform_training_0_0",
+        "processors": "oririmod:elysian_outpost",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 1,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "oririmod:elysian_outpost_plattform_library_0_0",
+        "processors": "oririmod:elysian_outpost",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

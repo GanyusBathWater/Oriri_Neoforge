@@ -2,6 +2,8 @@ package net.ganyusbathwater.oririmod.worldgen;
 
 import com.mojang.serialization.MapCodec;
 import net.ganyusbathwater.oririmod.OririMod;
+import net.ganyusbathwater.oririmod.worldgen.processor.CeilingChainProcessor;
+import net.ganyusbathwater.oririmod.worldgen.processor.ElysianOreClusterProcessor;
 import net.ganyusbathwater.oririmod.worldgen.processor.LootTableChestProcessor;
 import net.ganyusbathwater.oririmod.worldgen.processor.OutpostTerrainBlendProcessor;
 import net.ganyusbathwater.oririmod.worldgen.processor.PandemoniaSpawnProcessor;
@@ -33,6 +35,12 @@ public class ModStructureProcessors {
 
     public static final Supplier<StructureProcessorType<PandemoniaSpawnProcessor>> PANDEMONIA_SPAWN =
             PROCESSORS.register("pandemonia_spawn", () -> () -> PandemoniaSpawnProcessor.CODEC);
+
+    public static final Supplier<StructureProcessorType<CeilingChainProcessor>> CEILING_CHAIN =
+            PROCESSORS.register("ceiling_chain", () -> () -> CeilingChainProcessor.CODEC);
+
+    public static final Supplier<StructureProcessorType<ElysianOreClusterProcessor>> ELYSIAN_ORE_CLUSTER =
+            PROCESSORS.register("elysian_ore_cluster", () -> () -> ElysianOreClusterProcessor.CODEC);
 
     public static void register(IEventBus eventBus) {
         PROCESSORS.register(eventBus);

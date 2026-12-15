@@ -1,6 +1,8 @@
 package net.ganyusbathwater.oririmod.entity.custom;
 
 import net.ganyusbathwater.oririmod.entity.ModEntities;
+import net.ganyusbathwater.oririmod.network.NetworkHandler;
+import net.ganyusbathwater.oririmod.util.ElementalMagicCircleType;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -80,6 +82,8 @@ public class PandemoniaEntity extends Monster {
             SynchedEntityData.defineId(PandemoniaEntity.class, EntityDataSerializers.INT);
     private static final EntityDataAccessor<Integer> PULSE_FLASH_TICKS =
             SynchedEntityData.defineId(PandemoniaEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> EYE_DESTROYED_MASK =
+            SynchedEntityData.defineId(PandemoniaEntity.class, EntityDataSerializers.INT);
 
     private final ServerBossEvent bossEvent = new ServerBossEvent(
             Component.translatable("entity.oririmod.pandemonia"),
@@ -98,6 +102,7 @@ public class PandemoniaEntity extends Monster {
 
     private final UUID[][] eyeUuids = new UUID[LAYER_COUNT][EYES_PER_LAYER];
     private final UUID[] crystalUuids = new UUID[LAYER_COUNT];
+    private final UUID[] segmentUuids = new UUID[LAYER_COUNT];
     private final List<UUID> summonedMobs = new ArrayList<>();
 
     public PandemoniaEntity(EntityType<? extends Monster> type, Level level) {
@@ -123,6 +128,7 @@ public class PandemoniaEntity extends Monster {
         builder.define(OMINOUS, false);
         builder.define(LAYER_STATES_MASK, 0);
         builder.define(PULSE_FLASH_TICKS, 0);
+        builder.define(EYE_DESTROYED_MASK, 0);
     }
 
     public boolean isDormant() {
@@ -175,6 +181,18 @@ public class PandemoniaEntity extends Monster {
 
     public int getPulseFlashTicks() {
         return this.entityData.get(PULSE_FLASH_TICKS);
+    }
+
+    public boolean isEyeDestroyed(int layer, int side) {
+        if (layer < 0 || layer >= LAYER_COUNT || side < 0 || side >= EYES_PER_LAYER) return true;
+        int bit = layer * EYES_PER_LAYER + side;
+        return (this.entityData.get(EYE_DESTROYED_MASK) & (1 << bit)) != 0;
+    }
+
+    private void markEyeDestroyed(int layer, int side) {
+        if (layer < 0 || layer >= LAYER_COUNT || side < 0 || side >= EYES_PER_LAYER) return;
+        int bit = layer * EYES_PER_LAYER + side;
+        this.entityData.set(EYE_DESTROYED_MASK, this.entityData.get(EYE_DESTROYED_MASK) | (1 << bit));
     }
 
     public void setExactAnchor(double x, double y, double z) {
@@ -261,6 +279,7 @@ public class PandemoniaEntity extends Monster {
 
         if (this.isDormant() && this.tickCount % 20 == 0) {
             syncMaxHealthForTrial(serverLevel, true);
+            ensureSegmentEntities(serverLevel);
         }
 
         // Deduplicate if multiple Pandemonia entities spawn at the same center
@@ -328,13 +347,30 @@ public class PandemoniaEntity extends Monster {
         tickKnockbackPulse(serverLevel, arenaPlayers);
     }
 
+    private void ensureSegmentEntities(ServerLevel level) {
+        for (int layer = 0; layer < LAYER_COUNT; layer++) {
+            if (getLayerState(layer) == STATE_DESTROYED) continue;
+            Entity existing = this.segmentUuids[layer] != null ? level.getEntity(this.segmentUuids[layer]) : null;
+            if (existing == null || !existing.isAlive()) {
+                PandemoniaSegmentEntity seg = ModEntities.PANDEMONIA_SEGMENT.get().create(level);
+                if (seg != null) {
+                    seg.configure(this.getUUID(), layer, getAnchorX(), getAnchorY() + (layer * 9.0D), getAnchorZ());
+                    level.addFreshEntity(seg);
+                    this.segmentUuids[layer] = seg.getUUID();
+                }
+            }
+        }
+    }
+
     private void ensureLayerEntities(ServerLevel level) {
+        ensureSegmentEntities(level);
         for (int layer = 0; layer < LAYER_COUNT; layer++) {
             int state = getLayerState(layer);
             double centerY = getAnchorY() + LAYER_CENTER_Y_OFFSETS[layer];
 
             if (state == STATE_SHIELDED) {
                 for (int side = 0; side < EYES_PER_LAYER; side++) {
+                    if (isEyeDestroyed(layer, side)) continue;
                     Entity existing = this.eyeUuids[layer][side] != null ? level.getEntity(this.eyeUuids[layer][side]) : null;
                     if (existing == null || !existing.isAlive()) {
                         spawnEye(level, layer, side, centerY);
@@ -378,17 +414,14 @@ public class PandemoniaEntity extends Monster {
     public void onEyeDestroyed(int layer, int side) {
         if (!(this.level() instanceof ServerLevel sl) || layer < 0 || layer >= LAYER_COUNT) return;
         this.eyeUuids[layer][side] = null;
+        markEyeDestroyed(layer, side);
 
         if (getLayerState(layer) != STATE_SHIELDED) return;
 
-        // Check if all 4 eyes on this layer are now dead
+        // Check if all 4 eyes on this layer are now destroyed
         for (int s = 0; s < EYES_PER_LAYER; s++) {
-            UUID id = this.eyeUuids[layer][s];
-            if (id != null) {
-                Entity e = sl.getEntity(id);
-                if (e != null && e.isAlive()) {
-                    return;
-                }
+            if (!isEyeDestroyed(layer, s)) {
+                return;
             }
         }
 
@@ -398,9 +431,13 @@ public class PandemoniaEntity extends Monster {
         spawnCrystal(sl, layer, centerY);
 
         sl.playSound(null, BlockPos.containing(getAnchorX(), centerY, getAnchorZ()),
-                SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 1.8F, 0.75F);
+                SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 2.0F, 0.7F);
+        sl.playSound(null, BlockPos.containing(getAnchorX(), centerY, getAnchorZ()),
+                SoundEvents.BEACON_ACTIVATE, SoundSource.HOSTILE, 1.5F, 1.3F);
         sl.sendParticles(ParticleTypes.EXPLOSION, getAnchorX(), centerY, getAnchorZ(),
-                4, 1.4D, 1.2D, 1.4D, 0.05D);
+                6, 1.6D, 1.4D, 1.6D, 0.05D);
+        sl.sendParticles(ParticleTypes.END_ROD, getAnchorX(), centerY, getAnchorZ(),
+                24, 1.8D, 1.5D, 1.8D, 0.08D);
     }
 
     public void onCrystalDamaged(int layer, float damage, DamageSource source) {
@@ -423,8 +460,8 @@ public class PandemoniaEntity extends Monster {
         double centerY = getAnchorY() + LAYER_CENTER_Y_OFFSETS[layer];
         Vec3 blastCenter = new Vec3(getAnchorX(), centerY, getAnchorZ());
 
-        // 1. Knockback blast on that floor
-        triggerKnockbackBlast(sl, blastCenter, 20.0D, 12.0F, 1.45D);
+        // 1. Knockback blast on that floor (0 damage — pure knockback)
+        triggerKnockbackBlast(sl, blastCenter, 14.0D, 0.95D);
 
         // 2. Summon Trial Chamber mobs (Breeze / Bogged)
         summonTrialMobsOnLayer(sl, centerY);
@@ -438,37 +475,61 @@ public class PandemoniaEntity extends Monster {
 
     private void tickKnockbackPulse(ServerLevel level, List<ServerPlayer> arenaPlayers) {
         this.knockbackPulseCooldown--;
+
+        // 40-tick (2s) visible Magic Circle AOE indicator before the knockback pulse fires
+        if (this.knockbackPulseCooldown == 40) {
+            this.entityData.set(PULSE_FLASH_TICKS, 40);
+            level.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_CHARGE,
+                    SoundSource.HOSTILE, 1.6F, 1.2F);
+            ElementalMagicCircleType circleType = this.isOminous()
+                    ? ElementalMagicCircleType.FIRE
+                    : ElementalMagicCircleType.WATER;
+            Vec3 up = new Vec3(0.0D, 1.0D, 0.0D);
+            for (int layer = 0; layer < LAYER_COUNT; layer++) {
+                if (getLayerState(layer) == STATE_DESTROYED) continue;
+                Vec3 ringCenter = new Vec3(getAnchorX(), getAnchorY() + (layer * 9.0D) + 0.12D, getAnchorZ());
+                NetworkHandler.sendElementalCircle(level, ringCenter, up, circleType,
+                        ElementalMagicCircleType.Mode.AIM_RING, 10.5F, 40, 10);
+            }
+        }
+        if (this.knockbackPulseCooldown > 0 && this.knockbackPulseCooldown <= 40 && this.knockbackPulseCooldown % 5 == 0) {
+            for (int layer = 0; layer < LAYER_COUNT; layer++) {
+                if (getLayerState(layer) == STATE_DESTROYED) continue;
+                double cy = getAnchorY() + LAYER_CENTER_Y_OFFSETS[layer];
+                level.sendParticles(this.isOminous() ? ParticleTypes.TRIAL_OMEN : ParticleTypes.SOUL_FIRE_FLAME,
+                        getAnchorX(), cy, getAnchorZ(), 10, 2.4D, 0.8D, 2.4D, 0.06D);
+            }
+        }
+
         if (this.knockbackPulseCooldown > 0) return;
 
-        this.entityData.set(PULSE_FLASH_TICKS, 16);
         for (int layer = 0; layer < LAYER_COUNT; layer++) {
             if (getLayerState(layer) == STATE_DESTROYED) continue;
             double centerY = getAnchorY() + LAYER_CENTER_Y_OFFSETS[layer];
             Vec3 center = new Vec3(getAnchorX(), centerY, getAnchorZ());
-            triggerKnockbackBlast(level, center, 13.5D, isOminous() ? 8.0F : 6.0F, 1.15D);
+            triggerKnockbackBlast(level, center, 10.5D, 0.72D);
         }
 
         int baseCd = isOminous() ? 160 : 210;
         this.knockbackPulseCooldown = Math.max(70, Math.round(baseCd / getSpeedMultiplier()));
     }
 
-    private void triggerKnockbackBlast(ServerLevel level, Vec3 center, double radius, float damage, double pushScale) {
+    private void triggerKnockbackBlast(ServerLevel level, Vec3 center, double radius, double pushScale) {
         level.playSound(null, BlockPos.containing(center), SoundEvents.BREEZE_WIND_CHARGE_BURST.value(),
                 SoundSource.HOSTILE, 1.8F, 0.7F);
         level.sendParticles(ParticleTypes.GUST_EMITTER_LARGE, center.x, center.y, center.z,
                 2, 0.8D, 0.5D, 0.8D, 0.0D);
 
-        AABB box = new AABB(center, center).inflate(radius, 5.0D, radius);
+        AABB box = new AABB(center, center).inflate(radius, 4.5D, radius);
         for (ServerPlayer player : level.getEntitiesOfClass(ServerPlayer.class, box, PandemoniusEntity::isValidTargetPlayer)) {
             double dist = player.position().distanceTo(center);
             if (dist <= radius) {
-                player.hurt(level.damageSources().sonicBoom(this), damage);
                 Vec3 dir = player.position().subtract(center);
                 Vec3 horiz = new Vec3(dir.x, 0.0D, dir.z);
                 if (horiz.lengthSqr() < 1.0E-4D) {
                     horiz = new Vec3(1.0D, 0.0D, 0.0D);
                 }
-                Vec3 knock = horiz.normalize().scale(pushScale).add(0.0D, 0.55D, 0.0D);
+                Vec3 knock = horiz.normalize().scale(pushScale).add(0.0D, 0.30D, 0.0D);
                 player.setDeltaMovement(knock);
                 player.hurtMarked = true;
             }
@@ -501,6 +562,7 @@ public class PandemoniaEntity extends Monster {
         this.setDormant(true);
         this.setOminous(false);
         this.entityData.set(LAYER_STATES_MASK, 0);
+        this.entityData.set(EYE_DESTROYED_MASK, 0);
         this.emptyArenaTicks = 0;
         this.knockbackPulseCooldown = 180;
         syncMaxHealthForTrial(level, true);
@@ -520,6 +582,11 @@ public class PandemoniaEntity extends Monster {
                 Entity c = level.getEntity(this.crystalUuids[layer]);
                 if (c != null) c.discard();
                 this.crystalUuids[layer] = null;
+            }
+            if (this.segmentUuids[layer] != null) {
+                Entity seg = level.getEntity(this.segmentUuids[layer]);
+                if (seg != null) seg.discard();
+                this.segmentUuids[layer] = null;
             }
         }
         IOririBoss.despawnSummonedMobs(level, this, this.summonedMobs);
@@ -600,6 +667,11 @@ public class PandemoniaEntity extends Monster {
     }
 
     @Override
+    public boolean canBeCollidedWith() {
+        return true;
+    }
+
+    @Override
     public AABB getBoundingBoxForCulling() {
         double cx = getAnchorX();
         double cy = getAnchorY();
@@ -647,6 +719,7 @@ public class PandemoniaEntity extends Monster {
         tag.putBoolean("Dormant", this.isDormant());
         tag.putBoolean("Ominous", this.isOminous());
         tag.putInt("LayerMask", this.entityData.get(LAYER_STATES_MASK));
+        tag.putInt("EyeDestroyedMask", this.entityData.get(EYE_DESTROYED_MASK));
         tag.putDouble("AnchorX", getAnchorX());
         tag.putDouble("AnchorY", getAnchorY());
         tag.putDouble("AnchorZ", getAnchorZ());
@@ -660,6 +733,7 @@ public class PandemoniaEntity extends Monster {
         if (tag.contains("Dormant")) this.setDormant(tag.getBoolean("Dormant"));
         if (tag.contains("Ominous")) this.setOminous(tag.getBoolean("Ominous"));
         if (tag.contains("LayerMask")) this.entityData.set(LAYER_STATES_MASK, tag.getInt("LayerMask"));
+        if (tag.contains("EyeDestroyedMask")) this.entityData.set(EYE_DESTROYED_MASK, tag.getInt("EyeDestroyedMask"));
         if (tag.contains("HasExactAnchor") && tag.getBoolean("HasExactAnchor")) {
             setExactAnchor(tag.getDouble("AnchorX"), tag.getDouble("AnchorY"), tag.getDouble("AnchorZ"));
         }

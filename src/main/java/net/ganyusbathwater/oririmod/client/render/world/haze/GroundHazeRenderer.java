@@ -787,7 +787,8 @@ public final class GroundHazeRenderer {
                     float fh = lH[idx];
                     float dWeight = lDense[idx];
 
-                    if (!tmpValid[idx] || dWeight > tmpDense[idx] || den * mask >= tmpDen[idx] * tmpMask[idx]) {
+                    boolean underRoofSurface = tmpValid[idx] && (sy <= tmpFloorY[idx] - 3.0F);
+                    if (!tmpValid[idx] || underRoofSurface || dWeight > tmpDense[idx] || den * mask >= tmpDen[idx] * tmpMask[idx]) {
                         tmpValid[idx] = true;
                         tmpSolidWall[idx] = false;
                         tmpFloorY[idx] = sy;
@@ -1064,7 +1065,8 @@ public final class GroundHazeRenderer {
                         float dWeight = patch.dense ? Mth.clamp(spatial * 2.5F, 0.0F, 1.0F) : 0.0F;
                         int idx = fRow + fx;
 
-                        if (!tmpValid[idx] || dWeight > tmpDense[idx] || den * mask >= tmpDen[idx] * tmpMask[idx]) {
+                        boolean underRoofSurface = tmpValid[idx] && (sy <= tmpFloorY[idx] - 3.0F);
+                    if (!tmpValid[idx] || underRoofSurface || dWeight > tmpDense[idx] || den * mask >= tmpDen[idx] * tmpMask[idx]) {
                             int light = patch.packedLight[pIdx];
                             tmpValid[idx] = true;
                             tmpFloorY[idx] = sy;

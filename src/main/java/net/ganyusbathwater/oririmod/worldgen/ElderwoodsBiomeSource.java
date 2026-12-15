@@ -1114,7 +1114,23 @@ public class ElderwoodsBiomeSource extends BiomeSource {
      * Smoothly interpolates the 16-block macro region grid onto organic 1x1 block contours
      * using low-frequency FBM domain warping and bilinear region weighting (zero grid blockiness).
      */
+    private static final ThreadLocal<double[]> MACRO_WEIGHTS_SCRATCH = ThreadLocal.withInitial(() -> new double[6]);
+
     private byte resolveSmoothMacroRegion(int x, int z) {
+        double[] weights = MACRO_WEIGHTS_SCRATCH.get();
+        Arrays.fill(weights, 0.0);
+        computeMacroRegionWeights(x, z, weights);
+
+        byte best = REGION_ELDERWOODS;
+        double bestW = weights[REGION_ELDERWOODS];
+        if (weights[REGION_SCARLET] > bestW) { bestW = weights[REGION_SCARLET]; best = REGION_SCARLET; }
+        if (weights[REGION_ARID] > bestW) { bestW = weights[REGION_ARID]; best = REGION_ARID; }
+        if (weights[REGION_VILE] > bestW) { bestW = weights[REGION_VILE]; best = REGION_VILE; }
+        if (weights[REGION_HIGHLANDS] > bestW) { bestW = weights[REGION_HIGHLANDS]; best = REGION_HIGHLANDS; }
+        return bestW > 0.0 ? best : REGION_ELDERWOODS;
+    }
+
+    private void computeMacroRegionWeights(int x, int z, double[] weights) {
         final MorphCoreCache coreCache = macroCoreCache.get();
         final MorphCoreCache resolvedCache = macroResolvedCache.get();
 
@@ -1137,7 +1153,9 @@ public class ElderwoodsBiomeSource extends BiomeSource {
         byte r11 = resolveMacroRegionAtCell(gx1, gz1, coreCache, resolvedCache);
 
         if (r00 == r10 && r00 == r01 && r00 == r11) {
-            return r00 != REGION_NONE ? r00 : REGION_ELDERWOODS;
+            byte region = r00 != REGION_NONE ? r00 : REGION_ELDERWOODS;
+            weights[region] = 1.0;
+            return;
         }
 
         double cX0 = gx0 * MACRO_GRID_STEP + halfStep;
@@ -1145,52 +1163,15 @@ public class ElderwoodsBiomeSource extends BiomeSource {
         double fx = net.minecraft.util.Mth.clamp((wx - cX0) / (double) MACRO_GRID_STEP, 0.0, 1.0);
         double fz = net.minecraft.util.Mth.clamp((wz - cZ0) / (double) MACRO_GRID_STEP, 0.0, 1.0);
 
-        double w1 = 0.0, w2 = 0.0, w3 = 0.0, w4 = 0.0, w5 = 0.0;
         double a00 = (1.0 - fx) * (1.0 - fz);
         double a10 = fx * (1.0 - fz);
         double a01 = (1.0 - fx) * fz;
         double a11 = fx * fz;
 
-        switch (r00) {
-            case REGION_ELDERWOODS -> w1 += a00;
-            case REGION_SCARLET -> w2 += a00;
-            case REGION_ARID -> w3 += a00;
-            case REGION_VILE -> w4 += a00;
-            case REGION_HIGHLANDS -> w5 += a00;
-            default -> {}
-        }
-        switch (r10) {
-            case REGION_ELDERWOODS -> w1 += a10;
-            case REGION_SCARLET -> w2 += a10;
-            case REGION_ARID -> w3 += a10;
-            case REGION_VILE -> w4 += a10;
-            case REGION_HIGHLANDS -> w5 += a10;
-            default -> {}
-        }
-        switch (r01) {
-            case REGION_ELDERWOODS -> w1 += a01;
-            case REGION_SCARLET -> w2 += a01;
-            case REGION_ARID -> w3 += a01;
-            case REGION_VILE -> w4 += a01;
-            case REGION_HIGHLANDS -> w5 += a01;
-            default -> {}
-        }
-        switch (r11) {
-            case REGION_ELDERWOODS -> w1 += a11;
-            case REGION_SCARLET -> w2 += a11;
-            case REGION_ARID -> w3 += a11;
-            case REGION_VILE -> w4 += a11;
-            case REGION_HIGHLANDS -> w5 += a11;
-            default -> {}
-        }
-
-        byte best = REGION_ELDERWOODS;
-        double bestW = w1;
-        if (w2 > bestW) { bestW = w2; best = REGION_SCARLET; }
-        if (w3 > bestW) { bestW = w3; best = REGION_ARID; }
-        if (w4 > bestW) { bestW = w4; best = REGION_VILE; }
-        if (w5 > bestW) { bestW = w5; best = REGION_HIGHLANDS; }
-        return bestW > 0.0 ? best : REGION_ELDERWOODS;
+        if (r00 >= REGION_ELDERWOODS && r00 <= REGION_HIGHLANDS) weights[r00] += a00;
+        if (r10 >= REGION_ELDERWOODS && r10 <= REGION_HIGHLANDS) weights[r10] += a10;
+        if (r01 >= REGION_ELDERWOODS && r01 <= REGION_HIGHLANDS) weights[r01] += a01;
+        if (r11 >= REGION_ELDERWOODS && r11 <= REGION_HIGHLANDS) weights[r11] += a11;
     }
 
     private Holder<Biome> resolveSurfaceBiomeForMacroRegion(int x, int z, byte macroRegion) {
@@ -1631,14 +1612,26 @@ public class ElderwoodsBiomeSource extends BiomeSource {
         double humNoise = sampleHumidityNoise(x, z);
         double contNoise = sampleContinentalness(x, z);
 
+        double scarletWeight = 0.0;
+        double aridWeight = 0.0;
+        double highlandWeight = 0.0;
+        if (contNoise > 0.08) {
+            double[] regionWeights = MACRO_WEIGHTS_SCRATCH.get();
+            Arrays.fill(regionWeights, 0.0);
+            computeMacroRegionWeights(x, z, regionWeights);
+            scarletWeight = regionWeights[REGION_SCARLET];
+            aridWeight = regionWeights[REGION_ARID];
+            highlandWeight = regionWeights[REGION_HIGHLANDS];
+        }
+
         // Blending weights centered on Biome thresholds; restrict Scarlet Swamp basin
         // depression inland so coastal Scarlet rims form dry Scarlet Forest shelves right
         // onto the beach instead of leaking water steps.
-        double warmWeight = net.minecraft.util.Mth.clamp((tempNoise - 0.04) / 0.10, 0.0, 1.0);
+        double warmWeight = net.minecraft.util.Mth.clamp((tempNoise - 0.04) / 0.10, 0.0, 1.0) * aridWeight;
         double desertBlend = net.minecraft.util.Mth.clamp((tempNoise - 0.16) / 0.08, 0.0, 1.0)
                 * net.minecraft.util.Mth.clamp((0.08 - humNoise) / 0.12, 0.0, 1.0);
         double swampInland = hermite01((contNoise - 0.105) / 0.055);
-        double swampWeight = net.minecraft.util.Mth.clamp((humNoise - 0.50) / 0.24, 0.0, 1.0) * swampInland;
+        double swampWeight = net.minecraft.util.Mth.clamp((humNoise - 0.50) / 0.24, 0.0, 1.0) * swampInland * scarletWeight;
 
         // Domain Warping for organic, non-symmetrical mountain and hill contours
         double wx = sampleWarpedX(x, z);
@@ -1660,7 +1653,7 @@ public class ElderwoodsBiomeSource extends BiomeSource {
         double terrainHeight = net.minecraft.util.Mth.lerp(swampWeight, baseNoise, swampHeight);
 
         // 2b. Scarlet Karst: Steep Tower Karst Spires & Doline Sinkholes
-        double effectiveKarst = computeEffectiveKarst(wx, wz, contNoise, tempNoise, humNoise);
+        double effectiveKarst = computeEffectiveKarst(wx, wz, contNoise, tempNoise, humNoise) * scarletWeight;
         if (effectiveKarst > 0.06) {
             double karstBlend = hermite01((effectiveKarst - 0.06) / 0.12);
             double tA = net.ganyusbathwater.oririmod.util.FastNoise.fbm2D(
@@ -1697,7 +1690,7 @@ public class ElderwoodsBiomeSource extends BiomeSource {
         // Blend Warm/Arid over base terrain
         double finalNoise = net.minecraft.util.Mth.lerp(warmWeight, terrainHeight, aridBaseNoise);
 
-        double effectiveMesa = computeEffectiveMesa(wx, wz, contNoise, tempNoise);
+        double effectiveMesa = computeEffectiveMesa(wx, wz, contNoise, tempNoise) * aridWeight;
         if (effectiveMesa > 0.08) {
             double talusRamp = hermite01((effectiveMesa - 0.08) / 0.07) * 10.0;
             double plateauFactor = computeTablemountainPlateauFactor(wx, wz, effectiveMesa);
@@ -1711,7 +1704,7 @@ public class ElderwoodsBiomeSource extends BiomeSource {
 
         // 4. Elder Highlands Continental Mountain System (Topological concentric tiers:
         // Wide Meadow Y~84-110 -> Broad Forest Slopes Y~110-150 -> Compact Central Summit Peaks Y~152-220+)
-        double effectiveHighland = computeEffectiveHighland(wx, wz, contNoise, tempNoise, humNoise);
+        double effectiveHighland = computeEffectiveHighland(wx, wz, contNoise, tempNoise, humNoise) * highlandWeight;
 
         if (effectiveHighland > 0.01) {
             double smoothT = hermite01((effectiveHighland - 0.01) / 0.14);

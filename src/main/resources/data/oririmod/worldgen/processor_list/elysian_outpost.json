@@ -1,0 +1,10 @@
+{
+  "processors": [
+    {
+      "processor_type": "oririmod:elysian_ore_cluster"
+    },
+    {
+      "processor_type": "oririmod:ceiling_chain"
+    }
+  ]
+}

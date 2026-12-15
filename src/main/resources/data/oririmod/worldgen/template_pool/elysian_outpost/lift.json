@@ -1,0 +1,23 @@
+{
+  "fallback": "oririmod:elysian_outpost/lift_end",
+  "elements": [
+    {
+      "weight": 5,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "oririmod:elysian_outpost_lift_middle_0_0",
+        "processors": "oririmod:elysian_outpost",
+        "projection": "rigid"
+      }
+    },
+    {
+      "weight": 2,
+      "element": {
+        "element_type": "minecraft:single_pool_element",
+        "location": "oririmod:elysian_outpost_lift_end_0_0",
+        "processors": "oririmod:elysian_outpost",
+        "projection": "rigid"
+      }
+    }
+  ]
+}

@@ -146,6 +146,8 @@ public class ModEntityClient {
                                 net.ganyusbathwater.oririmod.client.render.PandemoniaEyeRenderer::new);
                 event.registerEntityRenderer(ModEntities.PANDEMONIA_CRYSTAL.get(),
                                 net.ganyusbathwater.oririmod.client.render.PandemoniaCrystalRenderer::new);
+                event.registerEntityRenderer(ModEntities.PANDEMONIA_SEGMENT.get(),
+                                net.minecraft.client.renderer.entity.NoopRenderer::new);
                 event.registerEntityRenderer(ModEntities.SPECTRAL_WALL.get(),
                                 net.ganyusbathwater.oririmod.client.render.SpectralWallRenderer::new);
                 event.registerEntityRenderer(ModEntities.ARENA_ESCAPE_PORTAL.get(),

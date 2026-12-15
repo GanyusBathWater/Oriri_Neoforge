@@ -2545,7 +2545,7 @@ public final class GroundHazeGrid {
             for (int gx = 0; gx < size; gx++) {
                 int idx = gz * size + gx;
                 if (!visited[idx]) {
-                    openDist[idx] = patch.solidWall[idx] ? 5.0F : 0.0F;
+                    openDist[idx] = patch.solidWall[idx] ? 6.0F : 0.0F;
                     continue;
                 }
                 float cy = locRawY[idx];
@@ -2576,12 +2576,12 @@ public final class GroundHazeGrid {
                         }
                     }
                 }
-                openDist[idx] = touchesOpenVoid ? 0.0F : 5.0F;
+                openDist[idx] = touchesOpenVoid ? 0.0F : 6.0F;
             }
         }
 
-        // 4 relaxation passes -> smooth ~4-block dissolution into nothingness before holes & ledges
-        for (int pass = 0; pass < 4; pass++) {
+        // 5 relaxation passes -> smooth ~5-block dissolution into nothingness before holes & ledges
+        for (int pass = 0; pass < 5; pass++) {
             for (int gz = 0; gz < size; gz++) {
                 for (int gx = 0; gx < size; gx++) {
                     int idx = gz * size + gx;
@@ -2664,6 +2664,55 @@ public final class GroundHazeGrid {
 
                 scratchPos.set(wx, Mth.floor(cy) + 1, wz);
                 patch.packedLight[idx] = sampleLocalPackedLight(level, scratchPos);
+            }
+        }
+
+        // Spatial cleanup: cull tiny isolated 1-2 block puffs and slightly widen medium clouds
+        float[] filteredFade = new float[n];
+        for (int gz = 0; gz < size; gz++) {
+            for (int gx = 0; gx < size; gx++) {
+                int idx = gz * size + gx;
+                if (!visited[idx] || patch.openEdgeFade[idx] <= 0.01F) continue;
+                int activeCount = 0;
+                for (int dz = -1; dz <= 1; dz++) {
+                    int nz = gz + dz;
+                    if (nz < 0 || nz >= size) continue;
+                    for (int dx = -1; dx <= 1; dx++) {
+                        int nx = gx + dx;
+                        if (nx < 0 || nx >= size) continue;
+                        int nIdx = nz * size + nx;
+                        if (visited[nIdx] && patch.openEdgeFade[nIdx] > 0.14F) {
+                            activeCount++;
+                        }
+                    }
+                }
+                filteredFade[idx] = (activeCount >= 4) ? patch.openEdgeFade[idx] : 0.0F;
+            }
+        }
+        for (int gz = 0; gz < size; gz++) {
+            for (int gx = 0; gx < size; gx++) {
+                int idx = gz * size + gx;
+                if (!visited[idx] || openDist[idx] <= 0.5F) {
+                    patch.openEdgeFade[idx] = filteredFade[idx];
+                    continue;
+                }
+                float sum = 0.0F;
+                int cnt = 0;
+                for (int dz = -1; dz <= 1; dz++) {
+                    int nz = gz + dz;
+                    if (nz < 0 || nz >= size) continue;
+                    for (int dx = -1; dx <= 1; dx++) {
+                        int nx = gx + dx;
+                        if (nx < 0 || nx >= size) continue;
+                        int nIdx = nz * size + nx;
+                        if (visited[nIdx]) {
+                            sum += filteredFade[nIdx];
+                            cnt++;
+                        }
+                    }
+                }
+                float avg = (cnt > 0) ? (sum / cnt) : 0.0F;
+                patch.openEdgeFade[idx] = Math.min(1.0F, Math.max(filteredFade[idx], avg * 1.15F));
             }
         }
 

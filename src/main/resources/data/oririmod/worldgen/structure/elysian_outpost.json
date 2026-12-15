@@ -1,0 +1,41 @@
+{
+  "type": "oririmod:elysian_outpost",
+  "biomes": "#oririmod:has_structure/elysian_outpost",
+  "step": "underground_structures",
+  "terrain_adaptation": "none",
+  "spawn_overrides": {
+    "monster": {
+      "bounding_box": "piece",
+      "spawns": [
+        {
+          "type": "oririmod:noxus_knight",
+          "weight": 70,
+          "minCount": 1,
+          "maxCount": 2
+        },
+        {
+          "type": "oririmod:noxus_general",
+          "weight": 25,
+          "minCount": 1,
+          "maxCount": 1
+        },
+        {
+          "type": "oririmod:noxus_paladin",
+          "weight": 5,
+          "minCount": 1,
+          "maxCount": 1
+        },
+        {
+          "type": "oririmod:noxus_cultist",
+          "weight": 30,
+          "minCount": 1,
+          "maxCount": 2
+        }
+      ]
+    }
+  },
+  "start_pool": "oririmod:elysian_outpost/main",
+  "size": 7,
+  "max_distance_from_center": 96,
+  "ceiling_drop": 23
+}

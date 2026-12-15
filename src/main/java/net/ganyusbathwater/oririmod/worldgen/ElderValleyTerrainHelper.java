@@ -1222,7 +1222,30 @@ public final class ElderValleyTerrainHelper {
             corridorMinGround[i] = minFloor;
         }
 
-        int targetLakeWaterY = Mth.clamp(Math.min(baseHeights[0], bestRimFloor) - 2, SEA_LEVEL_Y + 6,
+        // Safety check: sample 16 directions around the actual source lake perimeter (excluding the river outlet)
+        // and lower targetLakeWaterY if any side of the basin is lower so water never hangs open in mid-air.
+        double outDx = pts.get(1)[0] - pts.get(0)[0];
+        double outDz = pts.get(1)[1] - pts.get(0)[1];
+        double outAngle = Math.atan2(outDz, outDx);
+        int minContainedRim = bestRimFloor;
+        double[] checkRadii = { bestLakeRadius + 3.0, bestLakeRadius + 7.0 };
+        for (int a = 0; a < 16; a++) {
+            double ang = a * (Math.PI * 2.0 / 16.0);
+            double diff = Math.atan2(Math.sin(ang - outAngle), Math.cos(ang - outAngle));
+            if (Math.abs(diff) < Math.toRadians(32.0)) {
+                continue; // allow the river's own outflow notch
+            }
+            for (double r : checkRadii) {
+                int rx = (int) Math.round(pts.get(0)[0] + Math.cos(ang) * r);
+                int rz = (int) Math.round(pts.get(0)[1] + Math.sin(ang) * r);
+                int rh = lookup.sampleBaseHeight(rx, rz);
+                if (rh < minContainedRim) {
+                    minContainedRim = rh;
+                }
+            }
+        }
+
+        int targetLakeWaterY = Mth.clamp(Math.min(baseHeights[0], minContainedRim) - 2, SEA_LEVEL_Y,
                 MAX_HEADWATER_WATER_Y);
         int lakeExitIdx = 1;
         for (int i = 1; i < count - 2; i++) {

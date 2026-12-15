@@ -40,25 +40,26 @@ in vec2 vScreenUv;
 
 out vec4 fragColor;
 
-// Evaluates seamless 3-octave domain-warped world-space mist density, macro swell & soft internal highlight.
+// Evaluates seamless 2-octave domain-warped world-space mist density, macro swell & soft internal highlight.
 vec3 sampleMistField(vec2 worldXZ, float detailAmt, float mipLod) {
-    const float SCALE_1 = 12.0 / 256.0;
-    const float SCALE_2 = 19.0 / 256.0;
-    const float SCALE_M =  4.0 / 256.0;
+    const float SCALE_1 = 6.0 / 256.0;
+    const float SCALE_2 = 9.0 / 256.0;
+    const float SCALE_M = 3.0 / 256.0;
 
-    vec2 uv1 = worldXZ * SCALE_1 + vec2(FogTime * 0.011, FogTime * 0.0065);
+    vec2 uv1 = worldXZ * SCALE_1 + vec2(FogTime * 0.009, FogTime * 0.0055);
     vec3 n1 = textureLod(Sampler0, uv1, mipLod).rgb;
 
-    vec2 warp = (n1.rg - 0.5) * 0.24;
-    vec2 uv2 = worldXZ * SCALE_2 + warp + vec2(-FogTime * 0.009, FogTime * 0.0125);
+    vec2 warp = (n1.rg - 0.5) * 0.22;
+    vec2 uv2 = worldXZ * SCALE_2 + warp + vec2(-FogTime * 0.007, FogTime * 0.010);
     vec3 n2 = textureLod(Sampler0, uv2, mipLod).rgb;
 
-    vec2 uvMacro = worldXZ * SCALE_M + vec2(FogTime * 0.004, -FogTime * 0.003);
+    vec2 uvMacro = worldXZ * SCALE_M + vec2(FogTime * 0.0035, -FogTime * 0.0025);
     float macro = textureLod(Sampler0, uvMacro, max(0.0, mipLod - 1.0)).r;
 
-    float mist = n1.r * 0.42 + n2.g * 0.36 + n2.b * 0.22;
-    float rawCloudMod = mix(0.66, 1.24, mist) * mix(0.82, 1.16, macro);
-    float rawHighlight = mix(0.95, 1.04, n1.r * 0.55 + n2.g * 0.45);
+    // Omit high-frequency wispy octave (n2.b) so tiny isolated puffs do not appear
+    float mist = n1.r * 0.56 + n2.g * 0.44;
+    float rawCloudMod = mix(0.80, 1.18, mist) * mix(0.88, 1.12, macro);
+    float rawHighlight = mix(0.96, 1.03, mist);
 
     float cloudMod = mix(0.96, rawCloudMod, detailAmt);
     float highlight = mix(1.0, rawHighlight, detailAmt);
@@ -67,36 +68,37 @@ vec3 sampleMistField(vec2 worldXZ, float detailAmt, float mipLod) {
 
 // True 3D swirling mist field for tall room-filling & floating mid-air fog volumes.
 vec2 sampleMistField3D(vec3 worldPos, float mipLod) {
-    const float SCALE_1 = 10.0 / 256.0;
-    const float SCALE_2 = 17.0 / 256.0;
+    const float SCALE_1 = 5.5 / 256.0;
+    const float SCALE_2 = 8.5 / 256.0;
 
-    vec2 yShift1 = vec2(worldPos.y * 0.016, -worldPos.y * 0.011);
-    vec2 uv1 = worldPos.xz * SCALE_1 + yShift1 + vec2(FogTime * 0.009, FogTime * 0.0055);
+    vec2 yShift1 = vec2(worldPos.y * 0.014, -worldPos.y * 0.009);
+    vec2 uv1 = worldPos.xz * SCALE_1 + yShift1 + vec2(FogTime * 0.008, FogTime * 0.0045);
     vec3 n1 = textureLod(Sampler0, uv1, mipLod).rgb;
 
-    vec2 warp = (n1.rg - 0.5) * 0.26;
-    vec2 yShift2 = vec2(-worldPos.y * 0.021, worldPos.y * 0.014);
-    vec2 uv2 = worldPos.xz * SCALE_2 + yShift2 + warp + vec2(-FogTime * 0.007, FogTime * 0.010);
+    vec2 warp = (n1.rg - 0.5) * 0.22;
+    vec2 yShift2 = vec2(-worldPos.y * 0.018, worldPos.y * 0.012);
+    vec2 uv2 = worldPos.xz * SCALE_2 + yShift2 + warp + vec2(-FogTime * 0.006, FogTime * 0.0085);
     vec3 n2 = textureLod(Sampler0, uv2, mipLod).rgb;
 
-    float mist = n1.r * 0.44 + n2.g * 0.36 + n2.b * 0.20;
-    float cloudMod = mix(0.72, 1.24, mist);
-    float highlight = mix(0.95, 1.05, n1.r * 0.55 + n2.g * 0.45);
+    float mist = n1.r * 0.56 + n2.g * 0.44;
+    float cloudMod = mix(0.80, 1.18, mist);
+    float highlight = mix(0.96, 1.04, mist);
     return vec2(cloudMod, highlight);
 }
 
-// Wall-aware normalized bilinear mask sampler using negative sentinel (-1.0) on solidWall texels.
-float sampleWallTightMask(sampler2D geoTex, float bilinearMask, vec2 posXZ, int maxTexel) {
+// Wall-aware normalized bilinear mask & geometry sampler.
+// Interpolates geo.rgb ONLY across valid floor texels (a > 0.003) so INVALID_Y (-99999)
+// on holes/walls never corrupts floorY or draws bright contour outlines.
+vec4 sampleWallTightGeo(sampler2D geoTex, vec4 bilinearGeo, vec2 posXZ, int maxTexel) {
     ivec2 cell = clamp(ivec2(floor(posXZ)), ivec2(0), ivec2(maxTexel));
-    float selfMask = texelFetch(geoTex, cell, 0).a;
+    vec4 selfGeo = texelFetch(geoTex, cell, 0);
+    float selfMask = selfGeo.a;
     if (selfMask < -0.5) {
-        return 0.0;
+        return vec4(bilinearGeo.rgb, 0.0);
     }
+    float bilinearMask = bilinearGeo.a;
     if (abs(bilinearMask) <= 0.002 && selfMask <= 0.003) {
-        return 0.0;
-    }
-    if (bilinearMask > 0.995 && selfMask > 0.995) {
-        return 1.0;
+        return vec4(bilinearGeo.rgb, 0.0);
     }
 
     vec2 p = posXZ - 0.5;
@@ -105,27 +107,62 @@ float sampleWallTightMask(sampler2D geoTex, float bilinearMask, vec2 posXZ, int 
     ivec2 b0 = clamp(b, ivec2(0), ivec2(maxTexel));
     ivec2 b1 = clamp(b + 1, ivec2(0), ivec2(maxTexel));
 
-    float m00 = texelFetch(geoTex, ivec2(b0.x, b0.y), 0).a;
-    float m10 = texelFetch(geoTex, ivec2(b1.x, b0.y), 0).a;
-    float m01 = texelFetch(geoTex, ivec2(b0.x, b1.y), 0).a;
-    float m11 = texelFetch(geoTex, ivec2(b1.x, b1.y), 0).a;
+    vec4 g00 = texelFetch(geoTex, ivec2(b0.x, b0.y), 0);
+    vec4 g10 = texelFetch(geoTex, ivec2(b1.x, b0.y), 0);
+    vec4 g01 = texelFetch(geoTex, ivec2(b0.x, b1.y), 0);
+    vec4 g11 = texelFetch(geoTex, ivec2(b1.x, b1.y), 0);
+
+    float m00 = g00.a, m10 = g10.a, m01 = g01.a, m11 = g11.a;
+    float f00 = (1.0 - f.x) * (1.0 - f.y);
+    float f10 = f.x * (1.0 - f.y);
+    float f01 = (1.0 - f.x) * f.y;
+    float f11 = f.x * f.y;
+
+    // Valid-floor-only & height-coherent interpolation for geo.rgb:
+    // Never mix floorY across >2.2-block jumps (e.g. indoor floor vs. outdoor roof surface haze),
+    // otherwise bilinear filtering sweeps floorY through mid-air and draws vertical veils!
+    float refY = (selfMask > 0.003) ? selfGeo.r
+            : ((m00 > 0.003) ? g00.r : ((m10 > 0.003) ? g10.r : ((m01 > 0.003) ? g01.r : g11.r)));
+    float vg00 = (m00 > 0.003 && abs(g00.r - refY) <= 2.2) ? f00 : 0.0;
+    float vg10 = (m10 > 0.003 && abs(g10.r - refY) <= 2.2) ? f10 : 0.0;
+    float vg01 = (m01 > 0.003 && abs(g01.r - refY) <= 2.2) ? f01 : 0.0;
+    float vg11 = (m11 > 0.003 && abs(g11.r - refY) <= 2.2) ? f11 : 0.0;
+    float vgSum = vg00 + vg10 + vg01 + vg11;
+    vec3 safeRGB = (vgSum > 1e-4)
+            ? (vg00 * g00.rgb + vg10 * g10.rgb + vg01 * g01.rgb + vg11 * g11.rgb) / vgSum
+            : selfGeo.rgb;
+
+    // If any valid neighbor has a >2.2-block height jump (e.g. ceiling hole vs roof),
+    // fade out smoothly using vgSum so the boundary never forms a hard 1x1 square edge.
+    bool hasHeightJump = (m00 > 0.003 && abs(g00.r - refY) > 2.2)
+            || (m10 > 0.003 && abs(g10.r - refY) > 2.2)
+            || (m01 > 0.003 && abs(g01.r - refY) > 2.2)
+            || (m11 > 0.003 && abs(g11.r - refY) > 2.2);
+    float heightFade = hasHeightJump ? smoothstep(0.0, 1.0, vgSum) : 1.0;
 
     if (selfMask <= 0.003) {
         if (m00 < -0.5 || m10 < -0.5 || m01 < -0.5 || m11 < -0.5) {
-            return 0.0;
+            return vec4(safeRGB, 0.0);
         }
-        return clamp(bilinearMask, 0.0, 1.0);
+        return vec4(safeRGB, clamp(bilinearMask, 0.0, 1.0) * heightFade);
     }
 
-    float w00 = (m00 < -0.5) ? 0.0 : (1.0 - f.x) * (1.0 - f.y);
-    float w10 = (m10 < -0.5) ? 0.0 : f.x * (1.0 - f.y);
-    float w01 = (m01 < -0.5) ? 0.0 : (1.0 - f.x) * f.y;
-    float w11 = (m11 < -0.5) ? 0.0 : f.x * f.y;
-    float wSum = w00 + w10 + w01 + w11;
-    if (wSum <= 1e-4) {
-        return selfMask;
+    if (bilinearMask > 0.995 && selfMask > 0.995) {
+        return vec4(safeRGB, heightFade);
     }
-    return clamp((w00 * m00 + w10 * m10 + w01 * m01 + w11 * m11) / wSum, 0.0, 1.0);
+
+    float w00 = (m00 < -0.5) ? 0.0 : f00;
+    float w10 = (m10 < -0.5) ? 0.0 : f10;
+    float w01 = (m01 < -0.5) ? 0.0 : f01;
+    float w11 = (m11 < -0.5) ? 0.0 : f11;
+    float wSum = w00 + w10 + w01 + w11;
+    float safeMask = (wSum <= 1e-4) ? selfMask
+            : clamp((w00 * m00 + w10 * m10 + w01 * m01 + w11 * m11) / wSum, 0.0, 1.0);
+    return vec4(safeRGB, safeMask * heightFade);
+}
+
+float sampleWallTightMask(sampler2D geoTex, float bilinearMask, vec2 posXZ, int maxTexel) {
+    return sampleWallTightGeo(geoTex, vec4(0.0, 0.0, 0.0, bilinearMask), posXZ, maxTexel).a;
 }
 
 // Helper: clip ray [tMin, tMax] against an axis-aligned box. Returns false if missed.
@@ -183,7 +220,8 @@ vec4 evalGroundFogSample(
     float mipLod = clamp(log2(max(1.0, t * 0.10)) + (1.0 - detailAmt) * 2.2, 0.0, 5.0);
     vec3 mistInfo = sampleMistField(CamWorldPos.xz + pRel.xz, mix(detailAmt, 1.0, denseFactor * 0.65), mipLod);
 
-    float topWave = denseFactor * fluidEdge * (mistInfo.z - 0.5) * min(3.2, slumpedH * 0.24);
+    float waveAmp = mix(min(0.28, slumpedH * 0.20), min(3.2, slumpedH * 0.24), denseFactor);
+    float topWave = fluidEdge * (mistInfo.z - 0.5) * waveAmp;
     float effTop = max(0.45, slumpedH + topWave);
     if (h >= effTop) {
         return vec4(0.0);
@@ -193,7 +231,7 @@ vec4 evalGroundFogSample(
     float mistVert = u * u;
     float denseVert = smoothstep(0.0, 0.36, u);
     // Feather the underside smoothly to 0 so viewing fog from below (through glass/water/ledges) never shows a sharp contour
-    float botFade = smoothstep(-0.25, 0.05, h);
+    float botFade = smoothstep(-0.12, 0.22, h);
     float vertProfile = mix(mistVert, denseVert, denseFactor) * botFade;
     float localDen = geo.b;
     if (vertProfile * localDen <= 0.002) {
@@ -219,7 +257,7 @@ vec4 evalGroundFogSample(
     float denseSigma = localDen * (1.40 + 0.90 * localDen);
     float sigma = mix(mistSigma, denseSigma, denseFactor);
 
-    float shapedMask = mix(localMask, localMask * sqrt(localMask), denseFactor);
+    float shapedMask = localMask * localMask;
     float cloudDensityMod = mix(mistInfo.x, mix(0.82, 1.28, mistInfo.z), denseFactor);
     float gTau = stepLen * vertProfile * shapedMask * nearClear * cloudDensityMod * sigma * horizonDamp;
 
@@ -253,7 +291,8 @@ vec4 evalVolumeFogSample(
     vec3 vCol = vColRaw * mist3D.y;
     float roomDamp = 1.0 / (1.0 + fogTravel * 0.025);
     float sigmaVol = vDen * (0.145 + 0.075 * vDen);
-    float vTau = stepLen * vertFeather * vMask * nearClear * mist3D.x * sigmaVol * roomDamp;
+    float shapedVMask = vMask * vMask;
+    float vTau = stepLen * vertFeather * shapedVMask * nearClear * mist3D.x * sigmaVol * roomDamp;
     return vec4(vCol * vTau, vTau);
 }
 
@@ -317,12 +356,14 @@ void main() {
         float tMax = min(tScene, 215.0);
         if (intersectRayAABB(rayDir, boxMinXZ, boxMaxXZ, vec2(unionMinY, unionMaxY), tMin, tMax)) {
             float marchSpan = tMax - tMin;
-            int steps = (marchSpan < 8.0) ? 10 : ((marchSpan < 48.0) ? 18 : 28);
+            int steps = (marchSpan < 48.0)
+                    ? clamp(int(ceil(marchSpan / 0.55)), 12, 56)
+                    : 36;
             float invSteps = 1.0 / float(steps);
             float power = mix(1.0, 1.85, smoothstep(24.0, 160.0, marchSpan));
 
             float prevFrac = 0.0;
-            for (int i = 0; i < 28; i++) {
+            for (int i = 0; i < 56; i++) {
                 if (i >= steps) break;
                 float nextFrac = pow(float(i + 1) * invSteps, power);
                 float fracSpan = nextFrac - prevFrac;
@@ -338,8 +379,9 @@ void main() {
                     vec2 localPosXZ = pRel.xz - MapRelOrigin.xz;
                     vec2 mapUV = localPosXZ * invMapSize;
                     if (mapUV.x > 0.001 && mapUV.x < 0.999 && mapUV.y > 0.001 && mapUV.y < 0.999) {
-                        vec4 geo = textureLod(Sampler2, mapUV, 0.0);
-                        float localMask = sampleWallTightMask(Sampler2, geo.a, localPosXZ, maxTexel);
+                        vec4 rawGeo = textureLod(Sampler2, mapUV, 0.0);
+                        vec4 geo = sampleWallTightGeo(Sampler2, rawGeo, localPosXZ, maxTexel);
+                        float localMask = geo.a;
                         if (localMask > 0.003) {
                             vec4 gColSample = textureLod(Sampler3, mapUV, 0.0);
                             vec4 res = evalGroundFogSample(geo, gColSample, localMask, MapRelOrigin.y,
@@ -354,8 +396,9 @@ void main() {
                     vec2 volPosXZ = pRel.xz - VolRelOrigin.xz;
                     vec2 volUV = volPosXZ * invMapSize;
                     if (volUV.x > 0.001 && volUV.x < 0.999 && volUV.y > 0.001 && volUV.y < 0.999) {
-                        vec4 vGeo = textureLod(Sampler4, volUV, 0.0);
-                        float vMask = sampleWallTightMask(Sampler4, vGeo.a, volPosXZ, maxTexel);
+                        vec4 rawVGeo = textureLod(Sampler4, volUV, 0.0);
+                        vec4 vGeo = sampleWallTightGeo(Sampler4, rawVGeo, volPosXZ, maxTexel);
+                        float vMask = vGeo.a;
                         if (vMask > 0.003) {
                             vec3 vColRaw = textureLod(Sampler5, volUV, 0.0).rgb;
                             vec4 res = evalVolumeFogSample(vGeo, vColRaw, vMask, VolRelOrigin.y,
@@ -379,24 +422,25 @@ void main() {
                 }
             }
 
-            // Downward-only surface-grazing endpoint guard for thin 2.2-block near ground mist:
-            // ONLY activates on downward-sloping rays (rayDir.y < -0.08) piercing a distant floor/lake so
-            // horizontal rays hitting vertical tree trunks/walls NEVER get artificial horizontal bands!
-            float nearDownFactor = smoothstep(-0.08, -0.25, rayDir.y);
-            if (useGround && hitSolidSurface && nearDownFactor > 0.005 && tScene <= 198.0 && transmittance > 0.25 && fogTravel < 2.4) {
+            // Downward-only surface-grazing endpoint guard ONLY for far terrain (> 48 blocks)
+            // where raymarch steps are coarser; near range (< 48 blocks) already uses 0.55-block steps
+            // so walls and hole rims never get artificial bright horizontal bands.
+            float nearDownFactor = smoothstep(-0.12, -0.32, rayDir.y);
+            if (useGround && hitSolidSurface && nearDownFactor > 0.005 && tScene > 48.0 && tScene <= 198.0 && transmittance > 0.25 && fogTravel < 2.4) {
                 vec3 pHit = rayDir * max(0.2, tScene - 0.35);
                 if (pHit.y >= FogYBounds.x && pHit.y <= FogYBounds.y) {
                     vec2 localPosXZ = pHit.xz - MapRelOrigin.xz;
                     vec2 mapUV = localPosXZ * invMapSize;
                     if (mapUV.x > 0.001 && mapUV.x < 0.999 && mapUV.y > 0.001 && mapUV.y < 0.999) {
-                        vec4 geo = textureLod(Sampler2, mapUV, 0.0);
-                        float localMask = sampleWallTightMask(Sampler2, geo.a, localPosXZ, maxTexel);
+                        vec4 rawGeo = textureLod(Sampler2, mapUV, 0.0);
+                        vec4 geo = sampleWallTightGeo(Sampler2, rawGeo, localPosXZ, maxTexel);
+                        float localMask = geo.a;
                         if (localMask > 0.003) {
                             float floorRelY = geo.r + MapRelOrigin.y;
                             float fogH = max(geo.g, 0.45);
                             float hHit = pHit.y - floorRelY;
-                            if (hHit >= -0.45 && hHit < fogH) {
-                                float chordLen = clamp((fogH - max(0.0, hHit)) / max(-rayDir.y, 0.16), 0.4, 12.0);
+                            if (hHit >= -0.25 && hHit < fogH) {
+                                float chordLen = clamp((fogH - max(0.0, hHit)) / max(-rayDir.y, 0.25), 0.4, 4.0);
                                 float missingWeight = smoothstep(2.4, 0.0, fogTravel) * nearDownFactor;
                                 float missingLen = max(0.0, chordLen - fogTravel) * missingWeight;
                                 if (missingLen > 0.1) {

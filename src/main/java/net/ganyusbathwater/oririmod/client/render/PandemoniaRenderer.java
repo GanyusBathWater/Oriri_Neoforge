@@ -71,6 +71,7 @@ public class PandemoniaRenderer extends EntityRenderer<PandemoniaEntity> {
         float time = entity.tickCount + partialTicks;
         boolean ominous = entity.isOminous();
         boolean godsTrial = entity.getMaxHealth() >= 140.0F;
+        int pulseFlash = entity.getPulseFlashTicks();
         BlockRenderDispatcher blockRenderer = Minecraft.getInstance().getBlockRenderer();
         BlockState[] palette = ominous ? OMINOUS_SHELL_BLOCKS : SHELL_BLOCKS;
 
@@ -81,13 +82,16 @@ public class PandemoniaRenderer extends EntityRenderer<PandemoniaEntity> {
             if (state == PandemoniaEntity.STATE_SHIELDED) {
                 renderPillarShell(poseStack, buffer, blockRenderer, palette, packedLight, centerY, -1.5D, 4, layer);
             } else if (state == PandemoniaEntity.STATE_EXPOSED) {
-                renderCrystalCore(poseStack, buffer, time, packedLight, ominous, godsTrial, centerY);
+                renderCrystalCore(poseStack, buffer, time, packedLight, ominous, godsTrial, pulseFlash, centerY);
             }
 
-            // Render structural 4x4 connector segment between floors (in the unreachable upper 5 blocks of each 9-block floor)
+            // Render seamless 4x4 connector between floors (covers the 5 blocks between layers: 4..9, 13..18, 22..27)
             if (layer < PandemoniaEntity.LAYER_COUNT - 1) {
-                double connectorStartY = centerY + 3.0D;
-                renderPillarShell(poseStack, buffer, blockRenderer, palette, packedLight, connectorStartY, 0.0D, 4, layer + 10);
+                double connectorStartY = centerY + 2.5D;
+                renderPillarShell(poseStack, buffer, blockRenderer, palette, packedLight, connectorStartY, 0.0D, 5, layer + 10);
+            } else {
+                // 1-block cap on top of Layer 4
+                renderPillarShell(poseStack, buffer, blockRenderer, palette, packedLight, centerY + 2.5D, 0.0D, 1, 99);
             }
         }
     }
@@ -113,15 +117,16 @@ public class PandemoniaRenderer extends EntityRenderer<PandemoniaEntity> {
     }
 
     private void renderCrystalCore(PoseStack poseStack, MultiBufferSource buffer, float time, int packedLight,
-                                   boolean ominous, boolean godsTrial, double centerY) {
+                                   boolean ominous, boolean godsTrial, int pulseFlash, double centerY) {
         float bob = Mth.sin(time * 0.12F) * 0.18F;
+        float pulseScale = pulseFlash > 0 ? 1.0F + 0.12F * Mth.sin(time * 0.8F) : 1.0F;
         int mainTint = ominous ? 0xFFAA1144 : (godsTrial ? 0xFF3388FF : 0xFF00E5FF);
-        int symbolTint = ominous ? 0xFFFFAA00 : (godsTrial ? 0xFFFFD700 : 0xFFB8FFFF);
+        int symbolTint = pulseFlash > 0 ? 0xFFFFFFFF : (ominous ? 0xFFFFAA00 : (godsTrial ? 0xFFFFD700 : 0xFFB8FFFF));
         float spin = time * 3.2F;
 
         poseStack.pushPose();
         poseStack.translate(0.0D, centerY + bob, 0.0D);
-        poseStack.scale(2.1F, 2.1F, 2.1F);
+        poseStack.scale(2.1F * pulseScale, 2.1F * pulseScale, 2.1F * pulseScale);
         renderCrystalPass(poseStack, buffer.getBuffer(BASE_RENDER_TYPE), spin, packedLight, 0xFFFFFFFF, 1.0F);
         renderCrystalPass(poseStack, buffer.getBuffer(MAIN_RENDER_TYPE), spin, packedLight, mainTint, 1.002F);
         renderCrystalPass(poseStack, buffer.getBuffer(SYMBOLS_RENDER_TYPE), spin, 0xF000F0, symbolTint, 1.006F);

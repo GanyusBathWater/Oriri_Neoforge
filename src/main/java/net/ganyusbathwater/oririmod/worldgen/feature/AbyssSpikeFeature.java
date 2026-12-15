@@ -40,12 +40,14 @@ public class AbyssSpikeFeature extends Feature<AbyssSpikeFeature.AbyssSpikeConfi
                 || state.is(ModBlocks.SCARLET_MOSS.get());
     }
 
+    private static boolean isNaturalCaveRock(BlockState state) {
+        return state.is(net.minecraft.tags.BlockTags.BASE_STONE_OVERWORLD) && !isScarletRock(state);
+    }
+
     private boolean isReplaceableBySpike(BlockState state) {
-        // Allow replacing stone/deepslate so the root of the spike can anchor into the ceiling!
-        return !state.is(Blocks.BEDROCK) && !state.is(net.minecraft.tags.BlockTags.DIRT)
-                && !isScarletRock(state)
-                && !state.is(ModBlocks.HARDENED_MANASHROOM.get())
-                && !state.is(ModBlocks.AETHER_MAGMA_BLOCK.get())
+        // Only replace air, water, or natural cave stone/deepslate (never structures, trees, moss, or fluids)
+        return (state.isAir() || state.is(Blocks.WATER) || isNaturalCaveRock(state))
+                && !state.is(Blocks.BEDROCK)
                 && !state.is(net.ganyusbathwater.oririmod.fluid.ModFluids.AETHER_BLOCK.get());
     }
 
@@ -74,12 +76,21 @@ public class AbyssSpikeFeature extends Feature<AbyssSpikeFeature.AbyssSpikeConfi
             BlockState state = level.getBlockState(mPos);
             BlockState next = level.getBlockState(mPos.relative(config.isCeiling() ? Direction.UP : Direction.DOWN));
 
-            if ((state.isAir() || state.is(Blocks.WATER)) && !next.isAir() && !next.is(Blocks.WATER) && !next.is(Blocks.BEDROCK)
-                && !isScarletRock(next)
-                && !next.is(ModBlocks.HARDENED_MANASHROOM.get()) && !next.is(ModBlocks.AETHER_MAGMA_BLOCK.get())) {
-                origin = mPos.immutable();
-                foundAnchor = true;
-                break;
+            if ((state.isAir() || state.is(Blocks.WATER)) && isNaturalCaveRock(next)) {
+                // Ensure the anchor is a thick natural cave ceiling/floor (at least 3 blocks of solid stone behind it)
+                boolean solidBacking = true;
+                for (int b = 1; b <= 3; b++) {
+                    BlockState back = level.getBlockState(mPos.relative(config.isCeiling() ? Direction.UP : Direction.DOWN, b));
+                    if (!isNaturalCaveRock(back)) {
+                        solidBacking = false;
+                        break;
+                    }
+                }
+                if (solidBacking) {
+                    origin = mPos.immutable();
+                    foundAnchor = true;
+                    break;
+                }
             }
         }
 
@@ -146,6 +157,24 @@ public class AbyssSpikeFeature extends Feature<AbyssSpikeFeature.AbyssSpikeConfi
         int directionModifier = config.isCeiling() ? -1 : 1;
         int boundingRadius = (int) Math.ceil(baseRadius) + 2;
         int ridges = 3 + rng.nextInt(3); // 3 to 5 ridges per spike for organic fluting
+
+        // Pre-check: abort if the spike volume would intersect any structure, tree, or non-natural block
+        for (int i = -5; i < height; i++) {
+            int checkY = origin.getY() + (i * directionModifier);
+            int checkR = (i < 0) ? (int) Math.ceil(baseRadius) : boundingRadius;
+            for (int x = -checkR; x <= checkR; x += Math.max(1, checkR)) {
+                for (int z = -checkR; z <= checkR; z += Math.max(1, checkR)) {
+                    BlockState s = level.getBlockState(new BlockPos(origin.getX() + x, checkY, origin.getZ() + z));
+                    if (!isReplaceableBySpike(s)) {
+                        return false;
+                    }
+                }
+            }
+            BlockState centerS = level.getBlockState(new BlockPos(origin.getX(), checkY, origin.getZ()));
+            if (!isReplaceableBySpike(centerS)) {
+                return false;
+            }
+        }
 
         // 3. Generate the spike (including a 5-block root in the opposite direction)
         for (int i = -5; i < height; i++) {

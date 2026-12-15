@@ -92,7 +92,17 @@ public class PandemoniaEyeEntity extends Mob {
     @Override
     public void tick() {
         super.tick();
-        if (this.level().isClientSide) return;
+        if (this.level().isClientSide) {
+            if (this.tickCount % 6 == 0) {
+                this.level().addParticle(
+                        this.isOminous() ? ParticleTypes.TRIAL_OMEN : ParticleTypes.SOUL_FIRE_FLAME,
+                        this.getX() + (this.random.nextDouble() - 0.5D) * 0.7D,
+                        this.getY() + 0.45D + (this.random.nextDouble() - 0.5D) * 0.7D,
+                        this.getZ() + (this.random.nextDouble() - 0.5D) * 0.7D,
+                        0.0D, 0.02D, 0.0D);
+            }
+            return;
+        }
 
         if (!this.hasAnchor) {
             this.anchorX = this.getX();

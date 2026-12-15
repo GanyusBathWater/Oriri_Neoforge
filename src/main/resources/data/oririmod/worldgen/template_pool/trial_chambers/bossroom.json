@@ -14,7 +14,7 @@
       "weight": 1,
       "element": {
         "element_type": "minecraft:single_pool_element",
-        "location": "oririmod:trial_camber_bossroom_2_0_0",
+        "location": "oririmod:trial_chamber_bossroom_2_0_0",
         "processors": "oririmod:pandemonia_bossroom",
         "projection": "rigid"
       }
