@@ -1,0 +1,15 @@
+{
+  "structures": [
+    { "structure": "oririmod:elderwoods_village", "weight": 1 }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 46,
+    "separation": 18,
+    "salt": 10387319,
+    "exclusion_zone": {
+      "other_set": "oririmod:elderwoods_structures",
+      "chunk_count": 8
+    }
+  }
+}

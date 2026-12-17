@@ -1,5 +1,7 @@
 package net.ganyusbathwater.oririmod.worldgen.feature;
 
+import net.ganyusbathwater.oririmod.worldgen.structure.StructureAvoidanceUtil;
+
 import com.mojang.serialization.Codec;
 import net.ganyusbathwater.oririmod.block.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -26,6 +28,9 @@ public class WarGraveFeature extends Feature<NoneFeatureConfiguration> {
         WorldGenLevel level = context.level();
         BlockPos origin = context.origin();
         RandomSource random = context.random();
+        if (StructureAvoidanceUtil.isNearVillage(level, origin, 6)) {
+            return false;
+        }
 
         int radius = 32;
         int numSwords = 6 + random.nextInt(10); // 6 to 15 swords scattered in the area

@@ -9,6 +9,10 @@
     "type": "minecraft:random_spread",
     "spacing": 26,
     "separation": 19,
-    "salt": 1234567890
+    "salt": 1234567890,
+    "exclusion_zone": {
+      "other_set": "oririmod:elderwoods_villages",
+      "chunk_count": 8
+    }
   }
 }

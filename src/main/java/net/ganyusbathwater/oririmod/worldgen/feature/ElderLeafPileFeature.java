@@ -1,5 +1,7 @@
 package net.ganyusbathwater.oririmod.worldgen.feature;
 
+import net.ganyusbathwater.oririmod.worldgen.structure.StructureAvoidanceUtil;
+
 import com.mojang.serialization.Codec;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.WorldGenLevel;
@@ -19,6 +21,9 @@ public class ElderLeafPileFeature extends Feature<NoneFeatureConfiguration> {
     public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> context) {
         WorldGenLevel level = context.level();
         BlockPos origin = context.origin();
+        if (StructureAvoidanceUtil.isNearVillage(level, origin, 6)) {
+            return false;
+        }
 
         // 1. Base placement condition first (cheap O(1) bailout before scanning surrounding 1,331 blocks)
         if (!level.getBlockState(origin.below()).isSolid() || !level.getBlockState(origin).canBeReplaced()) {

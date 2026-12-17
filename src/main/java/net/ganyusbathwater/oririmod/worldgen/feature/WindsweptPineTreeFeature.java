@@ -37,6 +37,11 @@ public class WindsweptPineTreeFeature extends Feature<NoneFeatureConfiguration> 
 
         boolean forcingGrowth = net.ganyusbathwater.oririmod.block.custom.UpgradedSaplingBlock.IS_FORCING_GROWTH.get();
 
+        if (!(level instanceof ServerLevel) && !forcingGrowth
+                && net.ganyusbathwater.oririmod.worldgen.structure.StructureAvoidanceUtil.isNearVillage(level, origin, 8)) {
+            return false;
+        }
+
         // 1. Ground Validation
         if (!forcingGrowth) {
             BlockPos belowPos = origin.below();

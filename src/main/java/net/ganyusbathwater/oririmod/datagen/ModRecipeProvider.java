@@ -619,6 +619,12 @@ public class ModRecipeProvider extends RecipeProvider implements IConditionBuild
                                 .define('B', ModBlocks.SOL_SANDSTONE)
                                 .unlockedBy("has_sol_sandstone", has(ModBlocks.SOL_SANDSTONE)).save(recipeOutput);
 
+                SimpleCookingRecipeBuilder
+                                .smelting(Ingredient.of(ModBlocks.SOL_SANDSTONE), RecipeCategory.BUILDING_BLOCKS,
+                                                ModBlocks.SMOOTH_SOL_SANDSTONE.get(), 0.1f, 200)
+                                .unlockedBy("has_sol_sandstone", has(ModBlocks.SOL_SANDSTONE))
+                                .save(recipeOutput, "oririmod:smooth_sol_sandstone_from_smelting");
+
                 // Sol Sandstone Bricks
                 ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModBlocks.SOL_SANDSTONE_BRICKS, 4)
                                 .pattern("BB")

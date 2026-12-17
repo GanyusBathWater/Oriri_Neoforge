@@ -304,6 +304,7 @@ public class ModItemGroups {
                         output.accept(ModBlocks.SOL_SANDSTONE);
                         output.accept(ModBlocks.CUT_SOL_SANDSTONE);
                         output.accept(ModBlocks.CHISELED_SOL_SANDSTONE);
+                        output.accept(ModBlocks.SMOOTH_SOL_SANDSTONE);
                         output.accept(ModBlocks.SOL_SANDSTONE_BRICKS);
                         output.accept(ModBlocks.SOL_SANDSTONE_BRICK_STAIRS);
                         output.accept(ModBlocks.SOL_SANDSTONE_BRICK_SLAB);

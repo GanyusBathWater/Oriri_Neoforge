@@ -158,6 +158,7 @@ public class ModBlockLootTableProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.SOL_SANDSTONE.get());
         dropSelf(ModBlocks.CUT_SOL_SANDSTONE.get());
         dropSelf(ModBlocks.CHISELED_SOL_SANDSTONE.get());
+        dropSelf(ModBlocks.SMOOTH_SOL_SANDSTONE.get());
         dropSelf(ModBlocks.SOL_SANDSTONE_BRICKS.get());
         dropSelf(ModBlocks.SOL_SANDSTONE_BRICK_STAIRS.get());
         add(ModBlocks.SOL_SANDSTONE_BRICK_SLAB.get(), block -> createSlabItemTable(ModBlocks.SOL_SANDSTONE_BRICK_SLAB.get()));

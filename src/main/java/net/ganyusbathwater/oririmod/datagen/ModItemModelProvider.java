@@ -193,6 +193,7 @@ public class ModItemModelProvider extends ItemModelProvider {
                 simpleBlockItem(ModBlocks.SOL_SANDSTONE.get());
                 simpleBlockItem(ModBlocks.CUT_SOL_SANDSTONE.get());
                 simpleBlockItem(ModBlocks.CHISELED_SOL_SANDSTONE.get());
+                simpleBlockItem(ModBlocks.SMOOTH_SOL_SANDSTONE.get());
                 simpleBlockItem(ModBlocks.SOL_SANDSTONE_BRICKS.get());
                 simpleBlockItem(ModBlocks.SOL_SANDSTONE_BRICK_STAIRS.get());
                 simpleBlockItem(ModBlocks.SOL_SANDSTONE_BRICK_SLAB.get());

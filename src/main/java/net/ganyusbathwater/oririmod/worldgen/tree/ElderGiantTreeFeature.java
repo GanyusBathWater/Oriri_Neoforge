@@ -229,6 +229,11 @@ public class ElderGiantTreeFeature extends Feature<ElderGiantTreeConfig> {
         BlockPos origin = ctx.origin();
         ElderGiantTreeConfig cfg = ctx.config();
 
+        if (!(level instanceof ServerLevel)
+                && net.ganyusbathwater.oririmod.worldgen.structure.StructureAvoidanceUtil.isNearVillage(level, origin, 12)) {
+            return false;
+        }
+
         // Sample twice and take the maximum to bias towards larger sizes
         int rawHeight = clamp(Math.max(cfg.trunkHeight().sample(rnd), cfg.trunkHeight().sample(rnd)), 8, 96);
         int rawTrunk = clamp(Math.max(cfg.trunkRadius().sample(rnd), cfg.trunkRadius().sample(rnd)), 1, 5);

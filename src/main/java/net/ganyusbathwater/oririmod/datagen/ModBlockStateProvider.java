@@ -488,6 +488,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
                                 models().cubeBottomTop("chiseled_sol_sandstone", modLoc("block/chiseled_sol_sandstone"),
                                                 modLoc("block/sol_sandstone_top"), modLoc("block/sol_sandstone_top")));
 
+                simpleBlockWithItem(ModBlocks.SMOOTH_SOL_SANDSTONE.get(),
+                                models().cubeAll("smooth_sol_sandstone", modLoc("block/sol_sandstone_top")));
+
                 blockWithItem(ModBlocks.SOL_SANDSTONE_BRICKS, 1);
                 stairsBlock(ModBlocks.SOL_SANDSTONE_BRICK_STAIRS.get(), modLoc("block/sol_sandstone_bricks"));
                 slabBlock(ModBlocks.SOL_SANDSTONE_BRICK_SLAB.get(), modLoc("block/sol_sandstone_bricks"), modLoc("block/sol_sandstone_bricks"));

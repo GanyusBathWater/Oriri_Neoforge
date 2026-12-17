@@ -1,5 +1,7 @@
 package net.ganyusbathwater.oririmod.worldgen.feature;
 
+import net.ganyusbathwater.oririmod.worldgen.structure.StructureAvoidanceUtil;
+
 import com.mojang.serialization.Codec;
 import net.ganyusbathwater.oririmod.block.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -29,6 +31,9 @@ public class HighlandsBoulderFeature extends Feature<NoneFeatureConfiguration> {
         WorldGenLevel level = context.level();
         BlockPos origin = context.origin();
         RandomSource random = context.random();
+        if (StructureAvoidanceUtil.isNearVillage(level, origin, 6)) {
+            return false;
+        }
 
         // 1. Valid Ground Check
         BlockPos belowPos = origin.below();

@@ -1,5 +1,7 @@
 package net.ganyusbathwater.oririmod.worldgen.feature;
 
+import net.ganyusbathwater.oririmod.worldgen.structure.StructureAvoidanceUtil;
+
 import com.mojang.serialization.Codec;
 import net.ganyusbathwater.oririmod.block.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -21,6 +23,9 @@ public class ScarletBoulderFeature extends Feature<NoneFeatureConfiguration> {
         WorldGenLevel level = context.level();
         BlockPos pos = context.origin();
         RandomSource random = context.random();
+        if (StructureAvoidanceUtil.isNearVillage(level, pos, 6)) {
+            return false;
+        }
 
         // 1. Valid Ground Check (Avoid Ponds/Caves)
         // Must be on solid Grass Block, Scarlet Stone, or Deepslate

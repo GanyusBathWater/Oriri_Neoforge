@@ -10,6 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.WorldGenRegion;
 import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.world.level.NoiseColumn;
 import net.minecraft.world.level.StructureManager;
@@ -22,10 +23,13 @@ import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.core.Direction;
 import net.minecraft.world.level.chunk.ChunkAccess;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.Beardifier;
+import net.minecraft.world.level.levelgen.DensityFunction;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.levelgen.blending.Blender;
+import net.minecraft.world.level.levelgen.structure.StructureStart;
 
 import java.util.Arrays;
 import java.util.List;
@@ -1397,6 +1401,9 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
             final ElderwoodsBiomeSource ebs = (this.biomeSourceReference instanceof ElderwoodsBiomeSource src) ? src
                     : null;
             final ElderValleyTerrainHelper.ValleyColumnInfo valleySurface = new ElderValleyTerrainHelper.ValleyColumnInfo();
+            final Beardifier beardifier = hasVillageStructureInChunk(structureManager, chunk.getPos())
+                    ? Beardifier.forStructuresInChunk(structureManager, chunk.getPos())
+                    : null;
 
             for (int localX = 0; localX < 16; localX++) {
                 for (int localZ = 0; localZ < 16; localZ++) {
@@ -1432,6 +1439,24 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
                     boolean isOceanCurrent = surfaceBiome.is(THE_SILENT_OCEANS_KEY);
                     boolean isDepthsCurrent = surfaceBiome.is(THE_SILENT_DEPTHS_KEY);
                     boolean isTrenchCurrent = surfaceBiome.is(THE_SUNKEN_TRENCHES_KEY);
+
+                    if (beardifier != null && !isOceanCurrent && !isDepthsCurrent && !isTrenchCurrent
+                            && !(valleySurface.hasValley && valleySurface.inWaterChannel)) {
+                        double b0 = beardifier.compute(new DensityFunction.SinglePointContext(worldX, surfaceY, worldZ));
+                        double b1 = beardifier.compute(new DensityFunction.SinglePointContext(worldX, surfaceY + 1, worldZ));
+                        if (b0 != 0.0 || b1 != 0.0) {
+                            int scanMax = Math.min(MAX_Y - 1, surfaceY + 14);
+                            int scanMin = Math.max(MIN_Y + 6, surfaceY - 14);
+                            for (int sy = scanMax; sy >= scanMin; sy--) {
+                                mutablePos.set(worldX, sy, worldZ);
+                                BlockState st = chunk.getBlockState(mutablePos);
+                                if (!st.isAir() && st.getFluidState().isEmpty()) {
+                                    surfaceY = sy;
+                                    break;
+                                }
+                            }
+                        }
+                    }
 
                     BlockState topState;
                     BlockState subState;
@@ -2240,6 +2265,9 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
             ElderwoodsCaveAquifer caveAquifer = createCaveAquifer(syncedSeed, chunk.getPos());
             ElderwoodsCaveAquifer.MutablePointContext aquiferPoint = new ElderwoodsCaveAquifer.MutablePointContext();
             ElderwoodsBiomeSource ebs = (this.biomeSourceReference instanceof ElderwoodsBiomeSource src) ? src : null;
+            Beardifier beardifier = hasVillageStructureInChunk(structureManager, chunk.getPos())
+                    ? Beardifier.forStructuresInChunk(structureManager, chunk.getPos())
+                    : null;
 
             int[] colMinAirY = new int[256];
             int[] colMaxAirY = new int[256];
@@ -2646,6 +2674,29 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
 
                         chunk.setBlockState(pos, y < 0 ? deepslateState : stoneState, false);
                     }
+
+                    if (beardifier != null && !isOceanColumn && !isDepthsOrTrench
+                            && !(fillValley.hasValley && fillValley.inWaterChannel)) {
+                        int minBeardY = Math.max(MIN_Y + 6, surfaceY - 14);
+                        int maxBeardY = Math.min(MAX_Y - 1, surfaceY + 14);
+                        BlockState fillStone = (isScarletColumn && SCARLET_STONE != null) ? SCARLET_STONE : STONE;
+                        for (int by = minBeardY; by <= maxBeardY; by++) {
+                            double beard = beardifier.compute(new DensityFunction.SinglePointContext(worldX, by, worldZ));
+                            if (Math.abs(beard) <= 0.125) continue;
+                            double baseDensity = (surfaceY + 0.5 - by) * 0.25;
+                            boolean shouldBeSolid = (baseDensity + beard) > 0.0;
+                            pos.set(worldX, by, worldZ);
+                            if (shouldBeSolid && by > surfaceY) {
+                                if (chunk.getBlockState(pos).isAir()) {
+                                    chunk.setBlockState(pos, fillStone, false);
+                                }
+                            } else if (!shouldBeSolid && by <= surfaceY) {
+                                if (!chunk.getBlockState(pos).isAir()) {
+                                    chunk.setBlockState(pos, AIR, false);
+                                }
+                            }
+                        }
+                    }
                 }
             }
             smoothCaveUndersides(chunk, colMinAirY, colMaxAirY);
@@ -2861,10 +2912,24 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
         return true;
     }
 
+    private static boolean hasVillageStructureInChunk(StructureManager structureManager, ChunkPos chunkPos) {
+        for (StructureStart start : structureManager.startsForStructure(
+                chunkPos, s -> s instanceof net.ganyusbathwater.oririmod.worldgen.structure.ElderwoodsVillageStructure)) {
+            if (start.isValid()) {
+                return true;
+            }
+        }
+        return false;
+    }
+
     @Override
     public int getBaseHeight(int x, int z, Heightmap.Types types, LevelHeightAccessor level, RandomState random) {
         initSeedFromRandomState(random);
-        return getSurfaceHeight(x, z);
+        int surfaceY = getSurfaceHeight(x, z);
+        if (types == Heightmap.Types.WORLD_SURFACE_WG || types == Heightmap.Types.WORLD_SURFACE) {
+            return Math.max(surfaceY, BASE_HEIGHT);
+        }
+        return surfaceY;
     }
 
     @Override

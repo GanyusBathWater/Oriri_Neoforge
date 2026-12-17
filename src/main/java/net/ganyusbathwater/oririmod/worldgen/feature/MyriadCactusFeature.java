@@ -1,5 +1,7 @@
 package net.ganyusbathwater.oririmod.worldgen.feature;
 
+import net.ganyusbathwater.oririmod.worldgen.structure.StructureAvoidanceUtil;
+
 import com.mojang.serialization.Codec;
 import net.ganyusbathwater.oririmod.block.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -26,6 +28,9 @@ public class MyriadCactusFeature extends Feature<NoneFeatureConfiguration> {
         WorldGenLevel level = context.level();
         BlockPos origin = context.origin();
         RandomSource random = context.random();
+        if (StructureAvoidanceUtil.isNearVillage(level, origin, 6)) {
+            return false;
+        }
 
         // Must spawn on Sol Sand
         if (!level.getBlockState(origin.below()).is(ModBlocks.SOL_SAND.get())) {

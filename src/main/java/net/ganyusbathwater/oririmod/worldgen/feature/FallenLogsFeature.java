@@ -1,5 +1,7 @@
 package net.ganyusbathwater.oririmod.worldgen.feature;
 
+import net.ganyusbathwater.oririmod.worldgen.structure.StructureAvoidanceUtil;
+
 import com.mojang.serialization.Codec;
 import net.ganyusbathwater.oririmod.block.ModBlocks;
 import net.minecraft.core.BlockPos;
@@ -27,6 +29,9 @@ public class FallenLogsFeature extends Feature<BlockStateConfiguration> {
         WorldGenLevel level = context.level();
         BlockPos origin = context.origin();
         RandomSource random = context.random();
+        if (StructureAvoidanceUtil.isNearVillage(level, origin, 6)) {
+            return false;
+        }
         BlockStateConfiguration config = context.config();
 
         ChunkPos centerChunk = (level instanceof net.minecraft.server.level.WorldGenRegion wgr)

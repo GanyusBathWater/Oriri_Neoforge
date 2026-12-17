@@ -376,6 +376,9 @@ public class ModBlocks {
         public static final DeferredBlock<Block> CHISELED_SOL_SANDSTONE = registerBlock("chiseled_sol_sandstone",
                         () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.CHISELED_SANDSTONE)));
 
+        public static final DeferredBlock<Block> SMOOTH_SOL_SANDSTONE = registerBlock("smooth_sol_sandstone",
+                        () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.SMOOTH_SANDSTONE)));
+
         public static final DeferredBlock<Block> SOL_SANDSTONE_BRICKS = registerBlock("sol_sandstone_bricks",
                         () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.STONE_BRICKS)));
 

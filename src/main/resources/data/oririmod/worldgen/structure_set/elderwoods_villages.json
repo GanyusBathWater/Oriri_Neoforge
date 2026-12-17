@@ -1,0 +1,14 @@
+{
+  "structures": [
+    { "structure": "oririmod:golden_savanna_village", "weight": 1 },
+    { "structure": "oririmod:golden_desert_village", "weight": 1 },
+    { "structure": "oririmod:elder_highlands_village", "weight": 1 },
+    { "structure": "oririmod:scarlet_ruins_village", "weight": 1 }
+  ],
+  "placement": {
+    "type": "minecraft:random_spread",
+    "spacing": 34,
+    "separation": 10,
+    "salt": 10387312
+  }
+}

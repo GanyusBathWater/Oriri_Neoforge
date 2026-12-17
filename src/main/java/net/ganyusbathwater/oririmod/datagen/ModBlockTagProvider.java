@@ -419,6 +419,7 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.SOL_SANDSTONE.get())
                                 .add(ModBlocks.CUT_SOL_SANDSTONE.get())
                                 .add(ModBlocks.CHISELED_SOL_SANDSTONE.get())
+                                .add(ModBlocks.SMOOTH_SOL_SANDSTONE.get())
                                 .add(ModBlocks.SOL_SANDSTONE_BRICKS.get())
                                 .add(ModBlocks.SOL_SANDSTONE_BRICK_STAIRS.get())
                                 .add(ModBlocks.SOL_SANDSTONE_BRICK_SLAB.get())
