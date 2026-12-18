@@ -23,6 +23,16 @@ public class OririClientConfig {
         SHOW_BOTH
     }
 
+    /**
+     * Render quality for the Singularity black hole (both Sky Mode and Entity Mode).
+     */
+    public enum SingularityQuality {
+        /** Full adaptive-step Schwarzschild geodesic raymarch at native resolution (1024x768 sky bake). */
+        HIGH,
+        /** Lightweight zero-loop Beloborodov analytic approximation at half resolution (512x384 sky bake) for weaker PCs. */
+        LOW
+    }
+
     static {
         ModConfigSpec.Builder b = new ModConfigSpec.Builder();
         CLIENT = new Client(b);
@@ -35,6 +45,7 @@ public class OririClientConfig {
         public final ModConfigSpec.DoubleValue groundHazeDensity;
         public final ModConfigSpec.IntValue groundHazeRadius;
         public final ModConfigSpec.EnumValue<CosmeticHelmetMode> cosmeticHelmetMode;
+        public final ModConfigSpec.EnumValue<SingularityQuality> singularityQuality;
 
         Client(ModConfigSpec.Builder b) {
             b.comment("Client UI & Inventory styling options").push("ui");
@@ -64,6 +75,14 @@ public class OririClientConfig {
                             "  SHOW_BOTH          - Render both the helmet and the cosmetic ears/headfins.")
                     .defineEnum("cosmeticHelmetMode", CosmeticHelmetMode.HIDE_HELMET);
             b.pop();
+
+            b.comment("Singularity Black Hole rendering quality options").push("singularity");
+            singularityQuality = b
+                    .comment("Rendering quality for the Singularity black hole (Sky Mode & Entity Mode):",
+                            "  HIGH - Adaptive Schwarzschild geodesic raymarch at full resolution (best visuals).",
+                            "  LOW  - Lightweight zero-loop Beloborodov analytic approximation at half resolution (best FPS on weaker GPUs).")
+                    .defineEnum("singularityQuality", SingularityQuality.HIGH);
+            b.pop();
         }
     }
 
@@ -85,5 +104,13 @@ public class OririClientConfig {
 
     public static CosmeticHelmetMode getCosmeticHelmetMode() {
         return SPEC.isLoaded() ? CLIENT.cosmeticHelmetMode.get() : CosmeticHelmetMode.HIDE_HELMET;
+    }
+
+    public static SingularityQuality getSingularityQuality() {
+        return SPEC.isLoaded() ? CLIENT.singularityQuality.get() : SingularityQuality.HIGH;
+    }
+
+    public static boolean isSingularityHighQuality() {
+        return getSingularityQuality() == SingularityQuality.HIGH;
     }
 }

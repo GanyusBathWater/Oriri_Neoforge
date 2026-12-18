@@ -21,9 +21,11 @@ public class ModDamageTypeTagsProvider extends DamageTypeTagsProvider {
     @Override
     protected void addTags(HolderLookup.Provider provider) {
         this.tag(DamageTypeTags.BYPASSES_ARMOR)
-                .add(ModDamageTypes.TRUE_DAMAGE);
+                .add(ModDamageTypes.TRUE_DAMAGE)
+                .add(ModDamageTypes.SINGULARITY);
 
         this.tag(DamageTypeTags.BYPASSES_ENCHANTMENTS)
-                .add(ModDamageTypes.TRUE_DAMAGE);
+                .add(ModDamageTypes.TRUE_DAMAGE)
+                .add(ModDamageTypes.SINGULARITY);
     }
 }

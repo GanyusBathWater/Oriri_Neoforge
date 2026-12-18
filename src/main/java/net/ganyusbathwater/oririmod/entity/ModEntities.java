@@ -354,6 +354,12 @@ public final class ModEntities {
                                                         .sized(1.0F, 1.0F).clientTrackingRange(192).updateInterval(1)
                                                         .build(ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "black_hole").toString()));
 
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.SingularityEntity>> SINGULARITY = ENTITIES
+                        .register("singularity",
+                                        () -> EntityType.Builder.<net.ganyusbathwater.oririmod.entity.custom.SingularityEntity>of(net.ganyusbathwater.oririmod.entity.custom.SingularityEntity::new, MobCategory.MISC)
+                                                        .sized(0.5F, 0.5F).fireImmune().clientTrackingRange(256).updateInterval(1)
+                                                        .build(ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "singularity").toString()));
+
         public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.DeviartrasEntity>> DEVIARTRAS = ENTITIES
                         .register("deviartras",
                                         () -> EntityType.Builder

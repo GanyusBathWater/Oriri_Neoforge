@@ -70,6 +70,10 @@ public final class NetworkHandler {
             "open_wish_screen");
     public static final ResourceLocation SELECT_WISH_ATTRIBUTE = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID,
             "select_wish_attribute");
+    public static final ResourceLocation SPAWN_SINGULARITY = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID,
+            "spawn_singularity");
+    public static final ResourceLocation CLEAR_SINGULARITY = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID,
+            "clear_singularity");
 
     private NetworkHandler() {
     }
@@ -205,6 +209,40 @@ public final class NetworkHandler {
                                 payload.chosenAttributeId(),
                                 payload.offhand()
                         );
+                    }
+                }));
+
+        // Singularity Black Hole debug spawn (creative/OP only)
+        registrar.playToServer(
+                net.ganyusbathwater.oririmod.network.packet.SpawnSingularityPayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.SpawnSingularityPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer sp && (sp.isCreative() || sp.hasPermissions(2))) {
+                        net.minecraft.world.phys.Vec3 eye = sp.getEyePosition();
+                        net.minecraft.world.phys.Vec3 look = sp.getLookAngle();
+                        net.minecraft.world.phys.Vec3 spawnPos = eye.add(look.scale(10.0)).add(0.0, 0.5, 0.0);
+                        net.ganyusbathwater.oririmod.entity.custom.SingularityEntity singularity =
+                                new net.ganyusbathwater.oririmod.entity.custom.SingularityEntity(
+                                        sp.serverLevel(), spawnPos.x, spawnPos.y, spawnPos.z);
+                        singularity.setFullLensing(payload.fullLensing());
+                        singularity.setColors(payload.ringColor(), payload.innerColor(), payload.outerColor());
+                        sp.serverLevel().addFreshEntity(singularity);
+                    }
+                }));
+
+        // Singularity Black Hole debug clear (creative/OP only)
+        registrar.playToServer(
+                net.ganyusbathwater.oririmod.network.packet.ClearSingularityPayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.ClearSingularityPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer sp && (sp.isCreative() || sp.hasPermissions(2))) {
+                        var entities = sp.serverLevel().getEntities(
+                                net.ganyusbathwater.oririmod.entity.ModEntities.SINGULARITY.get(),
+                                e -> true
+                        );
+                        for (var e : entities) {
+                            e.discard();
+                        }
                     }
                 }));
 

@@ -90,6 +90,8 @@ public class ModEntityClient {
 
                 event.registerEntityRenderer(ModEntities.BLACK_HOLE.get(),
                                 net.ganyusbathwater.oririmod.client.render.BlackHoleRenderer::new);
+                event.registerEntityRenderer(ModEntities.SINGULARITY.get(),
+                                net.minecraft.client.renderer.entity.NoopRenderer::new);
                 event.registerEntityRenderer(ModEntities.GIANT_SWORD.get(),
                                 net.ganyusbathwater.oririmod.client.render.GiantSwordRenderer::new);
                 event.registerEntityRenderer(ModEntities.GIANT_SWORD_SLICE.get(),

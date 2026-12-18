@@ -171,6 +171,21 @@ public class OririClient {
         } catch (java.io.IOException e) {
             OririMod.LOGGER.error("[OririMod] Failed to register ground_haze shader: {}", e.getMessage());
         }
+        try {
+            event.registerShader(
+                    new ShaderInstance(
+                            event.getResourceProvider(),
+                            net.ganyusbathwater.oririmod.client.render.singularity.SingularityShaderHolder.SINGULARITY_SHADER_LOC,
+                            DefaultVertexFormat.POSITION
+                    ),
+                    shader -> {
+                        net.ganyusbathwater.oririmod.client.render.singularity.SingularityShaderHolder.onShaderRegistered(shader);
+                        net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityRenderer.invalidateBake();
+                    }
+            );
+        } catch (java.io.IOException e) {
+            OririMod.LOGGER.error("[OririMod] Failed to register singularity shader: {}", e.getMessage());
+        }
     }
 
     @SubscribeEvent
@@ -415,18 +430,20 @@ public class OririClient {
     @SubscribeEvent
     public static void onRenderLevelAfterSky(RenderLevelStageEvent event) {
         if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_SKY) return;
-        if (!net.ganyusbathwater.oririmod.client.skybox.LunarSkyboxState.isEnabled()) return;
 
-        // Only use this path when Oculus (Iris for NeoForge) is loaded.
-        // Without Oculus, the Mixin path is authoritative and sufficient.
-        if (!net.neoforged.fml.ModList.get().isLoaded("oculus")) return;
+        boolean shaderPackActive = net.ganyusbathwater.oririmod.util.ShaderDetector.isShaderActive();
+        boolean oculusLoaded = net.neoforged.fml.ModList.get().isLoaded("oculus");
 
         com.mojang.blaze3d.vertex.PoseStack poseStack = event.getPoseStack();
         org.joml.Matrix4f projMatrix = event.getProjectionMatrix();
+        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
 
-        net.ganyusbathwater.oririmod.client.skybox.LunarSkyboxRenderer.render(
-            poseStack, projMatrix, event.getPartialTick().getGameTimeDeltaPartialTick(true)
-        );
+        if (net.ganyusbathwater.oririmod.client.skybox.LunarSkyboxState.isEnabled()
+                && (oculusLoaded || shaderPackActive)) {
+            net.ganyusbathwater.oririmod.client.skybox.LunarSkyboxRenderer.render(
+                    poseStack, projMatrix, partialTick
+            );
+        }
     }
 
     @SubscribeEvent

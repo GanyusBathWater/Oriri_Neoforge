@@ -15,6 +15,9 @@ public class ModDamageTypes {
     public static final ResourceKey<DamageType> TRUE_DAMAGE = ResourceKey.create(
             Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "true_damage"));
 
+    public static final ResourceKey<DamageType> SINGULARITY = ResourceKey.create(
+            Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "singularity"));
+
     public static final ResourceKey<DamageType> ELEMENT_FIRE = ResourceKey.create(
             Registries.DAMAGE_TYPE, ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "element_fire"));
     public static final ResourceKey<DamageType> ELEMENT_WATER = ResourceKey.create(
@@ -33,6 +36,13 @@ public class ModDamageTypes {
                 level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(TRUE_DAMAGE), attacker);
     }
 
+    public static DamageSource getSingularityDamage(Level level, Entity attacker) {
+        var reg = level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE);
+        return reg.getHolder(SINGULARITY)
+                .map(holder -> new DamageSource(holder, attacker))
+                .orElseGet(() -> level.damageSources().fellOutOfWorld());
+    }
+
     public static DamageSource getElementalDamage(Level level, Entity attacker, ResourceKey<DamageType> type) {
         return new DamageSource(level.registryAccess().registryOrThrow(Registries.DAMAGE_TYPE).getHolderOrThrow(type),
                 attacker);
@@ -40,6 +50,7 @@ public class ModDamageTypes {
 
     public static void bootstrap(BootstrapContext<DamageType> context) {
         context.register(TRUE_DAMAGE, new DamageType("true_damage", 0.1F));
+        context.register(SINGULARITY, new DamageType("singularity", 0.1F));
         context.register(ELEMENT_FIRE, new DamageType("element_fire", 0.1F));
         context.register(ELEMENT_WATER, new DamageType("element_water", 0.1F));
         context.register(ELEMENT_NATURE, new DamageType("element_nature", 0.1F));

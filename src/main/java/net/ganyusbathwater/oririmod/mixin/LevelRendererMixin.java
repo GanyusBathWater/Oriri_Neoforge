@@ -135,6 +135,13 @@ public abstract class LevelRendererMixin {
 
         LunarSkyboxRenderer.render(poseStack, projectionMatrix, partialTick);
 
+        if (!net.ganyusbathwater.oririmod.util.ShaderDetector.isShaderActive()
+                && net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.isEnabled()) {
+            net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityRenderer.renderInSky(
+                    poseStack, projectionMatrix, partialTick
+            );
+        }
+
         // Cancel the entire vanilla renderSky — sun, moon, stars, sky dome, all gone.
         ci.cancel();
     }
@@ -163,6 +170,16 @@ public abstract class LevelRendererMixin {
             poseStack.last().pose().set(modelViewMatrix);
             TornadoSkyboxRenderer.render(poseStack, projectionMatrix, partialTick,
                     ClientDisasterState.getTransitionProgress());
+        }
+
+        if (!LunarSkyboxState.isEnabled()
+                && !net.ganyusbathwater.oririmod.util.ShaderDetector.isShaderActive()
+                && net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.isEnabled()) {
+            PoseStack poseStack = new PoseStack();
+            poseStack.last().pose().set(modelViewMatrix);
+            net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityRenderer.renderInSky(
+                    poseStack, projectionMatrix, partialTick
+            );
         }
     }
 
