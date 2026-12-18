@@ -33,6 +33,7 @@ public abstract class GameRendererMixin {
     )
     private void oriri_renderPostWorldHaze(DeltaTracker deltaTracker, CallbackInfo ci) {
         net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityRenderer.renderPostWorld(deltaTracker);
+        net.ganyusbathwater.oririmod.client.render.singularity.WhiteHoleBarrageRenderer.renderPostWorld(deltaTracker);
         net.ganyusbathwater.oririmod.client.render.singularity.SingularityEntityRendererPass.capturePostWorldDepth();
         GroundHazeRenderer.renderPostWorld(deltaTracker);
     }

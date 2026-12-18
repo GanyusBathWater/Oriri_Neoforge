@@ -74,6 +74,12 @@ public final class NetworkHandler {
             "spawn_singularity");
     public static final ResourceLocation CLEAR_SINGULARITY = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID,
             "clear_singularity");
+    public static final ResourceLocation VISUAL_DEBUG_ACTION = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID,
+            "visual_debug_action");
+    public static final ResourceLocation SYNC_VISUAL_DEBUG = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID,
+            "sync_visual_debug");
+    public static final ResourceLocation WHITE_HOLE_BARRAGE = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID,
+            "white_hole_barrage");
 
     private NetworkHandler() {
     }
@@ -212,7 +218,7 @@ public final class NetworkHandler {
                     }
                 }));
 
-        // Singularity Black Hole debug spawn (creative/OP only)
+        // Singularity Black Hole / White Hole debug spawn (creative/OP only)
         registrar.playToServer(
                 net.ganyusbathwater.oririmod.network.packet.SpawnSingularityPayload.TYPE,
                 net.ganyusbathwater.oririmod.network.packet.SpawnSingularityPayload.STREAM_CODEC,
@@ -226,6 +232,11 @@ public final class NetworkHandler {
                                         sp.serverLevel(), spawnPos.x, spawnPos.y, spawnPos.z);
                         singularity.setFullLensing(payload.fullLensing());
                         singularity.setColors(payload.ringColor(), payload.innerColor(), payload.outerColor());
+                        boolean allowDestruction = net.ganyusbathwater.oririmod.events.world.VisualDebugServerState.isBlockDestructionEnabled();
+                        singularity.setBlockDestructionEnabled(allowDestruction);
+                        if (payload.spawnAsWhiteHole()) {
+                            singularity.initAsWhiteHole(7.5f, allowDestruction);
+                        }
                         sp.serverLevel().addFreshEntity(singularity);
                     }
                 }));
@@ -245,6 +256,34 @@ public final class NetworkHandler {
                         }
                     }
                 }));
+
+        // Global Visual Debug Menu: client -> server action (creative/OP only)
+        registrar.playToServer(
+                net.ganyusbathwater.oririmod.network.packet.VisualDebugActionPayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.VisualDebugActionPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer sp) {
+                        net.ganyusbathwater.oririmod.events.world.VisualDebugServerState.handleAction(
+                                sp, payload.actionId(), payload.param()
+                        );
+                    }
+                }));
+
+        // Global Visual Debug Menu: server -> all clients state sync & FX triggers
+        registrar.playToClient(
+                net.ganyusbathwater.oririmod.network.packet.SyncVisualDebugPayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.SyncVisualDebugPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() ->
+                        net.ganyusbathwater.oririmod.client.render.VisualDebugClientSync.applySync(payload)
+                ));
+
+        // Skybox White Hole Rain Boss Attack: far-sky streaks, impact flashes & state sync
+        registrar.playToClient(
+                net.ganyusbathwater.oririmod.network.packet.WhiteHoleBarragePayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.WhiteHoleBarragePayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() ->
+                        net.ganyusbathwater.oririmod.client.render.singularity.WhiteHoleBarrageRenderer.handlePayload(payload)
+                ));
 
         registrar.playToServer(
                 SelectBossAttackPayload.TYPE,

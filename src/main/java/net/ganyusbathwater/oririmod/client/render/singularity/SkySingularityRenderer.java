@@ -141,11 +141,10 @@ public final class SkySingularityRenderer {
         ShaderInstance shader = SingularityShaderHolder.getShader();
         if (shader == null) return;
 
-        if (LunarSkyboxState.isEnabled()) {
-            renderBakedPatch(shader, poseStack, projectionMatrix, partialTick);
-        } else {
-            renderDirectSkyPass(shader, poseStack.last().pose(), projectionMatrix, partialTick, false, false);
-        }
+        // Always bend the LIVE native-resolution sky (Lunar Skybox or Vanilla sky) directly on screen,
+        // using the 512px SkyAtlas strictly as off-screen fallback so twinkling stars & rotating Earth stay crisp!
+        boolean lunarOn = LunarSkyboxState.isEnabled();
+        renderDirectSkyPass(shader, poseStack.last().pose(), projectionMatrix, partialTick, false, lunarOn);
     }
 
     /**
@@ -198,6 +197,7 @@ public final class SkySingularityRenderer {
 
         long now = System.nanoTime();
         boolean stateChanged = SkySingularityState.consumeDirty()
+                || SkySingularityState.isTransitioning()
                 || !lastBakeWasLunar
                 || (highQuality != lastBakeWasHigh);
 
@@ -302,11 +302,14 @@ public final class SkySingularityRenderer {
                     1.0f,
                     SkySingularityState.isFullLensing() ? 1.0f : 0.0f
             );
+            float timeSec = SingularityShaderHolder.getTimeSeconds();
+            var morph = SkySingularityState.sampleTransition(timeSec);
+
             SingularityShaderHolder.setVec4(shader, "DiskParams",
                     SkySingularityState.getDiskInnerRs(),
                     SkySingularityState.getDiskOuterRs(),
                     SkySingularityState.getLocalDistortRadiusRs(),
-                    SingularityShaderHolder.getTimeSeconds()
+                    timeSec
             );
             SingularityShaderHolder.setVec4(shader, "FxParams",
                     SkySingularityState.isGapProbeEnabled() ? 1.0f : 0.0f,
@@ -325,6 +328,12 @@ public final class SkySingularityRenderer {
                     0.0f,
                     0.0f,
                     0.0f
+            );
+            SingularityShaderHolder.setVec4(shader, "MorphParams",
+                    morph.holeMorph(),
+                    morph.collapseScale(),
+                    morph.shockwaveRadius(),
+                    morph.flashBoost()
             );
 
             uploadColorsAndSkyGradient(shader, partialTick, true);
@@ -395,11 +404,14 @@ public final class SkySingularityRenderer {
                 useLunarAtlas ? 1.0f : 0.0f,
                 SkySingularityState.isFullLensing() ? 1.0f : 0.0f
         );
+        float timeSec = SingularityShaderHolder.getTimeSeconds();
+        var morph = SkySingularityState.sampleTransition(timeSec);
+
         SingularityShaderHolder.setVec4(shader, "DiskParams",
                 SkySingularityState.getDiskInnerRs(),
                 SkySingularityState.getDiskOuterRs(),
                 SkySingularityState.getLocalDistortRadiusRs(),
-                SingularityShaderHolder.getTimeSeconds()
+                timeSec
         );
         SingularityShaderHolder.setVec4(shader, "FxParams",
                 SkySingularityState.isGapProbeEnabled() ? 1.0f : 0.0f,
@@ -418,6 +430,12 @@ public final class SkySingularityRenderer {
                 hasDhDepth ? 1.0f : 0.0f,
                 0.0f,
                 0.0f
+        );
+        SingularityShaderHolder.setVec4(shader, "MorphParams",
+                morph.holeMorph(),
+                morph.collapseScale(),
+                morph.shockwaveRadius(),
+                morph.flashBoost()
         );
 
         uploadColorsAndSkyGradient(shader, partialTick, useLunarAtlas);

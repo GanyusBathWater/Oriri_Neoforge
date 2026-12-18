@@ -22,6 +22,9 @@ uniform vec4 FxParams;
 uniform vec4 PatchParams;
 // SkyParams:   x=angularScale (0.5 = 2x visual size), y=hasDhDepth (1=yes, 0=no), z/w=reserved
 uniform vec4 SkyParams;
+// MorphParams: x=holeMorph (0=black hole, 1=white hole), y=collapseScale (1=normal, 0.08=pinch),
+//              z=shockwaveRadius (r_s units, 0=off), w=flashBoost (0..1 tension/bounce glow)
+uniform vec4 MorphParams;
 
 uniform vec3 RingColor;
 uniform vec3 InnerColor;
@@ -117,8 +120,8 @@ vec3 sampleSkyAtlas(vec3 d) {
         }
     }
 
-    // Half-texel inset prevents bleeding between adjacent faces in 256px tiles
-    const float pad = 0.5 / 256.0;
+    // Half-texel inset prevents bleeding between adjacent faces in 512px tiles
+    const float pad = 0.5 / 512.0;
     u = clamp(u, pad, 1.0 - pad);
     v = clamp(v, pad, 1.0 - pad);
 
@@ -145,9 +148,10 @@ vec3 reconstructViewPos(vec2 uv, float depthVal) {
 // -----------------------------------------------------------------------------
 // Stylized, azimuthally even, gap-free accretion disk shading
 // Returns vec4(emissiveRGB, opacity)
+// `crossingOrder` = 0 for primary disk hit, >= 1 for tightly lensed secondary hits
 // -----------------------------------------------------------------------------
-vec4 shadeDisk(vec2 xz, float r, float rInner, float rOuter, float timeSec, bool highQuality) {
-    if (r < 1.01 || r > rOuter) {
+vec4 shadeDisk(vec2 xz, float r, float rInner, float rOuter, float timeSec, bool highQuality, int crossingOrder, float holeMorph) {
+    if (r < 1.02 || r > rOuter) {
         return vec4(0.0);
     }
 
@@ -155,53 +159,61 @@ vec4 shadeDisk(vec2 xz, float r, float rInner, float rOuter, float timeSec, bool
     float tOuter = clamp((r - rInner) / max(rOuter - rInner, 0.001), 0.0, 1.0);
     float angle = atan(xz.y, xz.x);
 
-    // Differential Kepler-like orbital swirl (smooth, seamless around 2*PI using cos/sin wrap)
+    // Differential orbital swirl: smoothly crossfade inward black-hole swirl -> outward white-hole stream
     float omega = 1.45 / pow(max(r * 0.45, 0.6), 1.15);
-    float twist = angle - timeSec * omega + 3.8 * log(max(r, 1.01));
+    float twistIn  = angle - timeSec * omega + 3.8 * log(max(r, 1.02));
+    float twistOut = angle + timeSec * omega * 1.15 - 3.2 * log(max(r, 1.02));
 
-    // Seamless periodic polar coordinates for FBM (no seam at angle = +-PI!)
-    vec2 ringCoord1 = vec2(cos(twist), sin(twist)) * (1.2 + 0.35 * r) + vec2(r * 1.45, -timeSec * 0.18);
-    vec2 ringCoord2 = vec2(cos(twist * 2.0), sin(twist * 2.0)) * (0.9 + 0.25 * r) + vec2(r * 2.6, timeSec * 0.12);
+    vec2 ringCoordIn  = vec2(cos(twistIn),  sin(twistIn))  * (1.2 + 0.35 * r) + vec2(r * 1.45, -timeSec * 0.18);
+    vec2 ringCoordOut = vec2(cos(twistOut), sin(twistOut)) * (1.2 + 0.35 * r) + vec2(r * 1.45,  timeSec * 0.32);
 
-    float n1 = fbmDisk(ringCoord1, highQuality);
+    float nIn  = fbmDisk(ringCoordIn, highQuality);
+    float nOut = (holeMorph > 0.01) ? fbmDisk(ringCoordOut, highQuality) : nIn;
+    float n1 = mix(nIn, nOut, holeMorph);
+
+    vec2 ringCoord2 = vec2(cos(twistIn * 2.0), sin(twistIn * 2.0)) * (0.9 + 0.25 * r) + vec2(r * 2.6, timeSec * 0.12);
     float n2 = highQuality ? valueNoise(ringCoord2) : n1;
 
-    // Concentric luminous plasma lanes
-    float lanes = 0.55 + 0.45 * sin(r * 4.8 - timeSec * 1.4 + n1 * 3.2);
-    float swirl = mix(0.62, 1.38, clamp(0.65 * n1 + 0.35 * n2, 0.0, 1.0));
-    float textureFactor = mix(0.75, 1.25, lanes) * swirl;
+    // Anti-alias high-frequency swirl/lanes on tightly lensed inner/secondary orbits to prevent stipple moire
+    float detailFilter = smoothstep(1.35, rInner * 1.25, r) * (crossingOrder == 0 ? 1.0 : 0.32);
+
+    // Concentric luminous plasma lanes (inward wave for black hole, outward wave for white hole)
+    float lanesIn  = 0.55 + 0.45 * sin(r * 4.8 - timeSec * 1.4 + n1 * 3.2);
+    float lanesOut = 0.55 + 0.45 * sin(r * 4.8 + timeSec * 2.2 - n1 * 3.0);
+    float rawLanes = mix(lanesIn, lanesOut, holeMorph);
+    float lanes = mix(0.85, rawLanes, detailFilter);
+    float rawSwirl = mix(0.62, 1.38, clamp(0.65 * n1 + 0.35 * n2, 0.0, 1.0));
+    float swirl = mix(1.02, rawSwirl, detailFilter);
+    float textureFactor = mix(0.78, 1.24, lanes) * swirl;
 
     // Smooth radial temperature palette: RingColor (innermost) -> InnerColor -> OuterColor
     vec3 col;
     if (r < rInner) {
-        // Plunging plasma region between horizon (1.01) and ISCO (rInner):
-        // Continuously bridges shadow rim -> photon ring -> hot inner disk with ZERO gap!
-        float p = clamp((r - 1.01) / max(rInner - 1.01, 0.001), 0.0, 1.0);
-        col = mix(RingColor * 1.55, InnerColor * 1.35, smoothstep(0.0, 0.85, p));
-        // Gentle darkening right at the event horizon edge so the shadow silhouette is razor-clean
-        float horizonRamp = smoothstep(1.01, 1.38, r);
-        col *= mix(0.35, 1.15, horizonRamp);
+        float p = clamp((r - 1.02) / max(rInner - 1.02, 0.001), 0.0, 1.0);
+        col = mix(RingColor * 1.45, InnerColor * 1.32, smoothstep(0.0, 0.85, p));
+        // Black hole darkens smoothly toward horizon; white hole stays luminous right up to its blazing core
+        float horizonRamp = smoothstep(1.06, 1.72, r);
+        col *= mix(mix(0.0, 1.15, horizonRamp), mix(1.15, 1.28, horizonRamp), holeMorph);
     } else {
         vec3 hotCol = mix(RingColor * 1.25, InnerColor * 1.2, smoothstep(0.0, 0.22, tOuter));
         col = mix(hotCol, OuterColor, pow(max(tOuter, 1e-4), 0.72));
-        // Subtle ember darkening near outer feather
         col *= mix(1.22, 0.38, smoothstep(0.28, 1.0, tOuter));
     }
 
-    col *= textureFactor;
+    // In White Hole mode, lift the core & inner-to-mid disk edges strongly toward luminous white
+    // while keeping the chosen color palette glowing cleanly through the outer disk
+    vec3 whiteTint = mix(RingColor, vec3(1.0, 0.99, 0.97), 0.68) * 1.38;
+    vec3 whiteLift = mix(col, whiteTint, clamp(0.62 - 0.38 * tOuter, 0.14, 0.68));
+    col = mix(col, whiteLift, holeMorph) * textureFactor;
 
-    // Opacity profile:
-    // - Fully opaque (>= 0.96) from horizon all the way through the bright disk core
-    //   so NO skybox can ever peek through any gap!
-    // - Smooth soft alpha fade in the outer 38% of the disk radius.
+    // Opacity profile (identical gap-free sealing in both Black Hole & White Hole modes)
     float outerFade = 1.0 - smoothstep(0.56, 1.0, tOuter);
-    float innerSolid = smoothstep(1.01, 1.18, r);
-    float baseAlpha = mix(0.92, 0.99, innerSolid) * outerFade;
-    float noisyAlpha = clamp(baseAlpha * mix(0.88, 1.12, n1), 0.0, 1.0);
+    float innerRamp = mix(smoothstep(1.04, 1.48, r), smoothstep(1.02, 1.22, r), holeMorph);
+    float baseAlpha = innerRamp * 0.99 * outerFade;
+    float noisyAlpha = clamp(baseAlpha * mix(0.90, 1.10, mix(0.5, n1, detailFilter)), 0.0, 1.0);
 
-    // Keep the main inner body strictly solid (no pinholes from noise)
-    float bodySolid = 1.0 - smoothstep(0.45, 0.72, tOuter);
-    float alpha = max(noisyAlpha, bodySolid * 0.97);
+    float bodySolid = innerRamp * (1.0 - smoothstep(0.45, 0.72, tOuter));
+    float alpha = max(noisyAlpha, bodySolid * 0.98);
 
     return vec4(col, alpha);
 }
@@ -235,14 +247,16 @@ vec4 sampleBackground(
         }
     }
 
-    // Mode 1: Sky Direct / Post-World Shader Mode (bends live vanilla or Complementary sky!)
+    // Mode 1: Sky Direct / Post-World Mode (bends LIVE native-res Lunar or Complementary sky!)
+    // Uses SkyAtlas ONLY as off-screen / behind-terrain fallback so live stars & Earth stay crisp & animated!
     if (renderMode < 1.5) {
-        if (hasSkyAtlas > 0.5) {
-            // Lunar Skybox ON: sample full 360-degree Lunar Skybox cubemap atlas directly
-            return vec4(sampleSkyAtlas(finalDirWorld), 1.0);
-        }
         vec3 origSky = texture(SceneColor, texCoord).rgb;
-        vec3 fallbackSky = mix(origSky, sampleSkyGradient(finalDirWorld), 0.45);
+        vec3 fallbackSky = (hasSkyAtlas > 0.5)
+            ? sampleSkyAtlas(finalDirWorld)
+            : ((hasSceneDepth > 0.5)
+                ? mix(origSky, sampleSkyGradient(finalDirWorld), 0.12)
+                : mix(origSky, sampleSkyGradient(finalDirWorld), 0.45));
+
         if (finalDirView.z >= -0.01) {
             return vec4(fallbackSky, 1.0);
         }
@@ -332,6 +346,11 @@ void main() {
     float visFade      = FxParams.z;
     float blackout     = FxParams.w;
 
+    float holeMorph      = clamp(MorphParams.x, 0.0, 1.0);
+    float collapseScale  = max(MorphParams.y, 0.06);
+    float shockwaveRad   = MorphParams.z;
+    float flashBoost     = clamp(MorphParams.w, 0.0, 1.0);
+
     // Fast path: full blackout takeover (Entity Mode end state)
     if (renderMode > 1.5 && blackout >= 0.999) {
         fragColor = vec4(0.0, 0.0, 0.0, 1.0);
@@ -386,7 +405,8 @@ void main() {
         }
 
         // Exact spherical angular magnification around BH_DIR (angularScale = 0.5 -> 2x larger on sky!)
-        float angScale = clamp(SkyParams.x, 0.2, 2.0);
+        // Dividing by collapseScale compresses the sky hole to a pinpoint during the cinematic bounce!
+        float angScale = clamp(SkyParams.x / collapseScale, 0.2, 12.0);
         float cosT = clamp(-origDirPatch.z, -1.0, 1.0);
         float theta = acos(cosT);
         float bhTheta = min(theta * angScale, PI * 0.98);
@@ -445,10 +465,13 @@ void main() {
         return;
     }
 
-    // Compute impact parameter b = |pos x dir|
+    // Compute impact parameter b = |pos x dir| and exact finite-distance critical shadow radius
     vec3 Lvec = cross(rayOriginBh, rayDirBh);
     float h2  = dot(Lvec, Lvec);
     float b   = sqrt(h2);
+    float camDist3 = max(camDistBh * camDistBh * camDistBh, 1.0);
+    float bCritLocal = inversesqrt((4.0 / 27.0) + (1.0 / camDist3));
+    bool facingCenter = dot(rayOriginBh, rayDirBh) < 0.0;
 
     // -------------------------------------------------------------------------
     // 3. Ray Trace: HIGH (Adaptive Schwarzschild Geodesic) vs LOW (Beloborodov Analytic)
@@ -458,6 +481,7 @@ void main() {
     bool  captured   = false;
     bool  hitTerrain = false;
     bool  crossedCoreDisk = false;
+    int   diskCrossings = 0;
     float minR       = camDistBh;
     vec3  escapedDirBh = rayDirBh;
 
@@ -500,20 +524,20 @@ void main() {
             float r  = sqrt(r2);
             vec3 acc = (-1.5 * h2 / max(r2 * r2 * r, 1e-6)) * pos;
 
-            const int MAX_STEPS = 88;
+            const int MAX_STEPS = 128;
             for (int step = 0; step < MAX_STEPS; step++) {
-                // Adaptive step size: fine near photon sphere & disk, larger far out
-                float dt = clamp(0.055 * r, 0.038, 2.8);
-                // Refine slightly when approaching the disk plane y = 0
+                // Fine adaptive step size near the photon sphere & event horizon for silky-smooth curves
+                float dt = clamp(0.036 * r, 0.024, 2.5);
                 if (r < diskOuter * 1.15 && abs(pos.y) < 1.2) {
-                    dt = min(dt, max(0.038, abs(pos.y) * 0.45 + 0.045));
+                    dt = min(dt, max(0.024, abs(pos.y) * 0.40 + 0.032));
                 }
 
                 vec3 prevPos = pos;
                 vec3 velHalf = vel + 0.5 * dt * acc;
                 pos += dt * velHalf;
 
-                float stepLen = length(pos - prevPos);
+                vec3 seg = pos - prevPos;
+                float stepLen = length(seg);
                 traveled += stepLen;
 
                 // Per-pixel terrain occlusion check (Entity Mode)
@@ -522,45 +546,58 @@ void main() {
                     break;
                 }
 
+                // Exact continuous closest approach of segment [prevPos, pos] to origin (no step quantization!)
+                float segLen2 = max(dot(seg, seg), 1e-8);
+                float tClosestSeg = clamp(-dot(prevPos, seg) / segLen2, 0.0, 1.0);
+                float segMinR = length(prevPos + seg * tClosestSeg);
+                minR = min(minR, segMinR);
+
                 r2 = dot(pos, pos);
                 r  = sqrt(r2);
-                minR = min(minR, r);
 
-                // Event horizon capture (strictly opaque black)
-                if (r <= 1.04) {
-                    captured = true;
-                    T = 0.0;
-                    break;
-                }
-
-                // 1) Exact sign-change disk plane crossing (mathematically gap-free!)
+                // 1) Exact sign-change disk plane crossing BEFORE horizon break
+                //    (guarantees front disk never notches at discrete capture steps!)
                 if (prevPos.y * pos.y <= 0.0) {
                     float denom = abs(prevPos.y) + abs(pos.y);
                     float frac = (denom > 1e-6) ? (abs(prevPos.y) / denom) : 0.5;
                     vec3 hit = mix(prevPos, pos, frac);
                     float rHit = length(hit.xz);
-                    if (rHit >= 1.01 && rHit <= diskOuter) {
+                    if (rHit >= 1.06 && rHit <= diskOuter) {
                         if (rHit <= diskOuter * 0.58) {
                             crossedCoreDisk = true;
                         }
-                        vec4 dCol = shadeDisk(hit.xz, rHit, diskInner, diskOuter, timeSec, true);
-                        accumColor += T * dCol.rgb * dCol.a;
-                        T *= (1.0 - dCol.a);
+                        vec4 dCol = shadeDisk(hit.xz, rHit, diskInner, diskOuter, timeSec, true, diskCrossings, holeMorph);
+                        // Smoothly fade deep plunging hits inside the analytic shadow cone on the far side
+                        float plungeMask = (traveled < camDistBh)
+                            ? 1.0
+                            : smoothstep(bCritLocal * 0.992, bCritLocal * 1.015, b);
+                        float effAlpha = dCol.a * plungeMask;
+                        accumColor += T * dCol.rgb * effAlpha;
+                        T *= (1.0 - effAlpha);
+                        diskCrossings++;
                     }
-                } else {
-                    // 2) Edge-on volumetric slab continuity (eliminates any thin-angle slit!)
+                } else if (r > 2.05) {
+                    // 2) Edge-on volumetric slab continuity (outside inner photon sphere to avoid step blocks!)
                     vec3 mid = 0.5 * (prevPos + pos);
                     float rMid = length(mid.xz);
-                    if (rMid >= 1.01 && rMid <= diskOuter) {
+                    if (rMid >= 2.05 && rMid <= diskOuter) {
                         float hSlab = diskHalfThickness(rMid, diskInner, diskOuter);
                         if (abs(mid.y) < hSlab) {
                             float yProfile = exp(-3.5 * (mid.y * mid.y) / max(hSlab * hSlab, 1e-4));
-                            vec4 dCol = shadeDisk(mid.xz, rMid, diskInner, diskOuter, timeSec, true);
-                            float volAlpha = 1.0 - exp(-stepLen * 1.45 * yProfile * dCol.a);
+                            float innerSlabFade = smoothstep(2.05, 2.85, rMid);
+                            vec4 dCol = shadeDisk(mid.xz, rMid, diskInner, diskOuter, timeSec, true, diskCrossings, holeMorph);
+                            float volAlpha = (1.0 - exp(-stepLen * 1.45 * yProfile * dCol.a)) * innerSlabFade;
                             accumColor += T * dCol.rgb * volAlpha;
                             T *= (1.0 - volAlpha);
                         }
                     }
+                }
+
+                // Event horizon capture (strictly opaque black)
+                if (segMinR <= 1.04 || r <= 1.04) {
+                    captured = true;
+                    T = 0.0;
+                    break;
                 }
 
                 // Compute new acceleration & complete Verlet velocity kick
@@ -577,20 +614,25 @@ void main() {
                 }
             }
             escapedDirBh = normalize(vel);
-        } else if (!hitTerrain && fullLensing && dot(rayOriginBh, rayDirBh) < 0.0) {
+        } else if (!hitTerrain && fullLensing && facingCenter) {
             // Smooth weak-field Einstein deflection outside rBound (no seam at rBound!)
             float defl = (2.0 / max(b, 1.0)) * smoothstep(rBound * 3.0, rBound, b);
             vec3 toCenter = normalize(-rayOriginBh - rayDirBh * dot(-rayOriginBh, rayDirBh));
             escapedDirBh = normalize(rayDirBh * cos(defl) + toCenter * sin(defl));
         }
+
+        // Enforce analytically smooth shadow core inside bCritLocal (eliminates any residual step-aliasing!)
+        if (!hitTerrain && facingCenter && b < bCritLocal * 0.995) {
+            captured = true;
+            T = 0.0;
+        }
     } else {
         // --- LOW QUALITY: Zero-loop Beloborodov (2002) Analytic Black Hole ---
-        bool facingHole = dot(rayOriginBh, rayDirBh) < 0.0;
         float tClosest = max(0.0, -dot(rayOriginBh, rayDirBh));
 
         if (tClosest >= sceneDistBh) {
             hitTerrain = true;
-        } else if (facingHole && b <= B_CRIT * 1.005) {
+        } else if (facingCenter && b <= bCritLocal * 1.002) {
             // Captured inside the shadow
             captured = true;
             minR = 1.0;
@@ -601,14 +643,14 @@ void main() {
                 if (tPlane > 0.0 && tPlane < tClosest && tPlane < sceneDistBh) {
                     vec3 hit = rayOriginBh + rayDirBh * tPlane;
                     float rHit = length(hit.xz);
-                    if (rHit >= 1.01 && rHit <= diskOuter) {
-                        vec4 dCol = shadeDisk(hit.xz, rHit, diskInner, diskOuter, timeSec, false);
+                    if (rHit >= 1.06 && rHit <= diskOuter) {
+                        vec4 dCol = shadeDisk(hit.xz, rHit, diskInner, diskOuter, timeSec, false, 0, holeMorph);
                         accumColor += dCol.rgb * dCol.a;
                     }
                 }
             }
         } else {
-            minR = facingHole ? max(1.5, b - 1.1 * exp(-0.4 * max(b - B_CRIT, 0.0))) : camDistBh;
+            minR = facingCenter ? max(1.5, b - 1.1 * exp(-0.4 * max(b - bCritLocal, 0.0))) : camDistBh;
 
             // 1) Primary disk crossing (with gentle gravitational radial pull)
             if (abs(rayDirBh.y) > 1e-4) {
@@ -616,11 +658,11 @@ void main() {
                 if (tPlane > 0.0 && tPlane < sceneDistBh) {
                     vec3 hit = rayOriginBh + rayDirBh * tPlane;
                     float rHit = length(hit.xz);
-                    if (rHit >= 1.01 && rHit <= diskOuter) {
+                    if (rHit >= 1.06 && rHit <= diskOuter) {
                         if (rHit <= diskOuter * 0.58) {
                             crossedCoreDisk = true;
                         }
-                        vec4 dCol = shadeDisk(hit.xz, rHit, diskInner, diskOuter, timeSec, false);
+                        vec4 dCol = shadeDisk(hit.xz, rHit, diskInner, diskOuter, timeSec, false, 0, holeMorph);
                         accumColor += T * dCol.rgb * dCol.a;
                         T *= (1.0 - dCol.a);
                     }
@@ -628,28 +670,26 @@ void main() {
             }
 
             // 2) Lensed upper & lower warped disk halo (closed-form Interstellar arch!)
-            if (facingHole && tClosest < sceneDistBh && b > B_CRIT && b < diskOuter * 1.05) {
+            if (facingCenter && tClosest < sceneDistBh && b > bCritLocal && b < diskOuter * 1.05) {
                 vec3 closestPt = rayOriginBh + rayDirBh * tClosest;
-                // Map the wrapped upper/lower Einstein arch radius cleanly from b
-                float bExcess = max(b - B_CRIT, 0.0);
-                float rWarp = mix(1.25, diskOuter, clamp(bExcess / max(diskOuter - B_CRIT, 0.001), 0.0, 1.0));
+                float bExcess = max(b - bCritLocal, 0.0);
+                float rWarp = mix(1.35, diskOuter, clamp(bExcess / max(diskOuter - bCritLocal, 0.001), 0.0, 1.0));
                 vec2 warpXZ = vec2(closestPt.x, abs(closestPt.y) + 0.15 * b);
                 if (length(warpXZ) > 1e-4) {
                     warpXZ = normalize(warpXZ) * rWarp;
                 }
-                vec4 warpCol = shadeDisk(warpXZ, rWarp, diskInner, diskOuter, timeSec, false);
-                // Stronger near the shadow rim, tapering softly into the outer arch
-                float archMask = (1.0 - smoothstep(B_CRIT + 0.3, diskOuter * 0.92, b));
+                vec4 warpCol = shadeDisk(warpXZ, rWarp, diskInner, diskOuter, timeSec, false, 1, holeMorph);
+                float archMask = (1.0 - smoothstep(bCritLocal + 0.3, diskOuter * 0.92, b));
                 float aWarp = clamp(warpCol.a * archMask * 0.95, 0.0, 1.0);
                 accumColor += T * warpCol.rgb * aWarp;
                 T *= (1.0 - aWarp);
             }
 
             // 3) Analytic Beloborodov light deflection for background rays
-            if (facingHole) {
-                float bSafe = max(b, B_CRIT + 0.05);
+            if (facingCenter) {
+                float bSafe = max(b, bCritLocal + 0.05);
                 float defl = (2.0 / bSafe) + (2.95 / (bSafe * bSafe))
-                    + (0.85 / pow(bSafe - B_CRIT + 0.22, 0.65)) * smoothstep(B_CRIT + 4.5, B_CRIT, bSafe);
+                    + (0.85 / pow(bSafe - bCritLocal + 0.22, 0.65)) * smoothstep(bCritLocal + 4.5, bCritLocal, bSafe);
                 defl = min(defl, 2.2);
                 vec3 perp = -rayOriginBh - rayDirBh * dot(-rayOriginBh, rayDirBh);
                 if (length(perp) > 1e-5) {
@@ -661,35 +701,65 @@ void main() {
     }
 
     // -------------------------------------------------------------------------
-    // 4. Crisp Photon Ring + Self-Contained Bloom Glow (matches Vanilla & Iris!)
+    // 4. Silky Anti-Aliased Photon Ring + White Hole Polar Jets + Shockwave Ring
+    //    Keyed to continuous analytic impact parameter `b` vs `bCritLocal` -> ZERO staircase steps!
     // -------------------------------------------------------------------------
-    if (!hitTerrain) {
-        // Photon ring wraps tightly around the shadow boundary (minR ~ 1.50 / b ~ B_CRIT)
-        float ringDist = highQuality ? abs(minR - 1.54) : abs(b - (B_CRIT + 0.06));
-        float sharpRing = exp(-ringDist * (highQuality ? 10.5 : 7.5));
-        float softHalo  = exp(-ringDist * (highQuality ? 2.1 : 1.7));
+    if (!hitTerrain && facingCenter) {
+        float bDelta = b - bCritLocal;
+        // Ultra-smooth sub-pixel shadow rim transition (pure pitch-black inside, blazing ring on rim)
+        float smoothRimMask = smoothstep(-0.045, 0.025, bDelta);
+        float ringDist = abs(bDelta - 0.035);
+        float sharpRing = exp(-ringDist * 8.5);
+        float softHalo  = exp(-max(bDelta, 0.0) * 1.85);
 
-        // Mask the ring slightly inside the captured shadow so the shadow center stays pure pitch-black
-        float shadowEdgeMask = captured
-            ? smoothstep(B_CRIT * 0.88, B_CRIT * 1.01, b)
-            : 1.0;
+        float ringBoost = 1.0 + flashBoost * 0.85 + holeMorph * 0.45;
+        vec3 activeRingCol = mix(RingColor, vec3(1.0, 0.99, 0.97), 0.58 * holeMorph);
+        vec3 ringEmission = activeRingCol * (sharpRing * 1.75 + softHalo * 0.48) * ringBoost * smoothRimMask;
 
-        vec3 ringEmission = RingColor * (sharpRing * 1.85 + softHalo * 0.42) * shadowEdgeMask;
-        // Add subtle warm outer atmospheric glow around the disk
-        float diskGlow = exp(-max(b - diskInner, 0.0) * 0.42) * 0.16 * (1.0 - smoothstep(diskOuter * 0.8, diskOuter * 1.35, b));
-        vec3 haloEmission = mix(InnerColor, OuterColor, 0.45) * diskGlow * shadowEdgeMask;
+        // Subtle warm outer atmospheric glow around the disk
+        float diskGlow = exp(-max(b - diskInner, 0.0) * 0.42) * (0.16 + 0.14 * holeMorph)
+            * (1.0 - smoothstep(diskOuter * 0.8, diskOuter * 1.35, b));
+        vec3 haloEmission = mix(InnerColor, OuterColor, 0.45) * diskGlow * smoothRimMask;
 
         accumColor += ringEmission + haloEmission;
 
-        // Ensure the photon ring itself also seals transmittance right at the shadow rim
-        float ringSeal = clamp(sharpRing * 0.92 * shadowEdgeMask, 0.0, 1.0);
+        // Seal transmittance smoothly at the photon ring rim
+        float ringSeal = clamp(sharpRing * 0.98 * smoothRimMask, 0.0, 1.0);
         T *= (1.0 - ringSeal);
+
+        // White Hole twin polar jets along +-Y spin axis (emerge smoothly as holeMorph -> 1)
+        if (holeMorph > 0.02) {
+            float tJet = max(0.0, -dot(rayOriginBh, rayDirBh));
+            if (tJet < sceneDistBh) {
+                vec3 jetPt = rayOriginBh + rayDirBh * tJet;
+                float axisDist = length(jetPt.xz);
+                float axisY = abs(jetPt.y);
+                float jetMask = smoothstep(bCritLocal * 0.72, bCritLocal * 1.35, axisY)
+                              * (1.0 - smoothstep(diskOuter * 1.2, diskOuter * 2.7, axisY));
+                float jetWidth = 0.28 + 0.095 * axisY;
+                float jetCore = exp(-(axisDist * axisDist) / max(jetWidth * jetWidth * 0.28, 1e-4));
+                float jetSheath = exp(-(axisDist * axisDist) / max(jetWidth * jetWidth * 1.35, 1e-4));
+                float jetStream = 0.72 + 0.28 * sin(axisY * 2.8 - timeSec * 7.5 + axisDist * 3.0);
+                vec3 jetCol = (mix(RingColor, vec3(1.0), 0.35) * jetCore * 1.15
+                             + InnerColor * jetSheath * 0.48) * jetStream * jetMask * (holeMorph * holeMorph);
+                accumColor += jetCol;
+            }
+        }
+
+        // Expanding relativistic bounce shockwave ring (during transition explosion!)
+        if (shockwaveRad > 0.05) {
+            float waveDist = abs(b - shockwaveRad);
+            float waveCrest = exp(-waveDist * 2.2);
+            float waveFade = 1.0 - smoothstep(10.0, 24.0, shockwaveRad);
+            vec3 waveCol = mix(RingColor, vec3(1.0, 0.98, 0.94), 0.45) * waveCrest * waveFade * 1.55;
+            accumColor += waveCol;
+        }
     }
 
     // -------------------------------------------------------------------------
     // 5. GapProbe Diagnostic Mode (paints MAGENTA if any sky leaks inside shadow/core)
     // -------------------------------------------------------------------------
-    if (gapProbe && !hitTerrain && !captured && (b < B_CRIT * 1.16 || crossedCoreDisk) && T > 0.08) {
+    if (gapProbe && !hitTerrain && !captured && ((facingCenter && b < bCritLocal * 1.16) || crossedCoreDisk) && T > 0.08) {
         fragColor = vec4(1.0, 0.0, 1.0, 1.0);
         return;
     }
@@ -745,8 +815,24 @@ void main() {
         // Ray hit solid foreground block before reaching the hole: composite any foreground disk over it
         outRgb = accumColor + T * origSceneCol;
     } else if (captured) {
-        // Captured by event horizon: pure black core + any foreground disk/photon ring
-        outRgb = accumColor;
+        // Black hole -> pure pitch-black core; White hole -> radiant textured luminous core (never flat-clipped!)
+        vec3 horizonRgb = vec3(0.0);
+        if (holeMorph > 0.001 || flashBoost > 0.01) {
+            float rCore = clamp(b / max(bCritLocal, 0.001), 0.0, 1.0);
+            float coreAngle = atan(rayDirBh.y, rayDirBh.x);
+            vec2 coreUv = vec2(cos(coreAngle), sin(coreAngle)) * (1.6 + 1.8 * rCore)
+                        + vec2(rCore * 3.2 - timeSec * 1.4, timeSec * 0.45);
+            float coreTex = mix(0.84, 1.16, valueNoise(coreUv));
+            // Controlled HDR curve: stays bright crisp white much further toward the rim,
+            // with subtle textured plasma & gentle palette tinting at the very edge (never flat-clipped!)
+            vec3 coreCenter = vec3(1.0, 0.995, 0.985);
+            vec3 coreEdge   = mix(vec3(0.98, 0.96, 0.93), RingColor * 1.2, 0.28);
+            vec3 whiteCore  = mix(coreCenter, coreEdge, smoothstep(0.50, 1.0, rCore)) * (1.85 * coreTex);
+            horizonRgb = mix(vec3(0.0), whiteCore, holeMorph);
+            // Pinch flash glow during black->white collapse
+            horizonRgb = mix(horizonRgb, mix(RingColor, vec3(1.0), 0.5) * 1.85, flashBoost * 0.65);
+        }
+        outRgb = accumColor + horizonRgb;
     } else {
         vec4 bg = sampleBackground(finalDirView, finalDirWorld, renderMode, hasSkyAtlas, hasDepth, bhDistView, patchEdgeTaper);
         outRgb = accumColor + T * bg.rgb;

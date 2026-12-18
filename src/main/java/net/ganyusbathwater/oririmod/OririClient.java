@@ -434,12 +434,14 @@ public class OririClient {
         boolean shaderPackActive = net.ganyusbathwater.oririmod.util.ShaderDetector.isShaderActive();
         boolean oculusLoaded = net.neoforged.fml.ModList.get().isLoaded("oculus");
 
-        com.mojang.blaze3d.vertex.PoseStack poseStack = event.getPoseStack();
-        org.joml.Matrix4f projMatrix = event.getProjectionMatrix();
-        float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
-
         if (net.ganyusbathwater.oririmod.client.skybox.LunarSkyboxState.isEnabled()
                 && (oculusLoaded || shaderPackActive)) {
+            // NeoForge's event.getPoseStack() at AFTER_SKY is identity — camera rotation lives in getModelViewMatrix().
+            com.mojang.blaze3d.vertex.PoseStack poseStack = new com.mojang.blaze3d.vertex.PoseStack();
+            poseStack.last().pose().set(event.getModelViewMatrix());
+            org.joml.Matrix4f projMatrix = event.getProjectionMatrix();
+            float partialTick = event.getPartialTick().getGameTimeDeltaPartialTick(true);
+
             net.ganyusbathwater.oririmod.client.skybox.LunarSkyboxRenderer.render(
                     poseStack, projMatrix, partialTick
             );

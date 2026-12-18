@@ -6,14 +6,15 @@ import net.minecraft.network.codec.StreamCodec;
 import net.minecraft.network.protocol.common.custom.CustomPacketPayload;
 
 /**
- * Sent client -> server from the Visual Debug menu to spawn a test {@code SingularityEntity}
- * in front of the player (creative/OP only).
+ * Sent client -> server from the Visual Debug menu to spawn a Black Hole or White Hole
+ * {@code SingularityEntity} in front of the player (creative/OP only).
  */
 public record SpawnSingularityPayload(
         boolean fullLensing,
         int ringColor,
         int innerColor,
-        int outerColor
+        int outerColor,
+        boolean spawnAsWhiteHole
 ) implements CustomPacketPayload {
 
     public static final Type<SpawnSingularityPayload> TYPE =
@@ -30,6 +31,7 @@ public record SpawnSingularityPayload(
         buf.writeInt(payload.ringColor());
         buf.writeInt(payload.innerColor());
         buf.writeInt(payload.outerColor());
+        buf.writeBoolean(payload.spawnAsWhiteHole());
     }
 
     private static SpawnSingularityPayload decode(FriendlyByteBuf buf) {
@@ -37,7 +39,8 @@ public record SpawnSingularityPayload(
                 buf.readBoolean(),
                 buf.readInt(),
                 buf.readInt(),
-                buf.readInt()
+                buf.readInt(),
+                buf.readBoolean()
         );
     }
 

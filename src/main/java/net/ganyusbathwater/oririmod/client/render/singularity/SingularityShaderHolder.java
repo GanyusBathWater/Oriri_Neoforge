@@ -37,7 +37,7 @@ public final class SingularityShaderHolder {
     public static final ResourceLocation SINGULARITY_SHADER_LOC =
             ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "singularity");
 
-    public static final int ATLAS_FACE_SIZE = 256;
+    public static final int ATLAS_FACE_SIZE = 512;
     public static final int ATLAS_WIDTH = ATLAS_FACE_SIZE * 3;
     public static final int ATLAS_HEIGHT = ATLAS_FACE_SIZE * 2;
 

@@ -21,6 +21,7 @@
     { "name": "FxParams",    "type": "float", "count": 4, "values": [0.0, 0.0, 1.0, 0.0] },
     { "name": "PatchParams", "type": "float", "count": 4, "values": [2.1817, 1.4312, 9.0, 0.1134] },
     { "name": "SkyParams",   "type": "float", "count": 4, "values": [0.5, 0.0, 0.0, 0.0] },
+    { "name": "MorphParams", "type": "float", "count": 4, "values": [0.0, 1.0, 0.0, 0.0] },
     { "name": "RingColor",   "type": "float", "count": 3, "values": [1.0, 0.88, 0.58] },
     { "name": "InnerColor",  "type": "float", "count": 3, "values": [1.0, 0.65, 0.2] },
     { "name": "OuterColor",  "type": "float", "count": 3, "values": [0.75, 0.22, 0.05] },

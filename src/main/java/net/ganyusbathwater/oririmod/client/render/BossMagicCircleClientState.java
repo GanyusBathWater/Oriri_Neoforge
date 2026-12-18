@@ -159,7 +159,12 @@ public final class BossMagicCircleClientState {
     }
 
     public static boolean toggleDebugPreview(Vec3 origin) {
-        debugPreviewEnabled = !debugPreviewEnabled;
+        setDebugPreview(!debugPreviewEnabled, origin);
+        return debugPreviewEnabled;
+    }
+
+    public static void setDebugPreview(boolean enabled, Vec3 origin) {
+        debugPreviewEnabled = enabled;
         DEBUG_PREVIEW.clear();
         if (debugPreviewEnabled && origin != null) {
             Minecraft mc = Minecraft.getInstance();
@@ -177,7 +182,6 @@ public final class BossMagicCircleClientState {
                         ElementalMagicCircleType.Mode.GROUND_SEAL, 1.65f, startTick, 1_000_000, 24));
             }
         }
-        return debugPreviewEnabled;
     }
 
     // ── Camera Shake ──────────────────────────────────────────────────────────

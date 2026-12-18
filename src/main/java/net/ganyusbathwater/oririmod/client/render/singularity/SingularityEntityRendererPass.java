@@ -35,7 +35,9 @@ import org.lwjgl.opengl.GL30;
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Post-shader screen-space renderer and full-screen takeover controller for {@link SingularityEntity}.
@@ -86,6 +88,8 @@ public final class SingularityEntityRendererPass {
     private static boolean entityGapProbe = false;
 
     private static final List<SingularityEntity> ACTIVE_BUFFER = new ArrayList<>();
+    private static final Map<Integer, Float> ENTITY_PREV_TRANSITION_U = new HashMap<>();
+    private static final Map<Integer, Integer> ENTITY_PREV_TRANSITION_DIR = new HashMap<>();
 
     private SingularityEntityRendererPass() {}
 
@@ -202,10 +206,31 @@ public final class SingularityEntityRendererPass {
                     ACTIVE_BUFFER.add(s);
 
                     Vec3 bhWorld = getInterpolatedPos(s, pt);
-                    double camDist = bhWorld.distanceTo(capturedCamPos);
-                    float shadowR = s.getCurrentShadowRadius(pt);
-                    if (s.isEndHold() || camDist <= shadowR * 1.06) {
-                        engulfedByAny = true;
+                    // Fire 3D vanilla sound cues & Anime Impact flash during entity Black<->White transitions
+                    int tDir = s.getTransitionDir();
+                    if (tDir != 0) {
+                        int id = s.getId();
+                        float currU = Mth.clamp((s.getTransitionTicks() + pt) / Math.max(1.0f, (float) s.getTransitionDuration()), 0.0f, 1.0f);
+                        int prevDir = ENTITY_PREV_TRANSITION_DIR.getOrDefault(id, 0);
+                        float prevU = (prevDir == tDir) ? ENTITY_PREV_TRANSITION_U.getOrDefault(id, -0.01f) : -0.01f;
+                        SingularitySoundDirector.updateCues(tDir, prevU, currU, bhWorld);
+                        ENTITY_PREV_TRANSITION_DIR.put(id, tDir);
+                        ENTITY_PREV_TRANSITION_U.put(id, currU);
+                    } else {
+                        ENTITY_PREV_TRANSITION_DIR.remove(s.getId());
+                        ENTITY_PREV_TRANSITION_U.remove(s.getId());
+                    }
+
+                    // Only Black Holes engulf the screen in pitch-black darkness (White Holes emit blazing light)
+                    boolean isWhiteNow = SkySingularityState.isScrubOverrideEnabled()
+                            ? (SkySingularityState.getScrubMorphValue() > 0.5f)
+                            : (s.isWhiteHole() && tDir == 0);
+                    if (!isWhiteNow) {
+                        double camDist = bhWorld.distanceTo(capturedCamPos);
+                        float shadowR = s.getCurrentShadowRadius(pt);
+                        if (s.isEndHold() || camDist <= shadowR * 1.06) {
+                            engulfedByAny = true;
+                        }
                     }
                 }
             }
@@ -379,6 +404,17 @@ public final class SingularityEntityRendererPass {
         );
         SingularityShaderHolder.setVec4(shader, "PatchParams", 0.0f, 0.0f, 0.0f, 0.0f);
         SingularityShaderHolder.setVec4(shader, "SkyParams", 1.0f, 0.0f, 0.0f, 0.0f);
+
+        var morph = SkySingularityState.isScrubOverrideEnabled()
+                ? new net.ganyusbathwater.oririmod.util.SingularityTransitionTimeline.Sample(
+                        SkySingularityState.getScrubMorphValue(), 1.0f, 0.0f, 0.0f)
+                : entity.sampleTransition(pt, timeSec);
+        SingularityShaderHolder.setVec4(shader, "MorphParams",
+                morph.holeMorph(),
+                1.0f, // Entity Mode already scales rs via entity.getCurrentShadowRadius(pt)
+                morph.shockwaveRadius(),
+                morph.flashBoost()
+        );
 
         uploadEntityColors(shader, entity);
         uploadSkyFallbackColors(mc, shader, pt, lunarOn);

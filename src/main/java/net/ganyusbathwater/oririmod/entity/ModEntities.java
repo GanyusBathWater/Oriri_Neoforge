@@ -360,6 +360,12 @@ public final class ModEntities {
                                                         .sized(0.5F, 0.5F).fireImmune().clientTrackingRange(256).updateInterval(1)
                                                         .build(ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "singularity").toString()));
 
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.WhiteHoleProjectileEntity>> WHITE_HOLE_PROJECTILE = ENTITIES
+                        .register("white_hole_projectile",
+                                        () -> EntityType.Builder.<net.ganyusbathwater.oririmod.entity.custom.WhiteHoleProjectileEntity>of(net.ganyusbathwater.oririmod.entity.custom.WhiteHoleProjectileEntity::new, MobCategory.MISC)
+                                                        .sized(0.6F, 0.6F).fireImmune().clientTrackingRange(256).updateInterval(1)
+                                                        .build(ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "white_hole_projectile").toString()));
+
         public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.DeviartrasEntity>> DEVIARTRAS = ENTITIES
                         .register("deviartras",
                                         () -> EntityType.Builder

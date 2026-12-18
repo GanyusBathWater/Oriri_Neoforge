@@ -1,29 +1,44 @@
 package net.ganyusbathwater.oririmod.client.render.singularity;
 
+import net.ganyusbathwater.oririmod.util.SingularityTransitionTimeline;
+import net.minecraft.util.Mth;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.api.distmarker.OnlyIn;
 import org.joml.Vector3f;
 
 /**
- * Pure client-side state for the gigantic Sky Mode Singularity black hole.
- *
- * <p>Default placement sits directly on the horizon at south-southwest (azimuth 25° west of south,
- * opposite the Lunar Skybox's Earth at 25° east of north), spanning roughly 1/3 of the sky (~120° disk,
- * ~36° shadow) so the glowing accretion disk aligns smoothly along the terrain horizon.</p>
+ * Pure client-side state for the gigantic Sky Mode Singularity (Black Hole / White Hole +
+ * 8-second cinematic bounce/collapse transition + shared debug scrub/speed/destruction settings).
  */
 @OnlyIn(Dist.CLIENT)
 public final class SkySingularityState {
 
-    private static boolean enabled = false;
+    public static final int MODE_OFF = 0;
+    public static final int MODE_BLACK = 1;
+    public static final int MODE_WHITE = 2;
+
+    private static int skyMode = MODE_OFF;
     private static boolean fullLensing = true;
     private static boolean gapProbe = false;
+
+    // Shared debug tool settings (synced from server)
+    private static float transitionSpeed = 1.0f; // 0.5x, 1.0x, 2.0x
+    private static boolean scrubOverrideEnabled = false;
+    private static float scrubMorphValue = 0.0f;
+    private static boolean blockDestructionEnabled = true;
+
+    // Active Sky Mode transition playback
+    private static int transitionDir = SingularityTransitionTimeline.DIR_NONE;
+    private static long transitionStartMs = 0L;
+    private static float transitionDurationMs = SingularityTransitionTimeline.BASE_DURATION_SECONDS * 1000.0f;
+    private static float lastCueU = -1.0f;
 
     // Default placement: opposite Earth on the horizon (elevation 0°, south-southwest)
     private static float dirX = (float) (-Math.sin(Math.toRadians(25.0)));
     private static float dirY = 0.0f;
     private static float dirZ = (float) (Math.cos(Math.toRadians(25.0)));
 
-    // Geometry tuned for wide accretion disk + 2.0x sky visual scale (double original size)
+    // Geometry tuned for wide accretion disk + 2.0x sky visual scale
     private static float bhDistRs = 9.0f;
     private static float diskInnerRs = 2.9f;
     private static float diskOuterRs = 7.9f;
@@ -40,29 +55,118 @@ public final class SkySingularityState {
 
     private SkySingularityState() {}
 
-    public static boolean isEnabled() { return enabled; }
+    public static boolean isEnabled() { return skyMode != MODE_OFF; }
 
-    public static boolean toggle() {
-        enabled = !enabled;
-        dirty = true;
-        return enabled;
-    }
+    public static int getSkyMode() { return skyMode; }
 
-    public static void setEnabled(boolean value) {
-        if (enabled != value) {
-            enabled = value;
+    public static void setSkyMode(int mode) {
+        int clamped = Mth.clamp(mode, MODE_OFF, MODE_WHITE);
+        if (skyMode != clamped) {
+            skyMode = clamped;
+            if (skyMode == MODE_OFF) {
+                transitionDir = SingularityTransitionTimeline.DIR_NONE;
+            }
             dirty = true;
         }
     }
 
-    public static boolean isFullLensing() { return fullLensing; }
-
-    public static boolean toggleLensingMode() {
-        fullLensing = !fullLensing;
-        dirty = true;
-        return fullLensing;
+    public static void setEnabled(boolean value) {
+        setSkyMode(value ? (skyMode == MODE_OFF ? MODE_BLACK : skyMode) : MODE_OFF);
     }
 
+    public static boolean isWhiteMode() { return skyMode == MODE_WHITE; }
+
+    public static boolean isTransitioning() {
+        return transitionDir != SingularityTransitionTimeline.DIR_NONE;
+    }
+
+    public static void startSkyTransition(int direction, float speedMultiplier) {
+        if (direction != SingularityTransitionTimeline.DIR_BLACK_TO_WHITE
+                && direction != SingularityTransitionTimeline.DIR_WHITE_TO_BLACK) {
+            return;
+        }
+        // Automatically ensure the Sky Hole is visible when starting a transition
+        if (skyMode == MODE_OFF) {
+            skyMode = (direction == SingularityTransitionTimeline.DIR_BLACK_TO_WHITE) ? MODE_BLACK : MODE_WHITE;
+        }
+        transitionDir = direction;
+        transitionStartMs = System.currentTimeMillis();
+        transitionDurationMs = (SingularityTransitionTimeline.BASE_DURATION_SECONDS / Math.max(0.25f, speedMultiplier)) * 1000.0f;
+        lastCueU = -0.01f;
+        dirty = true;
+    }
+
+    public static void cancelTransition() {
+        transitionDir = SingularityTransitionTimeline.DIR_NONE;
+        lastCueU = -1.0f;
+    }
+
+    /**
+     * Evaluates the current Sky Mode morph/collapse/shockwave/flash sample and fires vanilla
+     * sound cues, Anime Impact flash, and camera shake at exact keyframes.
+     */
+    public static SingularityTransitionTimeline.Sample sampleTransition(float timeSeconds) {
+        if (scrubOverrideEnabled) {
+            return new SingularityTransitionTimeline.Sample(scrubMorphValue, 1.0f, 0.0f, 0.0f);
+        }
+
+        if (transitionDir != SingularityTransitionTimeline.DIR_NONE) {
+            float elapsedMs = (float) (System.currentTimeMillis() - transitionStartMs);
+            float u = Mth.clamp(elapsedMs / Math.max(100.0f, transitionDurationMs), 0.0f, 1.0f);
+
+            SingularitySoundDirector.updateCues(transitionDir, lastCueU, u, null);
+            lastCueU = u;
+
+            SingularityTransitionTimeline.Sample sample =
+                    SingularityTransitionTimeline.evaluate(transitionDir, u, timeSeconds);
+
+            if (u >= 1.0f) {
+                skyMode = (transitionDir == SingularityTransitionTimeline.DIR_BLACK_TO_WHITE) ? MODE_WHITE : MODE_BLACK;
+                transitionDir = SingularityTransitionTimeline.DIR_NONE;
+                dirty = true;
+            }
+            return sample;
+        }
+
+        return new SingularityTransitionTimeline.Sample(
+                skyMode == MODE_WHITE ? 1.0f : 0.0f,
+                1.0f,
+                0.0f,
+                0.0f
+        );
+    }
+
+    // -------------------------------------------------------------------------
+    // Shared Debug Tool Settings
+    // -------------------------------------------------------------------------
+    public static float getTransitionSpeed() { return transitionSpeed; }
+    public static void setTransitionSpeed(float speed) {
+        transitionSpeed = Mth.clamp(speed, 0.25f, 4.0f);
+    }
+
+    public static boolean isScrubOverrideEnabled() { return scrubOverrideEnabled; }
+    public static void setScrubOverrideEnabled(boolean enabled) {
+        if (scrubOverrideEnabled != enabled) {
+            scrubOverrideEnabled = enabled;
+            dirty = true;
+        }
+    }
+
+    public static float getScrubMorphValue() { return scrubMorphValue; }
+    public static void setScrubMorphValue(float val) {
+        float clamped = Mth.clamp(val, 0.0f, 1.0f);
+        if (Math.abs(scrubMorphValue - clamped) > 1e-4f) {
+            scrubMorphValue = clamped;
+            dirty = true;
+        }
+    }
+
+    public static boolean isBlockDestructionEnabled() { return blockDestructionEnabled; }
+    public static void setBlockDestructionEnabled(boolean enabled) {
+        blockDestructionEnabled = enabled;
+    }
+
+    public static boolean isFullLensing() { return fullLensing; }
     public static void setFullLensing(boolean value) {
         if (fullLensing != value) {
             fullLensing = value;
@@ -71,13 +175,6 @@ public final class SkySingularityState {
     }
 
     public static boolean isGapProbeEnabled() { return gapProbe; }
-
-    public static boolean toggleGapProbe() {
-        gapProbe = !gapProbe;
-        dirty = true;
-        return gapProbe;
-    }
-
     public static void setGapProbe(boolean value) {
         if (gapProbe != value) {
             gapProbe = value;

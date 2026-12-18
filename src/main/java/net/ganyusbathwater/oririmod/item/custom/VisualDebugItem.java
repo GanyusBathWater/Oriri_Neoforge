@@ -31,7 +31,7 @@ public class VisualDebugItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, TooltipContext context, List<Component> tooltipComponents, TooltipFlag tooltipFlag) {
-        tooltipComponents.add(Component.literal("Right Click: Open Visual Debug Menu").withStyle(net.minecraft.ChatFormatting.GRAY));
+        tooltipComponents.add(Component.literal("Right Click: Open Global Visual Debug Menu").withStyle(net.minecraft.ChatFormatting.GRAY));
         super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
     }
 }

@@ -1,14 +1,15 @@
 package net.ganyusbathwater.oririmod.client.screen;
 
+import net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState;
 import net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState;
-import net.ganyusbathwater.oririmod.client.render.world.AnimeImpactState;
-import net.ganyusbathwater.oririmod.client.render.world.TimestopState;
+import net.ganyusbathwater.oririmod.client.render.singularity.WhiteHoleBarrageRenderer;
 import net.ganyusbathwater.oririmod.client.skybox.LunarSkyboxState;
 import net.ganyusbathwater.oririmod.network.packet.ClearSingularityPayload;
 import net.ganyusbathwater.oririmod.network.packet.SpawnSingularityPayload;
+import net.ganyusbathwater.oririmod.network.packet.VisualDebugActionPayload;
 import net.minecraft.ChatFormatting;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.AbstractSliderButton;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.neoforged.neoforge.network.PacketDistributor;
@@ -16,12 +17,17 @@ import net.neoforged.neoforge.network.PacketDistributor;
 import static net.ganyusbathwater.oririmod.client.screen.DungeonGuiStyle.*;
 
 /**
- * Programmatic Amethyst-and-Cyan Visual FX Debug Console.
+ * Paged Global Visual FX Debug Console (Sky / Entity / Tools).
+ * All toggles, sliders, and cinematic transitions synchronize globally across Multiplayer.
  */
 public class VisualDebugSelectionScreen extends Screen {
 
-    private static final int PANEL_W = 276;
-    private static final int PANEL_H = 240;
+    private static final int PANEL_W = 286;
+    private static final int PANEL_H = 270;
+
+    private static final int TAB_SKY = 0;
+    private static final int TAB_ENTITY = 1;
+    private static final int TAB_TOOLS = 2;
 
     private record ColorPreset(String name, int ring, int inner, int outer) {}
 
@@ -33,164 +39,333 @@ public class VisualDebugSelectionScreen extends Screen {
     };
 
     private static int selectedPresetIndex = 0;
+    private static int activeTab = TAB_SKY;
 
-    private SanctuaryButton lunarSkyboxButton;
-    private SanctuaryButton skySingularityButton;
+    // Tab buttons
+    private SanctuaryButton tabSkyButton;
+    private SanctuaryButton tabEntityButton;
+    private SanctuaryButton tabToolsButton;
+
+    // Sky tab widgets
+    private SanctuaryButton skyHoleModeButton;
+    private SanctuaryButton whiteHoleRainButton;
     private SanctuaryButton lensingModeButton;
     private SanctuaryButton colorPresetButton;
+    private SanctuaryButton lunarSkyboxButton;
+    private SanctuaryButton circlesButton;
+
+    // Tools tab widgets
+    private MorphScrubSlider morphScrubSlider;
+    private SanctuaryButton scrubLockButton;
+    private SanctuaryButton transitionSpeedButton;
     private SanctuaryButton gapProbeButton;
+    private SanctuaryButton blockDestructionButton;
 
     public VisualDebugSelectionScreen() {
-        super(Component.literal("Visual Debug Menu"));
+        super(Component.literal("Visual Debug Menu (Global)"));
+    }
+
+    public static void applyPresetFromServer(int index) {
+        int clamped = Math.floorMod(index, SINGULARITY_PRESETS.length);
+        selectedPresetIndex = clamped;
+        ColorPreset p = SINGULARITY_PRESETS[clamped];
+        SkySingularityState.setColorsRgb(p.ring(), p.inner(), p.outer());
+    }
+
+    private void switchTab(int newTab) {
+        if (activeTab != newTab) {
+            activeTab = newTab;
+            this.rebuildWidgets();
+        }
     }
 
     @Override
     protected void init() {
         super.init();
 
+        // Clear stale widget refs when rebuilding for another tab
+        skyHoleModeButton = null;
+        whiteHoleRainButton = null;
+        lensingModeButton = null;
+        colorPresetButton = null;
+        lunarSkyboxButton = null;
+        circlesButton = null;
+        morphScrubSlider = null;
+        scrubLockButton = null;
+        transitionSpeedButton = null;
+        gapProbeButton = null;
+        blockDestructionButton = null;
+
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
-        int btnW = PANEL_W - 28;
-        int halfW = (btnW - 6) / 2;
+        int innerW = PANEL_W - 28;
         int btnX = left + 14;
+        int halfW = (innerW - 6) / 2;
         int rightX = btnX + halfW + 6;
-        int y = top + 36;
 
-        boolean lunarOn = LunarSkyboxState.isEnabled();
-        this.lunarSkyboxButton = new SanctuaryButton(
-                btnX, y, btnW, 20,
-                Component.literal("Lunar Skybox: " + (lunarOn ? "ON" : "OFF")),
-                lunarOn ? ButtonTone.EMERALD : ButtonTone.NEUTRAL,
-                () -> {
-                    boolean newState = LunarSkyboxState.toggle();
-                    this.lunarSkyboxButton.setMessage(Component.literal("Lunar Skybox: " + (newState ? "ON" : "OFF")));
-                    this.lunarSkyboxButton.setTone(newState ? ButtonTone.EMERALD : ButtonTone.NEUTRAL);
-                }
+        // --- Top Tab Row (Sky / Entity / Tools) ---
+        int tabW = (innerW - 8) / 3;
+        int tabY = top + 34;
+        this.tabSkyButton = new SanctuaryButton(
+                btnX, tabY, tabW, 18,
+                Component.literal("Sky"),
+                activeTab == TAB_SKY ? ButtonTone.CYAN : ButtonTone.NEUTRAL,
+                () -> switchTab(TAB_SKY)
         );
-        this.addRenderableWidget(this.lunarSkyboxButton);
+        this.tabEntityButton = new SanctuaryButton(
+                btnX + tabW + 4, tabY, tabW, 18,
+                Component.literal("Entity"),
+                activeTab == TAB_ENTITY ? ButtonTone.CYAN : ButtonTone.NEUTRAL,
+                () -> switchTab(TAB_ENTITY)
+        );
+        this.tabToolsButton = new SanctuaryButton(
+                btnX + (tabW + 4) * 2, tabY, tabW, 18,
+                Component.literal("Tools"),
+                activeTab == TAB_TOOLS ? ButtonTone.CYAN : ButtonTone.NEUTRAL,
+                () -> switchTab(TAB_TOOLS)
+        );
+        this.addRenderableWidget(this.tabSkyButton);
+        this.addRenderableWidget(this.tabEntityButton);
+        this.addRenderableWidget(this.tabToolsButton);
 
-        y += 23;
-        this.addRenderableWidget(new SanctuaryButton(
-                btnX, y, halfW, 20,
-                Component.literal("Anime Impact (1s)"),
-                ButtonTone.CYAN,
-                () -> {
-                    AnimeImpactState.triggerImpact(1000);
-                    this.onClose();
-                }
-        ));
+        int y = top + 62;
 
-        this.addRenderableWidget(new SanctuaryButton(
-                rightX, y, halfW, 20,
-                Component.literal("Timestop (10s)"),
-                ButtonTone.PRIMARY,
-                () -> {
-                    Minecraft mc = Minecraft.getInstance();
-                    if (mc.player != null) {
-                        TimestopState.triggerTimestop(10000, mc.player.position());
+        if (activeTab == TAB_SKY) {
+            // Row 1: Sky Hole OFF / BLACK / WHITE
+            this.skyHoleModeButton = new SanctuaryButton(
+                    btnX, y, innerW, 20,
+                    Component.empty(), ButtonTone.NEUTRAL,
+                    () -> PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                            VisualDebugActionPayload.CYCLE_SKY_HOLE_MODE))
+            );
+            this.addRenderableWidget(this.skyHoleModeButton);
+
+            // Row 2: Sky Black -> White | White -> Black (8s cinematic transitions)
+            y += 23;
+            this.addRenderableWidget(new SanctuaryButton(
+                    btnX, y, halfW, 20,
+                    Component.literal("Sky: Black -> White"),
+                    ButtonTone.CYAN,
+                    () -> {
+                        PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                                VisualDebugActionPayload.SKY_TRANSITION_B2W));
+                        this.onClose();
                     }
-                    this.onClose();
-                }
-        ));
-
-        y += 23;
-        boolean circlesOn = net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.isDebugPreviewEnabled();
-        final SanctuaryButton[] circlesButtonRef = new SanctuaryButton[1];
-        circlesButtonRef[0] = new SanctuaryButton(
-                btnX, y, btnW, 20,
-                Component.literal("Preview All 6 Circles: " + (circlesOn ? "ON" : "OFF")),
-                circlesOn ? ButtonTone.EMERALD : ButtonTone.NEUTRAL,
-                () -> {
-                    Minecraft mc = Minecraft.getInstance();
-                    if (mc.player != null) {
-                        boolean newState = net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.toggleDebugPreview(mc.player.position());
-                        circlesButtonRef[0].setMessage(Component.literal("Preview All 6 Circles: " + (newState ? "ON" : "OFF")));
-                        circlesButtonRef[0].setTone(newState ? ButtonTone.EMERALD : ButtonTone.NEUTRAL);
+            ));
+            this.addRenderableWidget(new SanctuaryButton(
+                    rightX, y, halfW, 20,
+                    Component.literal("Sky: White -> Black"),
+                    ButtonTone.PRIMARY,
+                    () -> {
+                        PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                                VisualDebugActionPayload.SKY_TRANSITION_W2B));
+                        this.onClose();
                     }
-                }
-        );
-        this.addRenderableWidget(circlesButtonRef[0]);
+            ));
 
-        // --- Singularity Black Hole Controls ---
-        y += 30;
-        boolean skyBhOn = SkySingularityState.isEnabled();
-        this.skySingularityButton = new SanctuaryButton(
-                btnX, y, halfW, 20,
-                Component.literal("Sky Black Hole: " + (skyBhOn ? "ON" : "OFF")),
-                skyBhOn ? ButtonTone.EMERALD : ButtonTone.NEUTRAL,
-                () -> {
-                    boolean newState = SkySingularityState.toggle();
-                    this.skySingularityButton.setMessage(Component.literal("Sky Black Hole: " + (newState ? "ON" : "OFF")));
-                    this.skySingularityButton.setTone(newState ? ButtonTone.EMERALD : ButtonTone.NEUTRAL);
-                }
-        );
-        this.addRenderableWidget(this.skySingularityButton);
+            // Row 3: Boss Attack — White Hole Rain (20s), enabled ONLY when Sky Black Hole is active!
+            y += 23;
+            this.whiteHoleRainButton = new SanctuaryButton(
+                    btnX, y, innerW, 20,
+                    Component.empty(), ButtonTone.CRIMSON,
+                    () -> {
+                        PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                                VisualDebugActionPayload.TRIGGER_WHITE_HOLE_RAIN));
+                        this.onClose();
+                    }
+            );
+            this.addRenderableWidget(this.whiteHoleRainButton);
 
-        boolean fullLens = SkySingularityState.isFullLensing();
-        this.lensingModeButton = new SanctuaryButton(
-                rightX, y, halfW, 20,
-                Component.literal("Lensing: " + (fullLens ? "FULL" : "LOCAL")),
-                fullLens ? ButtonTone.CYAN : ButtonTone.PRIMARY,
-                () -> {
-                    boolean newState = SkySingularityState.toggleLensingMode();
-                    this.lensingModeButton.setMessage(Component.literal("Lensing: " + (newState ? "FULL" : "LOCAL")));
-                    this.lensingModeButton.setTone(newState ? ButtonTone.CYAN : ButtonTone.PRIMARY);
-                }
-        );
-        this.addRenderableWidget(this.lensingModeButton);
+            // Row 3: Lensing FULL/LOCAL | Color Preset
+            y += 23;
+            this.lensingModeButton = new SanctuaryButton(
+                    btnX, y, halfW, 20,
+                    Component.empty(), ButtonTone.CYAN,
+                    () -> PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                            VisualDebugActionPayload.TOGGLE_LENSING_MODE))
+            );
+            this.addRenderableWidget(this.lensingModeButton);
 
-        y += 23;
-        this.addRenderableWidget(new SanctuaryButton(
-                btnX, y, halfW, 20,
-                Component.literal("Spawn Singularity"),
-                ButtonTone.PRIMARY,
-                () -> {
-                    ColorPreset preset = SINGULARITY_PRESETS[selectedPresetIndex];
-                    PacketDistributor.sendToServer(new SpawnSingularityPayload(
-                            SkySingularityState.isFullLensing(),
-                            preset.ring(),
-                            preset.inner(),
-                            preset.outer()
-                    ));
-                    this.onClose();
-                }
-        ));
+            this.colorPresetButton = new SanctuaryButton(
+                    rightX, y, halfW, 20,
+                    Component.empty(), ButtonTone.NEUTRAL,
+                    () -> PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                            VisualDebugActionPayload.CYCLE_COLOR_PRESET))
+            );
+            this.addRenderableWidget(this.colorPresetButton);
 
-        this.addRenderableWidget(new SanctuaryButton(
-                rightX, y, halfW, 20,
-                Component.literal("Clear Singularities"),
-                ButtonTone.CRIMSON,
-                () -> PacketDistributor.sendToServer(new ClearSingularityPayload())
-        ));
+            // Row 4: Lunar Skybox ON/OFF
+            y += 26;
+            this.lunarSkyboxButton = new SanctuaryButton(
+                    btnX, y, innerW, 20,
+                    Component.empty(), ButtonTone.NEUTRAL,
+                    () -> PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                            VisualDebugActionPayload.TOGGLE_LUNAR_SKYBOX))
+            );
+            this.addRenderableWidget(this.lunarSkyboxButton);
 
-        y += 23;
-        ColorPreset currentPreset = SINGULARITY_PRESETS[selectedPresetIndex];
-        this.colorPresetButton = new SanctuaryButton(
-                btnX, y, halfW, 20,
-                Component.literal("Color: " + currentPreset.name()),
-                ButtonTone.NEUTRAL,
-                () -> {
-                    selectedPresetIndex = (selectedPresetIndex + 1) % SINGULARITY_PRESETS.length;
-                    ColorPreset next = SINGULARITY_PRESETS[selectedPresetIndex];
-                    SkySingularityState.setColorsRgb(next.ring(), next.inner(), next.outer());
-                    this.colorPresetButton.setMessage(Component.literal("Color: " + next.name()));
-                }
-        );
-        this.addRenderableWidget(this.colorPresetButton);
+            // Row 5: Anime Impact | Timestop
+            y += 23;
+            this.addRenderableWidget(new SanctuaryButton(
+                    btnX, y, halfW, 20,
+                    Component.literal("Anime Impact (1s)"),
+                    ButtonTone.CYAN,
+                    () -> {
+                        PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                                VisualDebugActionPayload.TRIGGER_ANIME_IMPACT));
+                        this.onClose();
+                    }
+            ));
+            this.addRenderableWidget(new SanctuaryButton(
+                    rightX, y, halfW, 20,
+                    Component.literal("Timestop (10s)"),
+                    ButtonTone.PRIMARY,
+                    () -> {
+                        PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                                VisualDebugActionPayload.TRIGGER_TIMESTOP));
+                        this.onClose();
+                    }
+            ));
 
-        boolean probeOn = SkySingularityState.isGapProbeEnabled();
-        this.gapProbeButton = new SanctuaryButton(
-                rightX, y, halfW, 20,
-                Component.literal("Gap Probe: " + (probeOn ? "ON" : "OFF")),
-                probeOn ? ButtonTone.CRIMSON : ButtonTone.NEUTRAL,
-                () -> {
-                    boolean newState = SkySingularityState.toggleGapProbe();
-                    this.gapProbeButton.setMessage(Component.literal("Gap Probe: " + (newState ? "ON" : "OFF")));
-                    this.gapProbeButton.setTone(newState ? ButtonTone.CRIMSON : ButtonTone.NEUTRAL);
-                }
-        );
-        this.addRenderableWidget(this.gapProbeButton);
+            // Row 6: Preview All 6 Circles
+            y += 23;
+            this.circlesButton = new SanctuaryButton(
+                    btnX, y, innerW, 20,
+                    Component.empty(), ButtonTone.NEUTRAL,
+                    () -> PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                            VisualDebugActionPayload.TOGGLE_CIRCLES_PREVIEW))
+            );
+            this.addRenderableWidget(this.circlesButton);
 
+        } else if (activeTab == TAB_ENTITY) {
+            // Row 1: Spawn Black Hole | Spawn White Hole
+            this.addRenderableWidget(new SanctuaryButton(
+                    btnX, y, halfW, 20,
+                    Component.literal("Spawn Black Hole"),
+                    ButtonTone.PRIMARY,
+                    () -> {
+                        ColorPreset preset = SINGULARITY_PRESETS[selectedPresetIndex];
+                        PacketDistributor.sendToServer(new SpawnSingularityPayload(
+                                SkySingularityState.isFullLensing(),
+                                preset.ring(), preset.inner(), preset.outer(),
+                                false
+                        ));
+                        this.onClose();
+                    }
+            ));
+            this.addRenderableWidget(new SanctuaryButton(
+                    rightX, y, halfW, 20,
+                    Component.literal("Spawn White Hole"),
+                    ButtonTone.CYAN,
+                    () -> {
+                        ColorPreset preset = SINGULARITY_PRESETS[selectedPresetIndex];
+                        PacketDistributor.sendToServer(new SpawnSingularityPayload(
+                                SkySingularityState.isFullLensing(),
+                                preset.ring(), preset.inner(), preset.outer(),
+                                true
+                        ));
+                        this.onClose();
+                    }
+            ));
+
+            // Row 2: All Entities Black -> White | White -> Black
+            y += 26;
+            this.addRenderableWidget(new SanctuaryButton(
+                    btnX, y, halfW, 20,
+                    Component.literal("All: Black -> White"),
+                    ButtonTone.CYAN,
+                    () -> {
+                        PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                                VisualDebugActionPayload.ENTITY_TRANSITION_B2W));
+                        this.onClose();
+                    }
+            ));
+            this.addRenderableWidget(new SanctuaryButton(
+                    rightX, y, halfW, 20,
+                    Component.literal("All: White -> Black"),
+                    ButtonTone.PRIMARY,
+                    () -> {
+                        PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                                VisualDebugActionPayload.ENTITY_TRANSITION_W2B));
+                        this.onClose();
+                    }
+            ));
+
+            // Row 3: Lensing FULL/LOCAL | Color Preset (convenience mirror for spawning)
+            y += 26;
+            this.lensingModeButton = new SanctuaryButton(
+                    btnX, y, halfW, 20,
+                    Component.empty(), ButtonTone.CYAN,
+                    () -> PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                            VisualDebugActionPayload.TOGGLE_LENSING_MODE))
+            );
+            this.addRenderableWidget(this.lensingModeButton);
+
+            this.colorPresetButton = new SanctuaryButton(
+                    rightX, y, halfW, 20,
+                    Component.empty(), ButtonTone.NEUTRAL,
+                    () -> PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                            VisualDebugActionPayload.CYCLE_COLOR_PRESET))
+            );
+            this.addRenderableWidget(this.colorPresetButton);
+
+            // Row 4: Clear All Singularities
+            y += 30;
+            this.addRenderableWidget(new SanctuaryButton(
+                    btnX, y, innerW, 20,
+                    Component.literal("Clear All Singularities"),
+                    ButtonTone.CRIMSON,
+                    () -> PacketDistributor.sendToServer(new ClearSingularityPayload())
+            ));
+
+        } else {
+            // --- TOOLS TAB ---
+            // Row 1: Morph Scrub Slider (0.00 .. 1.00)
+            this.morphScrubSlider = new MorphScrubSlider(
+                    btnX, y, innerW, 20, SkySingularityState.getScrubMorphValue()
+            );
+            this.addRenderableWidget(this.morphScrubSlider);
+
+            // Row 2: Scrub Lock ON/OFF (freeze/unfreeze HoleMorph at slider)
+            y += 24;
+            this.scrubLockButton = new SanctuaryButton(
+                    btnX, y, innerW, 20,
+                    Component.empty(), ButtonTone.NEUTRAL,
+                    () -> PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                            VisualDebugActionPayload.TOGGLE_SCRUB_LOCK))
+            );
+            this.addRenderableWidget(this.scrubLockButton);
+
+            // Row 3: Transition Speed (0.5x / 1x / 2x)
+            y += 26;
+            this.transitionSpeedButton = new SanctuaryButton(
+                    btnX, y, innerW, 20,
+                    Component.empty(), ButtonTone.CYAN,
+                    () -> PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                            VisualDebugActionPayload.CYCLE_TRANSITION_SPEED))
+            );
+            this.addRenderableWidget(this.transitionSpeedButton);
+
+            // Row 4: Block Destruction ON/OFF | Gap Probe ON/OFF
+            y += 26;
+            this.blockDestructionButton = new SanctuaryButton(
+                    btnX, y, halfW, 20,
+                    Component.empty(), ButtonTone.NEUTRAL,
+                    () -> PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                            VisualDebugActionPayload.TOGGLE_BLOCK_DESTRUCTION))
+            );
+            this.addRenderableWidget(this.blockDestructionButton);
+
+            this.gapProbeButton = new SanctuaryButton(
+                    rightX, y, halfW, 20,
+                    Component.empty(), ButtonTone.NEUTRAL,
+                    () -> PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                            VisualDebugActionPayload.TOGGLE_GAP_PROBE))
+            );
+            this.addRenderableWidget(this.gapProbeButton);
+        }
+
+        // Bottom Close Button
         this.addRenderableWidget(new SanctuaryButton(
                 this.width / 2 - 44,
                 top + PANEL_H - 28,
@@ -200,6 +375,85 @@ public class VisualDebugSelectionScreen extends Screen {
                 ButtonTone.NEUTRAL,
                 this::onClose
         ));
+
+        refreshButtonStates();
+    }
+
+    /**
+     * Updates all active tab button labels and tones from the latest server-synced client states.
+     */
+    public void refreshButtonStates() {
+        if (this.skyHoleModeButton != null) {
+            int mode = SkySingularityState.getSkyMode();
+            String label = switch (mode) {
+                case SkySingularityState.MODE_BLACK -> "Sky Hole: BLACK";
+                case SkySingularityState.MODE_WHITE -> "Sky Hole: WHITE";
+                default -> "Sky Hole: OFF";
+            };
+            ButtonTone tone = switch (mode) {
+                case SkySingularityState.MODE_BLACK -> ButtonTone.PRIMARY;
+                case SkySingularityState.MODE_WHITE -> ButtonTone.CYAN;
+                default -> ButtonTone.NEUTRAL;
+            };
+            this.skyHoleModeButton.setMessage(Component.literal(label));
+            this.skyHoleModeButton.setTone(tone);
+        }
+        if (this.whiteHoleRainButton != null) {
+            boolean isBlackActive = SkySingularityState.getSkyMode() == SkySingularityState.MODE_BLACK
+                    && !SkySingularityState.isTransitioning();
+            boolean running = WhiteHoleBarrageRenderer.isBarrageActive();
+            this.whiteHoleRainButton.active = isBlackActive && !running;
+            if (running) {
+                this.whiteHoleRainButton.setMessage(Component.literal("White Hole Rain: ACTIVE..."));
+                this.whiteHoleRainButton.setTone(ButtonTone.NEUTRAL);
+            } else if (isBlackActive) {
+                this.whiteHoleRainButton.setMessage(Component.literal("Boss Attack: White Hole Rain (30s)"));
+                this.whiteHoleRainButton.setTone(ButtonTone.CRIMSON);
+            } else {
+                this.whiteHoleRainButton.setMessage(Component.literal("White Hole Rain (Requires Sky Black Hole)"));
+                this.whiteHoleRainButton.setTone(ButtonTone.NEUTRAL);
+            }
+        }
+        if (this.lunarSkyboxButton != null) {
+            boolean on = LunarSkyboxState.isEnabled();
+            this.lunarSkyboxButton.setMessage(Component.literal("Lunar Skybox: " + (on ? "ON" : "OFF")));
+            this.lunarSkyboxButton.setTone(on ? ButtonTone.EMERALD : ButtonTone.NEUTRAL);
+        }
+        if (this.circlesButton != null) {
+            boolean on = BossMagicCircleClientState.isDebugPreviewEnabled();
+            this.circlesButton.setMessage(Component.literal("Preview All 6 Circles: " + (on ? "ON" : "OFF")));
+            this.circlesButton.setTone(on ? ButtonTone.EMERALD : ButtonTone.NEUTRAL);
+        }
+        if (this.lensingModeButton != null) {
+            boolean full = SkySingularityState.isFullLensing();
+            this.lensingModeButton.setMessage(Component.literal("Lensing: " + (full ? "FULL" : "LOCAL")));
+            this.lensingModeButton.setTone(full ? ButtonTone.CYAN : ButtonTone.PRIMARY);
+        }
+        if (this.colorPresetButton != null) {
+            ColorPreset current = SINGULARITY_PRESETS[selectedPresetIndex];
+            this.colorPresetButton.setMessage(Component.literal("Color: " + current.name()));
+        }
+        if (this.scrubLockButton != null) {
+            boolean locked = SkySingularityState.isScrubOverrideEnabled();
+            this.scrubLockButton.setMessage(Component.literal("Scrub Freeze: " + (locked ? "ON (Frozen)" : "OFF (Live)")));
+            this.scrubLockButton.setTone(locked ? ButtonTone.EMERALD : ButtonTone.NEUTRAL);
+        }
+        if (this.transitionSpeedButton != null) {
+            float spd = SkySingularityState.getTransitionSpeed();
+            String spdStr = (Math.abs(spd - 0.5f) < 0.05f) ? "0.5x (16s)"
+                    : (Math.abs(spd - 2.0f) < 0.05f) ? "2.0x (4s)" : "1.0x (8s)";
+            this.transitionSpeedButton.setMessage(Component.literal("Transition Speed: " + spdStr));
+        }
+        if (this.blockDestructionButton != null) {
+            boolean on = SkySingularityState.isBlockDestructionEnabled();
+            this.blockDestructionButton.setMessage(Component.literal("Debris: " + (on ? "ON" : "OFF")));
+            this.blockDestructionButton.setTone(on ? ButtonTone.CRIMSON : ButtonTone.NEUTRAL);
+        }
+        if (this.gapProbeButton != null) {
+            boolean on = SkySingularityState.isGapProbeEnabled();
+            this.gapProbeButton.setMessage(Component.literal("Gap Probe: " + (on ? "ON" : "OFF")));
+            this.gapProbeButton.setTone(on ? ButtonTone.CRIMSON : ButtonTone.NEUTRAL);
+        }
     }
 
     @Override
@@ -214,10 +468,37 @@ public class VisualDebugSelectionScreen extends Screen {
                 this.title.copy().withStyle(ChatFormatting.BOLD),
                 this.width / 2, top + 12, CYAN_LIGHT);
         drawGildedDivider(gfx, left + 14, top + 28, PANEL_W - 28, AMETHYST);
-        drawGildedDivider(gfx, left + 14, top + 106, PANEL_W - 28, AMETHYST_DIM);
+        drawGildedDivider(gfx, left + 14, top + 56, PANEL_W - 28, AMETHYST_DIM);
         drawGildedDivider(gfx, left + 14, top + PANEL_H - 35, PANEL_W - 28, AMETHYST_DIM);
     }
 
     @Override
     public boolean isPauseScreen() { return false; }
+
+    /**
+     * Frame-by-frame Morph Scrub slider (0.00 = Black Hole .. 1.00 = White Hole).
+     */
+    private static final class MorphScrubSlider extends AbstractSliderButton {
+
+        MorphScrubSlider(int x, int y, int width, int height, float initialValue) {
+            super(x, y, width, height, Component.empty(), initialValue);
+            updateMessage();
+        }
+
+        @Override
+        protected void updateMessage() {
+            int pct = (int) Math.round(this.value * 100.0);
+            this.setMessage(Component.literal(String.format("HoleMorph Scrub: %.2f (%d%% White)", this.value, pct)));
+        }
+
+        @Override
+        protected void applyValue() {
+            float v = (float) this.value;
+            SkySingularityState.setScrubOverrideEnabled(true);
+            SkySingularityState.setScrubMorphValue(v);
+            PacketDistributor.sendToServer(new VisualDebugActionPayload(
+                    VisualDebugActionPayload.SET_SCRUB_MORPH, v
+            ));
+        }
+    }
 }
