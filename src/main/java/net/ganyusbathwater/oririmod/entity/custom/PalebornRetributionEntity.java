@@ -214,6 +214,11 @@ public class PalebornRetributionEntity extends Entity {
     }
 
     @Override
+    public boolean shouldBeSaved() {
+        return false;
+    }
+
+    @Override
     public void tick() {
         this.xo = this.getX();
         this.yo = this.getY();

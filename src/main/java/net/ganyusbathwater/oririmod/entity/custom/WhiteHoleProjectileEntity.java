@@ -80,6 +80,12 @@ public class WhiteHoleProjectileEntity extends Entity {
         Vec3 nextPos = pos.add(vel);
 
         if (!this.level().isClientSide) {
+            // Instantly discard any stale projectile if the White Hole Rain attack is no longer active
+            if (!net.ganyusbathwater.oririmod.events.world.WhiteHoleBarrageManager.isBarrageActive()) {
+                this.discard();
+                return;
+            }
+
             // Swept block raycast so high-velocity shards never tunnel through terrain
             BlockHitResult hit = this.level().clip(new ClipContext(
                     pos, nextPos, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this
@@ -172,6 +178,12 @@ public class WhiteHoleProjectileEntity extends Entity {
         );
 
         this.discard();
+    }
+
+    @Override
+    public boolean shouldBeSaved() {
+        // Transient attack projectile: never persist into chunk NBT across world reloads or chunk unloads
+        return false;
     }
 
     @Override

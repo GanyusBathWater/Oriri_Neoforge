@@ -138,6 +138,11 @@ public class IcicleEntity extends Projectile {
     }
 
     @Override
+    public boolean shouldBeSaved() {
+        return false;
+    }
+
+    @Override
     public void tick() {
         super.tick();
         int floatTicks = this.getFloatingTicks();

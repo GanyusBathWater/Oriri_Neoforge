@@ -288,6 +288,15 @@ public final class WhiteHoleBarrageManager {
     }
 
     private static void reset() {
+        if (activeLevel != null) {
+            var remaining = activeLevel.getEntities(
+                    net.ganyusbathwater.oririmod.entity.ModEntities.WHITE_HOLE_PROJECTILE.get(),
+                    e -> true
+            );
+            for (var e : remaining) {
+                e.discard();
+            }
+        }
         phase = Phase.IDLE;
         activeLevel = null;
         anchorPlayerId = null;

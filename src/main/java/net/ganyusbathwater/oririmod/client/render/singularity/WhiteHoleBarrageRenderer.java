@@ -154,6 +154,11 @@ public final class WhiteHoleBarrageRenderer {
             activeRingColor = p.ringColor();
             activeInnerColor = p.innerColor();
             activeOuterColor = p.outerColor();
+            if (!barrageActive) {
+                synchronized (ARENA_STREAKS) { ARENA_STREAKS.clear(); }
+                PLANETARY_STREAKS.clear();
+                synchronized (IMPACTS) { IMPACTS.clear(); }
+            }
             Minecraft mc = Minecraft.getInstance();
             if (mc.screen instanceof VisualDebugSelectionScreen screen) {
                 screen.refreshButtonStates();
@@ -241,7 +246,7 @@ public final class WhiteHoleBarrageRenderer {
      * Called from {@code GameRendererMixin} right after {@code SkySingularityRenderer.renderPostWorld}.
      */
     public static void renderPostWorld(DeltaTracker deltaTracker) {
-        if (!hasMatrices) return;
+        if (!hasMatrices || !barrageActive) return;
 
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;

@@ -848,6 +848,20 @@ public class PandemoniusEntity extends Monster {
     }
 
     @Override
+    public net.minecraft.world.entity.item.ItemEntity spawnAtLocation(net.minecraft.world.item.ItemStack stack, float offsetY) {
+        if (stack.isEmpty() || this.level().isClientSide) {
+            return null;
+        }
+        BlockPos base = getAnchorPos();
+        net.minecraft.world.entity.item.ItemEntity item = new net.minecraft.world.entity.item.ItemEntity(
+                this.level(), base.getX() + 0.5D, base.getY() + 0.5D, base.getZ() + 0.5D, stack);
+        item.setDeltaMovement(Vec3.ZERO);
+        item.setDefaultPickUpDelay();
+        this.level().addFreshEntity(item);
+        return item;
+    }
+
+    @Override
     protected void dropCustomDeathLoot(ServerLevel level, DamageSource source, boolean recentlyHit) {
         super.dropCustomDeathLoot(level, source, recentlyHit);
         if (this.isOminous()) {

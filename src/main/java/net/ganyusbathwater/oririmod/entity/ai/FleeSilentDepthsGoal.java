@@ -51,6 +51,9 @@ public class FleeSilentDepthsGoal extends Goal {
 
     @Override
     public boolean canUse() {
+        if (this.mob.tickCount % 5 != 0) {
+            return false;
+        }
         if (this.mob.isDeadOrDying()
                 || this.mob instanceof SilentNereidEntity
                 || this.mob instanceof SilentClamEntity) {

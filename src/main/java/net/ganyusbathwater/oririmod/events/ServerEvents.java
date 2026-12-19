@@ -1006,6 +1006,7 @@ public class ServerEvents {
     @SubscribeEvent
     public static void onEntityJoinLevelForAbyssFlee(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
         if (!event.getLevel().isClientSide()
+                && event.getLevel().dimension().equals(net.ganyusbathwater.oririmod.worldgen.ModDimensions.ELDERWOODS_LEVEL_KEY)
                 && event.getEntity() instanceof net.minecraft.world.entity.PathfinderMob mob
                 && !(mob instanceof net.ganyusbathwater.oririmod.entity.custom.SilentNereidEntity)
                 && !(mob instanceof net.ganyusbathwater.oririmod.entity.custom.SilentClamEntity)) {
@@ -1016,6 +1017,9 @@ public class ServerEvents {
     @SubscribeEvent
     public static void onLivingTickForAbyssEscape(EntityTickEvent.Pre event) {
         if (!(event.getEntity() instanceof LivingEntity living) || living.level().isClientSide()) {
+            return;
+        }
+        if (!living.level().dimension().equals(net.ganyusbathwater.oririmod.worldgen.ModDimensions.ELDERWOODS_LEVEL_KEY)) {
             return;
         }
         if (living instanceof net.ganyusbathwater.oririmod.entity.custom.SilentNereidEntity
@@ -1086,15 +1090,22 @@ public class ServerEvents {
                 }
                 if (event.getSpawnType() != net.minecraft.world.entity.MobSpawnType.CHUNK_GENERATION
                         && !(level instanceof net.minecraft.server.level.WorldGenRegion)) {
-                    if (net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(level.getBiome(pos.east(18)))
-                            || net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(level.getBiome(pos.west(18)))
-                            || net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(level.getBiome(pos.north(18)))
-                            || net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(level.getBiome(pos.south(18)))) {
+                    if (isAbyssalBiomeIfLoaded(level, pos.east(18))
+                            || isAbyssalBiomeIfLoaded(level, pos.west(18))
+                            || isAbyssalBiomeIfLoaded(level, pos.north(18))
+                            || isAbyssalBiomeIfLoaded(level, pos.south(18))) {
                         event.setResult(net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.FAIL);
                     }
                 }
             }
         }
+    }
+
+    private static boolean isAbyssalBiomeIfLoaded(net.minecraft.world.level.ServerLevelAccessor level, BlockPos pos) {
+        if (!level.hasChunk(pos.getX() >> 4, pos.getZ() >> 4)) {
+            return false;
+        }
+        return net.ganyusbathwater.oririmod.entity.ai.FleeSilentDepthsGoal.isAbyssalBiome(level.getBiome(pos));
     }
 
     private static final String TAG_WATER_PRESSURE_AIR_REM = "OririWaterPressureAirRem";

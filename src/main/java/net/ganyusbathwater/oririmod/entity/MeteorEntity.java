@@ -228,8 +228,22 @@ public class MeteorEntity extends Projectile {
     }
 
     @Override
+    public boolean shouldBeSaved() {
+        return false;
+    }
+
+    @Override
     public void tick() {
         super.tick();
+        if (!level().isClientSide && level() instanceof ServerLevel sl) {
+            long now = sl.getGameTime();
+            if (this.spawnGameTime < 0L) {
+                this.spawnGameTime = now;
+            } else if (now - this.spawnGameTime > (long) maxLife + getLaunchDelayTicks() + 60L) {
+                discard();
+                return;
+            }
+        }
         if (this.tickCount < getLaunchDelayTicks()) {
             // Hover at the sky gate while the gigantic burning circle etches itself across the heavens
             this.setDeltaMovement(Vec3.ZERO);

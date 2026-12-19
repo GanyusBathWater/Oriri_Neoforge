@@ -85,6 +85,10 @@ public class PandemoniaRenderer extends EntityRenderer<PandemoniaEntity> {
                 renderCrystalCore(poseStack, buffer, time, packedLight, ominous, godsTrial, pulseFlash, centerY);
             }
 
+            if (pulseFlash > 0 && state != PandemoniaEntity.STATE_DESTROYED) {
+                renderShockwaveTelegraph(poseStack, buffer, ominous, pulseFlash, partialTicks, time, layer * 9.0D + 0.08D);
+            }
+
             // Render seamless 4x4 connector between floors (covers the 5 blocks between layers: 4..9, 13..18, 22..27)
             if (layer < PandemoniaEntity.LAYER_COUNT - 1) {
                 double connectorStartY = centerY + 2.5D;
@@ -143,6 +147,60 @@ public class PandemoniaRenderer extends EntityRenderer<PandemoniaEntity> {
         poseStack.mulPose(Axis.XP.rotationDegrees(35.0F));
         this.cube.render(poseStack, consumer, packedLight, OverlayTexture.NO_OVERLAY, color);
         poseStack.popPose();
+    }
+
+    private void renderShockwaveTelegraph(PoseStack poseStack, MultiBufferSource buffer,
+                                          boolean ominous, int pulseFlash, float partialTicks,
+                                          float time, double floorOffsetY) {
+        float progress = Mth.clamp(1.0F - ((pulseFlash - partialTicks) / 50.0F), 0.0F, 1.0F);
+        float pulse = 0.65F + 0.35F * Mth.sin(time * 0.6F);
+        int r = ominous ? 255 : 0;
+        int g = ominous ? 45 : 220;
+        int b = ominous ? 90 : 255;
+
+        float outerRadius = 10.5F;
+        float innerRim = outerRadius - 0.35F;
+        float convergingOuter = Mth.lerp(progress, outerRadius, 1.2F);
+        float convergingInner = Math.max(0.4F, convergingOuter - 0.45F);
+
+        int fillAlpha = Math.round((35 + 45 * progress) * pulse);
+        int rimAlpha = Math.round(220 * pulse);
+
+        poseStack.pushPose();
+        poseStack.translate(0.0D, floorOffsetY, 0.0D);
+        VertexConsumer vc = buffer.getBuffer(RenderType.entityTranslucentEmissive(
+                ResourceLocation.withDefaultNamespace("textures/block/white_concrete.png")));
+        org.joml.Matrix4f mat = poseStack.last().pose();
+
+        int segs = 36;
+        for (int i = 0; i < segs; i++) {
+            double a0 = (2.0D * Math.PI * i) / segs;
+            double a1 = (2.0D * Math.PI * (i + 1)) / segs;
+            float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
+            float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+
+            // Translucent floor danger disc
+            vc.addVertex(mat, 0f, 0f, 0f).setColor(r, g, b, fillAlpha).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 1, 0);
+            vc.addVertex(mat, c0 * innerRim, 0f, s0 * innerRim).setColor(r, g, b, fillAlpha).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 1, 0);
+            vc.addVertex(mat, c1 * innerRim, 0f, s1 * innerRim).setColor(r, g, b, fillAlpha).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 1, 0);
+            vc.addVertex(mat, 0f, 0f, 0f).setColor(r, g, b, fillAlpha).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 1, 0);
+
+            // Fixed outer boundary ring
+            drawRingSeg(vc, mat, c0, s0, c1, s1, innerRim, outerRadius, 0.02f, r, g, b, rimAlpha);
+            // Converging timing ring (shrinks from outerRadius -> center as blast approaches)
+            drawRingSeg(vc, mat, c0, s0, c1, s1, convergingInner, convergingOuter, 0.04f, 255, 255, 255, 235);
+        }
+        poseStack.popPose();
+    }
+
+    private static void drawRingSeg(VertexConsumer vc, org.joml.Matrix4f mat,
+                                    float c0, float s0, float c1, float s1,
+                                    float rIn, float rOut, float y,
+                                    int r, int g, int b, int a) {
+        vc.addVertex(mat, c0 * rIn, y, s0 * rIn).setColor(r, g, b, a).setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 1, 0);
+        vc.addVertex(mat, c0 * rOut, y, s0 * rOut).setColor(r, g, b, a).setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 1, 0);
+        vc.addVertex(mat, c1 * rOut, y, s1 * rOut).setColor(r, g, b, a).setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 1, 0);
+        vc.addVertex(mat, c1 * rIn, y, s1 * rIn).setColor(r, g, b, a).setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(0xF000F0).setNormal(0, 1, 0);
     }
 
     @Override

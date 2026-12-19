@@ -476,11 +476,18 @@ public class PandemoniaEntity extends Monster {
     private void tickKnockbackPulse(ServerLevel level, List<ServerPlayer> arenaPlayers) {
         this.knockbackPulseCooldown--;
 
-        // 40-tick (2s) visible Magic Circle AOE indicator before the knockback pulse fires
-        if (this.knockbackPulseCooldown == 40) {
-            this.entityData.set(PULSE_FLASH_TICKS, 40);
+        // 50-tick (2.5s) unmistakable telegraph before the knockback pulse fires
+        if (this.knockbackPulseCooldown == 50) {
+            this.entityData.set(PULSE_FLASH_TICKS, 50);
             level.playSound(null, this.blockPosition(), SoundEvents.WARDEN_SONIC_CHARGE,
-                    SoundSource.HOSTILE, 1.6F, 1.2F);
+                    SoundSource.HOSTILE, 1.8F, 1.1F);
+            for (ServerPlayer player : arenaPlayers) {
+                player.displayClientMessage(
+                        Component.literal(this.isOminous()
+                                ? "§cPandemonia is charging a shockwave! Step back!"
+                                : "§bPandemonia is charging a shockwave! Step back!"),
+                        true);
+            }
             ElementalMagicCircleType circleType = this.isOminous()
                     ? ElementalMagicCircleType.FIRE
                     : ElementalMagicCircleType.WATER;
@@ -489,10 +496,14 @@ public class PandemoniaEntity extends Monster {
                 if (getLayerState(layer) == STATE_DESTROYED) continue;
                 Vec3 ringCenter = new Vec3(getAnchorX(), getAnchorY() + (layer * 9.0D) + 0.12D, getAnchorZ());
                 NetworkHandler.sendElementalCircle(level, ringCenter, up, circleType,
-                        ElementalMagicCircleType.Mode.AIM_RING, 10.5F, 40, 10);
+                        ElementalMagicCircleType.Mode.AIM_RING, 10.5F, 50, 10);
             }
         }
-        if (this.knockbackPulseCooldown > 0 && this.knockbackPulseCooldown <= 40 && this.knockbackPulseCooldown % 5 == 0) {
+        if (this.knockbackPulseCooldown == 25 || this.knockbackPulseCooldown == 10) {
+            level.playSound(null, this.blockPosition(), SoundEvents.NOTE_BLOCK_CHIME.value(),
+                    SoundSource.HOSTILE, 1.6F, this.knockbackPulseCooldown == 10 ? 1.8F : 1.3F);
+        }
+        if (this.knockbackPulseCooldown > 0 && this.knockbackPulseCooldown <= 50 && this.knockbackPulseCooldown % 4 == 0) {
             for (int layer = 0; layer < LAYER_COUNT; layer++) {
                 if (getLayerState(layer) == STATE_DESTROYED) continue;
                 double cy = getAnchorY() + LAYER_CENTER_Y_OFFSETS[layer];
@@ -507,11 +518,11 @@ public class PandemoniaEntity extends Monster {
             if (getLayerState(layer) == STATE_DESTROYED) continue;
             double centerY = getAnchorY() + LAYER_CENTER_Y_OFFSETS[layer];
             Vec3 center = new Vec3(getAnchorX(), centerY, getAnchorZ());
-            triggerKnockbackBlast(level, center, 10.5D, 0.72D);
+            triggerKnockbackBlast(level, center, 10.5D, 1.15D);
         }
 
-        int baseCd = isOminous() ? 160 : 210;
-        this.knockbackPulseCooldown = Math.max(70, Math.round(baseCd / getSpeedMultiplier()));
+        int baseCd = isOminous() ? 200 : 260;
+        this.knockbackPulseCooldown = Math.max(90, Math.round(baseCd / getSpeedMultiplier()));
     }
 
     private void triggerKnockbackBlast(ServerLevel level, Vec3 center, double radius, double pushScale) {
@@ -529,7 +540,7 @@ public class PandemoniaEntity extends Monster {
                 if (horiz.lengthSqr() < 1.0E-4D) {
                     horiz = new Vec3(1.0D, 0.0D, 0.0D);
                 }
-                Vec3 knock = horiz.normalize().scale(pushScale).add(0.0D, 0.30D, 0.0D);
+                Vec3 knock = horiz.normalize().scale(pushScale).add(0.0D, 0.42D, 0.0D);
                 player.setDeltaMovement(knock);
                 player.hurtMarked = true;
             }
@@ -616,6 +627,19 @@ public class PandemoniaEntity extends Monster {
         }
         // Pandemonia cannot be hurt directly; players must break eyes and hit exposed crystals.
         return false;
+    }
+
+    @Override
+    public net.minecraft.world.entity.item.ItemEntity spawnAtLocation(net.minecraft.world.item.ItemStack stack, float offsetY) {
+        if (stack.isEmpty() || this.level().isClientSide) {
+            return null;
+        }
+        net.minecraft.world.entity.item.ItemEntity item = new net.minecraft.world.entity.item.ItemEntity(
+                this.level(), getAnchorX(), getAnchorY() + 0.5D, getAnchorZ(), stack);
+        item.setDeltaMovement(Vec3.ZERO);
+        item.setDefaultPickUpDelay();
+        this.level().addFreshEntity(item);
+        return item;
     }
 
     @Override

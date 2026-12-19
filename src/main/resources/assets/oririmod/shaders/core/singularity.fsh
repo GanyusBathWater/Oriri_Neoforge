@@ -260,7 +260,8 @@ vec4 sampleBackground(
         if (finalDirView.z >= -0.01) {
             return vec4(fallbackSky, 1.0);
         }
-        vec4 clip = Proj * vec4(finalDirView, 1.0);
+        // Project with w=0.0 (direction at infinity) so Minecraft's view-bobbing translation in Proj never shakes the skybox!
+    vec4 clip = Proj * vec4(finalDirView, 0.0);
         if (clip.w <= 0.0001) {
             return vec4(fallbackSky, 1.0);
         }
@@ -292,7 +293,8 @@ vec4 sampleBackground(
     if (finalDirView.z >= -0.01) {
         return vec4(skyFallback, 1.0);
     }
-    vec4 clip = Proj * vec4(finalDirView, 1.0);
+    // Project with w=0.0 (direction at infinity) so Minecraft's view-bobbing translation in Proj never shakes the skybox!
+    vec4 clip = Proj * vec4(finalDirView, 0.0);
     if (clip.w <= 0.0001) {
         return vec4(skyFallback, 1.0);
     }

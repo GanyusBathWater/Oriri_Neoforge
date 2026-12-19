@@ -149,6 +149,11 @@ public class GiantSwordEntity extends Entity implements GeoEntity {
     }
 
     @Override
+    public boolean shouldBeSaved() {
+        return false;
+    }
+
+    @Override
     public void tick() {
         super.tick();
         

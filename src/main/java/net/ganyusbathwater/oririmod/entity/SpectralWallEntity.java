@@ -151,6 +151,11 @@ public class SpectralWallEntity extends Entity {
     }
 
     @Override
+    public boolean shouldBeSaved() {
+        return false;
+    }
+
+    @Override
     public void tick() {
         super.tick();
 
