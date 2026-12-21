@@ -20,8 +20,8 @@ public class UpgradedSaplingBlock extends SaplingBlock {
 
     @Override
     public boolean mayPlaceOn(BlockState state, BlockGetter level, BlockPos pos) {
-        // Upgraded saplings can be placed and grown on any non-air, non-liquid block
-        return !state.isAir() && !(state.getBlock() instanceof LiquidBlock);
+        // Upgraded saplings can be placed on any full solid block (excluding walkthrough blocks like saplings or cobwebs)
+        return state.isCollisionShapeFullBlock(level, pos);
     }
 
     @Override

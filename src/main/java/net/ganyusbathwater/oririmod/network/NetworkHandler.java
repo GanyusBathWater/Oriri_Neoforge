@@ -80,6 +80,8 @@ public final class NetworkHandler {
             "sync_visual_debug");
     public static final ResourceLocation WHITE_HOLE_BARRAGE = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID,
             "white_hole_barrage");
+    public static final ResourceLocation RIFT_DEBUG = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID,
+            "rift_debug");
 
     private NetworkHandler() {
     }
@@ -253,6 +255,59 @@ public final class NetworkHandler {
                         );
                         for (var e : entities) {
                             e.discard();
+                        }
+                    }
+                }));
+
+        // Space-Time Rift debug spawn / close / clear (creative/OP only)
+        registrar.playToServer(
+                net.ganyusbathwater.oririmod.network.packet.RiftDebugPayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.RiftDebugPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (!(ctx.player() instanceof ServerPlayer sp) || !(sp.isCreative() || sp.hasPermissions(2))) {
+                        return;
+                    }
+                    if (payload.action() == net.ganyusbathwater.oririmod.network.packet.RiftDebugPayload.ACTION_SPAWN) {
+                        var frameStyle = net.ganyusbathwater.oririmod.entity.custom.RiftFrameStyle.byId(payload.frameStyleId());
+                        var interiorStyle = net.ganyusbathwater.oririmod.entity.custom.RiftInteriorStyle.byId(payload.interiorStyleId());
+                        var palette = net.ganyusbathwater.oririmod.entity.custom.RiftColorPalette.byId(payload.colorPaletteId());
+
+                        float size = net.minecraft.util.Mth.clamp(payload.size(),
+                                net.ganyusbathwater.oririmod.entity.custom.RiftEntity.MIN_SIZE,
+                                net.ganyusbathwater.oririmod.entity.custom.RiftEntity.MAX_SIZE);
+                        float width = (frameStyle == net.ganyusbathwater.oririmod.entity.custom.RiftFrameStyle.CRACKED_GLASS)
+                                ? size * 0.95f
+                                : size * 0.52f;
+                        float height = size;
+
+                        net.minecraft.world.phys.Vec3 eye = sp.getEyePosition();
+                        net.minecraft.world.phys.Vec3 look = sp.getLookAngle();
+                        double dist = Math.max(6.5, size * 0.72);
+                        net.minecraft.world.phys.Vec3 spawnPos = eye.add(look.scale(dist));
+
+                        float yaw = sp.getYRot();
+                        float pitch = payload.matchPlayerPitch() ? sp.getXRot() : 0.0f;
+                        float roll = payload.rollDeg();
+
+                        var rift = new net.ganyusbathwater.oririmod.entity.custom.RiftEntity(
+                                sp.serverLevel(), spawnPos.x, spawnPos.y, spawnPos.z);
+                        rift.configure(frameStyle, interiorStyle, palette, width, height, yaw, pitch, roll, -1);
+                        sp.serverLevel().addFreshEntity(rift);
+                    } else if (payload.action() == net.ganyusbathwater.oririmod.network.packet.RiftDebugPayload.ACTION_CLOSE_ALL) {
+                        var entities = sp.serverLevel().getEntities(
+                                net.ganyusbathwater.oririmod.entity.ModEntities.RIFT.get(),
+                                e -> true
+                        );
+                        for (var r : entities) {
+                            r.beginClosing();
+                        }
+                    } else if (payload.action() == net.ganyusbathwater.oririmod.network.packet.RiftDebugPayload.ACTION_CLEAR_ALL) {
+                        var entities = sp.serverLevel().getEntities(
+                                net.ganyusbathwater.oririmod.entity.ModEntities.RIFT.get(),
+                                e -> true
+                        );
+                        for (var r : entities) {
+                            r.discard();
                         }
                     }
                 }));

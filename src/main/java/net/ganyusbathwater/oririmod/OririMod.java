@@ -261,7 +261,7 @@ public class OririMod {
             net.ganyusbathwater.oririmod.entity.ModEntities.REX_ARANEA.get(),
             net.minecraft.world.entity.SpawnPlacementTypes.ON_GROUND,
             net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
-            net.minecraft.world.entity.Mob::checkMobSpawnRules,
+            net.ganyusbathwater.oririmod.entity.custom.RexAraneaEntity::checkRexAraneaSpawnRules,
             net.neoforged.neoforge.event.entity.RegisterSpawnPlacementsEvent.Operation.REPLACE
         );
         event.register(

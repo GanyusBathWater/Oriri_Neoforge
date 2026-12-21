@@ -68,7 +68,7 @@ import java.util.UUID;
 @EventBusSubscriber(modid = OririMod.MOD_ID)
 public class RaceEventHandler {
 
-    private static final ResourceLocation LAMIA_HARD_SLOW_ID = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "lamia_hard_block_slow");
+    private static final ResourceLocation LAMIA_COLD_SLOW_ID = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "lamia_cold_biome_slow");
     private static final ResourceLocation LAMIA_CRAWL_SPEED_ID = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "lamia_crawl_speed");
     private static final ResourceLocation LIZARD_COLD_BREAK_ID = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "lizard_cold_break");
     private static final ResourceLocation LIZARD_COLD_ATK_ID = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "lizard_cold_atk");
@@ -110,17 +110,18 @@ public class RaceEventHandler {
         }
 
         // 2. Dynamic Attribute Modifiers
+        Biome biome = level.getBiome(player.blockPosition()).value();
+        float temp = biome.getBaseTemperature();
+
         boolean lamiaSneakOrCrawl = player.isCrouching() || (player.isVisuallySwimming() && !player.isInWater());
-        updateTransientModifier(player, Attributes.MOVEMENT_SPEED, LAMIA_HARD_SLOW_ID,
-                race == PlayerRace.LAMIA && !lamiaSneakOrCrawl && isOnHardBlock(level, player) ? -0.25 : 0.0,
+        updateTransientModifier(player, Attributes.MOVEMENT_SPEED, LAMIA_COLD_SLOW_ID,
+                race == PlayerRace.LAMIA && temp <= 0.5F ? -0.25 : 0.0,
                 AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
         updateTransientModifier(player, Attributes.MOVEMENT_SPEED, LAMIA_CRAWL_SPEED_ID,
                 race == PlayerRace.LAMIA && lamiaSneakOrCrawl ? 0.50 : 0.0,
                 AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
 
-        Biome biome = level.getBiome(player.blockPosition()).value();
-        float temp = biome.getBaseTemperature();
         double lizardCold = (race == PlayerRace.LIZARD && temp <= 0.5F) ? -0.15 : 0.0;
         updateTransientModifier(player, Attributes.BLOCK_BREAK_SPEED, LIZARD_COLD_BREAK_ID, lizardCold, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
         updateTransientModifier(player, Attributes.ATTACK_SPEED, LIZARD_COLD_ATK_ID, lizardCold, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
@@ -242,12 +243,6 @@ public class RaceEventHandler {
                 inst.addTransientModifier(new AttributeModifier(id, amount, op));
             }
         }
-    }
-
-    private static boolean isOnHardBlock(Level level, Player player) {
-        BlockPos below = BlockPos.containing(player.getX(), player.getY() - 0.1, player.getZ());
-        BlockState state = level.getBlockState(below);
-        return !state.isAir() && state.getDestroySpeed(level, below) > 0.5F;
     }
 
     private static boolean isPlantBlock(BlockState state) {

@@ -39,6 +39,7 @@ public class MagicBoltEntity extends ThrowableItemProjectile {
     private static final EntityDataAccessor<Integer> ABILITY = SynchedEntityData.defineId(MagicBoltEntity.class,
             EntityDataSerializers.INT);
     private int spawnGraceTicks = 0;
+    private Vec3 sonicInitialTraceStart = null;
 
     private static final EntityDataAccessor<Float> SPEED = SynchedEntityData.defineId(MagicBoltEntity.class,
             EntityDataSerializers.FLOAT);
@@ -130,6 +131,9 @@ public class MagicBoltEntity extends ThrowableItemProjectile {
 
     public void setAbility(MagicBoltAbility ability) {
         entityData.set(ABILITY, ability.ordinal());
+        if (ability == MagicBoltAbility.SONIC) {
+            this.spawnGraceTicks = 0;
+        }
         this.refreshDimensions();
     }
 
@@ -157,15 +161,16 @@ public class MagicBoltEntity extends ThrowableItemProjectile {
         // SONIC bolts use a doubled base hit radius (0.6F vs vanilla 0.3F) and +50% more at Level 2+ (0.9F).
         if (!level().isClientSide && spawnGraceTicks == 0 && getAbility() == MagicBoltAbility.SONIC) {
             float hitMargin = getUpgradeLevel() >= 2 ? 0.9F : 0.6F;
-            Vec3 start = this.position();
+            Vec3 start = this.sonicInitialTraceStart != null ? this.sonicInitialTraceStart : this.position();
+            this.sonicInitialTraceStart = null;
             Vec3 delta = this.getDeltaMovement();
-            Vec3 end = start.add(delta);
+            Vec3 end = this.position().add(delta);
             BlockHitResult blockHit = level().clip(new ClipContext(
                     start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, this));
             Vec3 entityTraceEnd = blockHit.getType() != HitResult.Type.MISS ? blockHit.getLocation() : end;
             EntityHitResult entityHit = ProjectileUtil.getEntityHitResult(
                     level(), this, start, entityTraceEnd,
-                    this.getBoundingBox().expandTowards(delta).inflate(1.0D + hitMargin),
+                    this.getBoundingBox().expandTowards(end.subtract(start)).inflate(1.0D + hitMargin),
                     this::canHitEntity, hitMargin);
             if (entityHit != null) {
                 this.onHit(entityHit);
@@ -220,6 +225,8 @@ public class MagicBoltEntity extends ThrowableItemProjectile {
 
     @Override
     protected boolean canHitEntity(Entity entity) {
+        if (entity == getOwner())
+            return false;
         if (spawnGraceTicks > 0)
             return false;
         return super.canHitEntity(entity);
@@ -299,7 +306,8 @@ public class MagicBoltEntity extends ThrowableItemProjectile {
         }
 
         Vec3 view = shooter.getViewVector(1.0F).normalize();
-        Vec3 muzzle = computeSpawnMuzzle(shooter, 1.2D);
+        boolean isSonic = getAbility() == MagicBoltAbility.SONIC;
+        Vec3 muzzle = computeSpawnMuzzle(shooter, isSonic ? 0.35D : 1.2D);
         setPos(muzzle.x, muzzle.y, muzzle.z);
 
         setVelocityAndRotation(view, speed);
@@ -315,7 +323,12 @@ public class MagicBoltEntity extends ThrowableItemProjectile {
         this.yo = getY();
         this.zo = getZ();
 
-        this.spawnGraceTicks = Math.max(this.spawnGraceTicks, 2);
+        if (isSonic) {
+            this.spawnGraceTicks = 0;
+            this.sonicInitialTraceStart = shooter.getEyePosition();
+        } else {
+            this.spawnGraceTicks = Math.max(this.spawnGraceTicks, 2);
+        }
     }
 
     @Override

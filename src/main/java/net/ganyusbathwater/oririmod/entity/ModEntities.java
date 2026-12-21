@@ -780,6 +780,21 @@ public final class ModEntities {
                                                                                         "arena_escape_portal")
                                                                         .toString()));
 
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.RiftEntity>> RIFT = ENTITIES
+                        .register("rift",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.RiftEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.RiftEntity::new,
+                                                                        MobCategory.MISC)
+                                                        .sized(1.0F, 2.0F)
+                                                        .clientTrackingRange(20)
+                                                        .updateInterval(2)
+                                                        .fireImmune()
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "rift")
+                                                                        .toString()));
+
         public static void register(IEventBus modBus) {
 
                 ENTITIES.register(modBus);

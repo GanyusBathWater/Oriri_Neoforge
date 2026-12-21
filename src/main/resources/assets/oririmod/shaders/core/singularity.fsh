@@ -20,7 +20,7 @@ uniform vec4 DiskParams;
 uniform vec4 FxParams;
 // PatchParams: x=halfYawRad, y=halfPitchRad, z=bhDistRs, w=diskTiltRad (used in sky modes)
 uniform vec4 PatchParams;
-// SkyParams:   x=angularScale (0.5 = 2x visual size), y=hasDhDepth (1=yes, 0=no), z/w=reserved
+// SkyParams:   x=angularScale (0.5 = 2x visual size), y=hasDhDepth (1=yes, 0=no), z=skyDyeStrength (0..1), w=reserved
 uniform vec4 SkyParams;
 // MorphParams: x=holeMorph (0=black hole, 1=white hole), y=collapseScale (1=normal, 0.08=pinch),
 //              z=shockwaveRadius (r_s units, 0=off), w=flashBoost (0..1 tension/bounce glow)
@@ -837,6 +837,44 @@ void main() {
         outRgb = accumColor + horizonRgb;
     } else {
         vec4 bg = sampleBackground(finalDirView, finalDirWorld, renderMode, hasSkyAtlas, hasDepth, bhDistView, patchEdgeTaper);
+
+        // Atmospheric Sky Dye based on the active Black/White Hole palette (Sky Mode only)
+        if (isSkyMode && SkyParams.z > 0.002) {
+            float dyeAmt = clamp(SkyParams.z, 0.0, 1.0);
+            float elev = clamp(finalDirWorld.y, 0.0, 1.0);
+            float towardHole = pow(clamp(-origDirPatch.z, 0.0, 1.0), 1.8);
+
+            if (hasSkyAtlas < 0.5) {
+                // Normal / Complementary Sky: strong atmospheric tint preserving clouds & stars!
+                float lum = dot(bg.rgb, vec3(0.299, 0.587, 0.114));
+                vec3 bhZenith  = OuterColor * 0.42 + InnerColor * 0.12;
+                vec3 bhHorizon = mix(OuterColor, InnerColor, 0.58);
+                vec3 whZenith  = mix(InnerColor * 0.72, RingColor * 0.85, 0.45);
+                vec3 whHorizon = mix(InnerColor, mix(RingColor, vec3(1.0, 0.99, 0.96), 0.35), 0.65);
+
+                vec3 zenithCol  = mix(bhZenith,  whZenith,  holeMorph);
+                vec3 horizonCol = mix(bhHorizon, whHorizon, holeMorph);
+                vec3 skyTint    = mix(horizonCol, zenithCol, pow(max(elev, 1e-4), 0.52));
+
+                // Preserve bright clouds & stars via luminance modulation (moodier for BH, brighter for WH)
+                float contrastBase = mix(0.36, 0.62, holeMorph);
+                float contrastGain = mix(1.05, 0.92, holeMorph);
+                vec3 dyedSky = skyTint * (contrastBase + contrastGain * lum);
+
+                // Extra warm/radiant atmospheric scatter looking toward the hole
+                dyedSky += mix(InnerColor, RingColor, holeMorph) * (towardHole * (0.14 + 0.18 * holeMorph + 0.22 * flashBoost));
+
+                float blendFactor = clamp((0.68 + 0.16 * towardHole) * dyeAmt, 0.0, 0.88);
+                bg.rgb = mix(bg.rgb, dyedSky, blendFactor);
+            } else {
+                // Lunar Skybox: keep deep space dark & crisp, add subtle colored nebula/horizon glow!
+                float horizonBand = 1.0 - smoothstep(0.0, 0.48, abs(finalDirWorld.y));
+                float nebulaMask = horizonBand * 0.12 + towardHole * (0.16 + 0.10 * holeMorph);
+                vec3 nebulaCol = mix(OuterColor, InnerColor, 0.42 + 0.38 * holeMorph);
+                bg.rgb += nebulaCol * (nebulaMask * dyeAmt);
+            }
+        }
+
         outRgb = accumColor + T * bg.rgb;
 
         // Special alpha handling for Sky Bake WITHOUT SkyAtlas (vanilla sky under shaderpacks):

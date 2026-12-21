@@ -10,7 +10,7 @@
   "spawners": [
     {
       "type": "oririmod:rex_aranea",
-      "weight": 15,
+      "weight": 6,
       "minCount": 1,
       "maxCount": 1
     }

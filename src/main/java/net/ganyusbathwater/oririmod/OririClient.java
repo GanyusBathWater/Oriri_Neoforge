@@ -381,11 +381,45 @@ public class OririClient {
      */
     @SubscribeEvent
     public static void onComputeFogColor(ViewportEvent.ComputeFogColor event) {
+        net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.updateSmoothState();
+
         if (net.ganyusbathwater.oririmod.client.skybox.LunarSkyboxState.isEnabled()) {
             event.setRed(0.0f);
             event.setGreen(0.0f);
             event.setBlue(0.0f);
             return;
+        }
+
+        // Smoothly dye horizon fog to match the active Sky Black/White Hole color palette
+        float skyDye = net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.getSkyDyeStrength();
+        if (skyDye > 0.002f) {
+            float m = net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.getLastHoleMorph();
+            float oR = net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.getOuterR();
+            float oG = net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.getOuterG();
+            float oB = net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.getOuterB();
+            float iR = net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.getInnerR();
+            float iG = net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.getInnerG();
+            float iB = net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.getInnerB();
+            float rR = net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.getRingR();
+            float rG = net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.getRingG();
+            float rB = net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState.getRingB();
+
+            // Black hole -> deep ominous horizon tint; White hole -> brighter luminous horizon tint
+            float bhFogR = oR * 0.45f + iR * 0.55f;
+            float bhFogG = oG * 0.45f + iG * 0.55f;
+            float bhFogB = oB * 0.45f + iB * 0.55f;
+            float whFogR = iR * 0.45f + rR * 0.55f;
+            float whFogG = iG * 0.45f + rG * 0.55f;
+            float whFogB = iB * 0.45f + rB * 0.55f;
+
+            float targetR = bhFogR + (whFogR - bhFogR) * m;
+            float targetG = bhFogG + (whFogG - bhFogG) * m;
+            float targetB = bhFogB + (whFogB - bhFogB) * m;
+
+            float blend = Math.min(0.75f, skyDye * 0.75f);
+            event.setRed(event.getRed() * (1.0f - blend) + targetR * blend);
+            event.setGreen(event.getGreen() * (1.0f - blend) + targetG * blend);
+            event.setBlue(event.getBlue() * (1.0f - blend) + targetB * blend);
         }
 
         if (net.ganyusbathwater.oririmod.events.disaster.ClientDisasterState.isDisasterActive()

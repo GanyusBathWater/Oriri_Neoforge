@@ -326,7 +326,7 @@ public final class SkySingularityRenderer {
             SingularityShaderHolder.setVec4(shader, "SkyParams",
                     SkySingularityState.getAngularScale(),
                     0.0f,
-                    0.0f,
+                    SkySingularityState.getSkyDyeStrength(),
                     0.0f
             );
             SingularityShaderHolder.setVec4(shader, "MorphParams",
@@ -428,7 +428,7 @@ public final class SkySingularityRenderer {
         SingularityShaderHolder.setVec4(shader, "SkyParams",
                 SkySingularityState.getAngularScale(),
                 hasDhDepth ? 1.0f : 0.0f,
-                0.0f,
+                SkySingularityState.getSkyDyeStrength(),
                 0.0f
         );
         SingularityShaderHolder.setVec4(shader, "MorphParams",

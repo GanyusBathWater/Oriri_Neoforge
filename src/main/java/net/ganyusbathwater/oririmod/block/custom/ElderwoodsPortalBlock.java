@@ -1,6 +1,7 @@
 package net.ganyusbathwater.oririmod.block.custom;
 
 import net.ganyusbathwater.oririmod.block.ModBlocks;
+import net.ganyusbathwater.oririmod.world.data.ElderwoodsPortalSavedData;
 import net.ganyusbathwater.oririmod.worldgen.ModDimensions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -63,17 +64,45 @@ public class ElderwoodsPortalBlock extends Block implements Portal {
         if (serverlevel == null) {
             return null;
         } else {
-            ElderwoodsPortalForcer forcer = new ElderwoodsPortalForcer(serverlevel);
-            BlockPos targetPos = entity.blockPosition();
+            ElderwoodsPortalForcer sourceForcer = new ElderwoodsPortalForcer(level);
+            ElderwoodsPortalForcer destForcer = new ElderwoodsPortalForcer(serverlevel);
 
-            // 1:1 coordinate mapping as approved in the implementation plan
-            var optional = forcer.findPortalAround(targetPos, false, serverlevel.getWorldBorder());
+            // Normalize to the source portal's bottom-left corner so multiple players standing
+            // in different blocks of the same portal resolve the exact same link and origin.
+            BlockPos sourceCorner = sourceForcer.locateBottomCorner(pos, ModBlocks.ELDERWOODS_PORTAL_BLOCK.get());
+            ElderwoodsPortalSavedData sourceData = ElderwoodsPortalSavedData.get(level);
+            ElderwoodsPortalSavedData destData = ElderwoodsPortalSavedData.get(serverlevel);
+            sourceData.addPortal(sourceCorner);
+
+            // 1. Check persisted portal link first (instant, O(1), guarantees no duplicate portals in multiplayer)
+            BlockPos linkedDest = sourceData.getLink(sourceCorner);
+            if (linkedDest != null) {
+                if (destForcer.isPortalAt(linkedDest)) {
+                    BlockPos finalPos = destForcer.locateBottomCorner(linkedDest, ModBlocks.ELDERWOODS_PORTAL_BLOCK.get());
+                    return new DimensionTransition(serverlevel,
+                            new Vec3(finalPos.getX() + 0.5, finalPos.getY(), finalPos.getZ() + 0.5),
+                            entity.getDeltaMovement(), entity.getYRot(), entity.getXRot(),
+                            DimensionTransition.DO_NOTHING);
+                } else {
+                    sourceData.removeLink(sourceCorner);
+                    destData.removePortal(linkedDest);
+                }
+            }
+
+            // 2. Search known/loaded portals around 1:1 coordinates without generating unvisited chunks
+            var optional = destForcer.findPortalAround(sourceCorner, false, serverlevel.getWorldBorder());
             if (optional.isEmpty()) {
-                optional = forcer.createPortal(targetPos, level.getBlockState(pos).getValue(AXIS));
+                Direction.Axis axis = level.getBlockState(pos).hasProperty(AXIS)
+                        ? level.getBlockState(pos).getValue(AXIS)
+                        : Direction.Axis.X;
+                optional = destForcer.createPortal(sourceCorner, axis);
             }
 
             if (optional.isPresent()) {
-                BlockPos finalPos = optional.get().minCorner;
+                BlockPos finalPos = optional.get().minCorner.immutable();
+                destData.addPortal(finalPos);
+                sourceData.setLink(sourceCorner, finalPos);
+                destData.setLink(finalPos, sourceCorner);
                 return new DimensionTransition(serverlevel,
                         new Vec3(finalPos.getX() + 0.5, finalPos.getY(), finalPos.getZ() + 0.5),
                         entity.getDeltaMovement(), entity.getYRot(), entity.getXRot(),
@@ -232,6 +261,9 @@ public class ElderwoodsPortalBlock extends Block implements Portal {
                     .forEach((pos) -> {
                         this.level.setBlock(pos, blockstate, 18);
                     });
+            if (this.level instanceof ServerLevel serverLevel && this.bottomLeft != null) {
+                ElderwoodsPortalSavedData.get(serverLevel).addPortal(this.bottomLeft);
+            }
         }
     }
 }

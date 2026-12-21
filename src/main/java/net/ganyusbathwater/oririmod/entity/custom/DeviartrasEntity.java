@@ -134,6 +134,9 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
     private int defensiveThornsCooldown = 200;
     private int consecutiveMeleeHits = 0;
     private int hitDecayTimer = 0;
+    private int defensiveHitCount = 0;
+    private int defensiveHitDecayTimer = 0;
+    private int defensiveRepulseCooldown = 0;
 
     // ── Hit & Run mechanic ─────────────────────────────────────────────────────
     /**
@@ -329,12 +332,25 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
             if (defensiveThornsCooldown > 0) {
                 defensiveThornsCooldown--;
             }
+            if (defensiveRepulseCooldown > 0) {
+                defensiveRepulseCooldown--;
+            }
+            if (defensiveHitDecayTimer > 0) {
+                defensiveHitDecayTimer--;
+                if (defensiveHitDecayTimer == 0) {
+                    defensiveHitCount = 0;
+                }
+            }
             if (defensiveThornsTimer > 0) {
                 defensiveThornsTimer--;
                 this.setDeltaMovement(0, this.getDeltaMovement().y, 0); // Remain stationary while defending
                 this.setYRot(this.yRotO);
-                if (defensiveThornsTimer == 0 && naturesApostleTimer <= 0) {
-                    this.setAttackType(ATTACK_NONE);
+                if (defensiveThornsTimer == 0) {
+                    defensiveHitCount = 0;
+                    defensiveHitDecayTimer = 0;
+                    if (naturesApostleTimer <= 0) {
+                        this.setAttackType(ATTACK_NONE);
+                    }
                 }
             }
 
@@ -411,7 +427,8 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
             } else if (target != null && target.isAlive() && !isDefeated && getAttackType() == ATTACK_NONE) {
                 double distSq = this.distanceToSqr(target);
                 if (distSq <= 22.0 && meleeCooldown <= 0) {
-                    meleeSporeRepulse = distSq <= 9.0 || this.random.nextFloat() < 0.40F;
+                    // Spore Repulse only triggers as a defensive counter-explosion, never randomly during normal melee
+                    meleeSporeRepulse = false;
                     double dx = target.getX() - this.getX();
                     double dz = target.getZ() - this.getZ();
                     double len = Math.sqrt(dx * dx + dz * dz);
@@ -422,17 +439,11 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
                     meleeCooldown = isPhase2() ? 45 : 55;
 
                     if (this.level() instanceof ServerLevel sl) {
-                        if (meleeSporeRepulse) {
-                            BlockPos centerGround = snapDeviartrasGround(sl, this.blockPosition());
+                        for (int i = 1; i <= 3; i++) {
+                            net.minecraft.world.phys.Vec3 p = this.position().add(meleeLockedDir.scale(i * 2.1));
+                            BlockPos gp = snapDeviartrasGround(sl, BlockPos.containing(p));
                             net.ganyusbathwater.oririmod.network.NetworkHandler.sendAoEIndicatorToPlayersAround(
-                                    sl, centerGround, 4.2F, 35, 0x8855FF44);
-                        } else {
-                            for (int i = 1; i <= 3; i++) {
-                                net.minecraft.world.phys.Vec3 p = this.position().add(meleeLockedDir.scale(i * 2.1));
-                                BlockPos gp = snapDeviartrasGround(sl, BlockPos.containing(p));
-                                net.ganyusbathwater.oririmod.network.NetworkHandler.sendAoEIndicatorToPlayersAround(
-                                        sl, gp, 1.65F, 35, 0x8833CC55);
-                            }
+                                    sl, gp, 1.65F, 35, 0x8833CC55);
                         }
                     }
                 }
@@ -445,6 +456,40 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
 
             // ── Delegate attack goal cooldown tick ────────────────────────────
             if (attackGoal != null) attackGoal.tickGlobalCooldown();
+        }
+    }
+
+    private void triggerDefensiveSporeRepulse(ServerLevel sl) {
+        boolean isGodsTrial = net.ganyusbathwater.oririmod.world.GodsTrialData.get(sl).isActive();
+        int poisonDur = isGodsTrial ? 120 : 80;
+        float rad = 4.2F;
+        float damage = isPhase2() ? 8.0F : 6.0F;
+
+        sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.WITCH_THROW, SoundSource.HOSTILE, 1.3f, 0.8f);
+        sl.playSound(null, this.getX(), this.getY(), this.getZ(),
+                SoundEvents.SLIME_SQUISH, SoundSource.HOSTILE, 1.1f, 0.7f);
+        net.ganyusbathwater.oririmod.network.NetworkHandler.sendElementalCircle(
+                sl, this.position().add(0, 0.15, 0), new net.minecraft.world.phys.Vec3(0, 1, 0),
+                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.NATURE,
+                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.SHOCKWAVE_RING,
+                rad, 14, 3);
+        sl.sendParticles(ParticleTypes.FALLING_SPORE_BLOSSOM, this.getX(), this.getY() + 1.1, this.getZ(),
+                32, 1.8, 0.6, 1.8, 0.08);
+        sl.sendParticles(ParticleTypes.MYCELIUM, this.getX(), this.getY() + 0.4, this.getZ(),
+                28, 2.0, 0.3, 2.0, 0.12);
+
+        net.minecraft.world.phys.AABB box = this.getBoundingBox().inflate(rad, 1.5, rad);
+        for (LivingEntity hit : sl.getEntitiesOfClass(LivingEntity.class, box,
+                e -> e.isAlive() && (e instanceof Player || e.getPersistentData().getBoolean("OririSummoned")))) {
+            double dx = hit.getX() - this.getX();
+            double dz = hit.getZ() - this.getZ();
+            if (dx * dx + dz * dz <= rad * rad) {
+                hit.hurt(this.damageSources().mobAttack(this), damage);
+                hit.addEffect(new MobEffectInstance(MobEffects.POISON, poisonDur, 0, false, true));
+                hit.addEffect(new MobEffectInstance(MobEffects.CONFUSION, 50, 0, false, true));
+                hit.knockback(1.45, this.getX() - hit.getX(), this.getZ() - hit.getZ());
+            }
         }
     }
 
@@ -621,6 +666,18 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
                 // Reset duration to punish player spam (do not reset on summon hits or AI locks forever)
                 if (attacker instanceof Player) {
                     defensiveThornsTimer = 100;
+                    if (!this.level().isClientSide && this.level() instanceof ServerLevel sl) {
+                        boolean isGodsTrial = net.ganyusbathwater.oririmod.world.GodsTrialData.get(sl).isActive();
+                        int hitsToTrigger = isGodsTrial ? 1 : 2;
+                        defensiveHitCount++;
+                        defensiveHitDecayTimer = 60; // 3-second window for quick succession
+                        if (defensiveHitCount >= hitsToTrigger && defensiveRepulseCooldown <= 0) {
+                            defensiveHitCount = 0;
+                            defensiveHitDecayTimer = 0;
+                            defensiveRepulseCooldown = 25;
+                            triggerDefensiveSporeRepulse(sl);
+                        }
+                    }
                 }
                 // 50% damage reduction
                 amount *= 0.5f;

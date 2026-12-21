@@ -5,17 +5,21 @@ import net.ganyusbathwater.oririmod.block.custom.ForcefieldEmitterBlock;
 import net.ganyusbathwater.oririmod.block.entity.ForcefieldEmitterBlockEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.piston.PistonStructureResolver;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.common.util.TriState;
 import net.neoforged.neoforge.event.entity.EntityMobGriefingEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDestroyBlockEvent;
 import net.neoforged.neoforge.event.entity.living.MobSpawnEvent;
@@ -76,6 +80,9 @@ public class ForcefieldEvents {
             BlockPos excludeSelf = (event.getPlacedBlock().getBlock() instanceof ForcefieldEmitterBlock) ? event.getPos() : null;
             if (ForcefieldEmitterBlockEntity.isFullProtectionNearby(level, event.getPos(), excludeSelf)) {
                 event.setCanceled(true);
+                if (player instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.inventoryMenu.sendAllDataToRemote();
+                }
             }
             return;
         }
@@ -102,6 +109,9 @@ public class ForcefieldEvents {
                     : ForcefieldEmitterBlockEntity.isProtectionNearby(level, snapshot.getPos());
             if (blocked) {
                 event.setCanceled(true);
+                if (placer instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.inventoryMenu.sendAllDataToRemote();
+                }
                 return;
             }
         }
@@ -113,15 +123,34 @@ public class ForcefieldEvents {
         if (player == null || player.isCreative()) return;
 
         ItemStack stack = event.getItemStack();
-        if (!isGriefingInteractionItem(stack)) return;
-
         Level level = event.getLevel();
         BlockPos clickedPos = event.getPos();
         BlockPos targetPos = event.getFace() != null ? clickedPos.relative(event.getFace()) : clickedPos;
 
+        // Block BlockItem placement BEFORE BlockItem.place() runs so the item is never consumed or desynced.
+        // Using setUseItem(TriState.FALSE) still lets players open chests/doors/buttons while holding blocks.
+        if (stack.getItem() instanceof BlockItem blockItem) {
+            BlockState clickedState = level.getBlockState(clickedPos);
+            BlockPos placePos = clickedState.canBeReplaced() ? clickedPos : targetPos;
+            BlockPos excludeSelf = (blockItem.getBlock() instanceof ForcefieldEmitterBlock) ? placePos : null;
+            if (ForcefieldEmitterBlockEntity.isFullProtectionNearby(level, placePos, excludeSelf)) {
+                event.setUseItem(TriState.FALSE);
+                if (player instanceof ServerPlayer serverPlayer) {
+                    serverPlayer.inventoryMenu.sendAllDataToRemote();
+                }
+                return;
+            }
+        }
+
+        if (!isGriefingInteractionItem(stack)) return;
+
         if (ForcefieldEmitterBlockEntity.isFullProtectionNearby(level, clickedPos)
                 || ForcefieldEmitterBlockEntity.isFullProtectionNearby(level, targetPos)) {
             event.setCanceled(true);
+            event.setCancellationResult(InteractionResult.FAIL);
+            if (player instanceof ServerPlayer serverPlayer) {
+                serverPlayer.inventoryMenu.sendAllDataToRemote();
+            }
         }
     }
 

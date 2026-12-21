@@ -4,7 +4,12 @@ import net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState;
 import net.ganyusbathwater.oririmod.client.render.singularity.SkySingularityState;
 import net.ganyusbathwater.oririmod.client.render.singularity.WhiteHoleBarrageRenderer;
 import net.ganyusbathwater.oririmod.client.skybox.LunarSkyboxState;
+import net.ganyusbathwater.oririmod.entity.custom.RiftColorPalette;
+import net.ganyusbathwater.oririmod.entity.custom.RiftEntity;
+import net.ganyusbathwater.oririmod.entity.custom.RiftFrameStyle;
+import net.ganyusbathwater.oririmod.entity.custom.RiftInteriorStyle;
 import net.ganyusbathwater.oririmod.network.packet.ClearSingularityPayload;
+import net.ganyusbathwater.oririmod.network.packet.RiftDebugPayload;
 import net.ganyusbathwater.oririmod.network.packet.SpawnSingularityPayload;
 import net.ganyusbathwater.oririmod.network.packet.VisualDebugActionPayload;
 import net.minecraft.ChatFormatting;
@@ -27,7 +32,8 @@ public class VisualDebugSelectionScreen extends Screen {
 
     private static final int TAB_SKY = 0;
     private static final int TAB_ENTITY = 1;
-    private static final int TAB_TOOLS = 2;
+    private static final int TAB_RIFT = 2;
+    private static final int TAB_TOOLS = 3;
 
     private record ColorPreset(String name, int ring, int inner, int outer) {}
 
@@ -38,13 +44,33 @@ public class VisualDebugSelectionScreen extends Screen {
             new ColorPreset("Quasar",  0xD4F6FF, 0x38B6FF, 0x0A2E8A)
     };
 
+    private static final float[] RIFT_ROLL_PRESETS = { 0.0f, 30.0f, -35.0f, 90.0f };
+    private static final String[] RIFT_ROLL_LABELS = { "0° (Upright)", "30° (Slash)", "-35° (Slash)", "90° (Flat)" };
+
     private static int selectedPresetIndex = 0;
     private static int activeTab = TAB_SKY;
+
+    // Persistent client selections for the Rift tab
+    private static RiftFrameStyle selectedRiftFrame = RiftFrameStyle.BRUTE_FORCE;
+    private static RiftInteriorStyle selectedRiftInterior = RiftInteriorStyle.STORM;
+    private static RiftColorPalette selectedRiftPalette = RiftColorPalette.VOID_AMETHYST;
+    private static float selectedRiftSize = 10.0f;
+    private static int selectedRiftRollIndex = 0;
+    private static boolean selectedRiftMatchPitch = false;
 
     // Tab buttons
     private SanctuaryButton tabSkyButton;
     private SanctuaryButton tabEntityButton;
+    private SanctuaryButton tabRiftButton;
     private SanctuaryButton tabToolsButton;
+
+    // Rift tab widgets
+    private SanctuaryButton riftFrameButton;
+    private SanctuaryButton riftInteriorButton;
+    private SanctuaryButton riftPaletteButton;
+    private RiftSizeSlider riftSizeSlider;
+    private SanctuaryButton riftRollButton;
+    private SanctuaryButton riftPitchButton;
 
     // Sky tab widgets
     private SanctuaryButton skyHoleModeButton;
@@ -95,6 +121,12 @@ public class VisualDebugSelectionScreen extends Screen {
         transitionSpeedButton = null;
         gapProbeButton = null;
         blockDestructionButton = null;
+        riftFrameButton = null;
+        riftInteriorButton = null;
+        riftPaletteButton = null;
+        riftSizeSlider = null;
+        riftRollButton = null;
+        riftPitchButton = null;
 
         int left = (this.width - PANEL_W) / 2;
         int top = (this.height - PANEL_H) / 2;
@@ -103,8 +135,8 @@ public class VisualDebugSelectionScreen extends Screen {
         int halfW = (innerW - 6) / 2;
         int rightX = btnX + halfW + 6;
 
-        // --- Top Tab Row (Sky / Entity / Tools) ---
-        int tabW = (innerW - 8) / 3;
+        // --- Top Tab Row (Sky / Entity / Rift / Tools) ---
+        int tabW = (innerW - 12) / 4;
         int tabY = top + 34;
         this.tabSkyButton = new SanctuaryButton(
                 btnX, tabY, tabW, 18,
@@ -118,14 +150,21 @@ public class VisualDebugSelectionScreen extends Screen {
                 activeTab == TAB_ENTITY ? ButtonTone.CYAN : ButtonTone.NEUTRAL,
                 () -> switchTab(TAB_ENTITY)
         );
-        this.tabToolsButton = new SanctuaryButton(
+        this.tabRiftButton = new SanctuaryButton(
                 btnX + (tabW + 4) * 2, tabY, tabW, 18,
+                Component.literal("Rift"),
+                activeTab == TAB_RIFT ? ButtonTone.CYAN : ButtonTone.NEUTRAL,
+                () -> switchTab(TAB_RIFT)
+        );
+        this.tabToolsButton = new SanctuaryButton(
+                btnX + (tabW + 4) * 3, tabY, innerW - (tabW + 4) * 3, 18,
                 Component.literal("Tools"),
                 activeTab == TAB_TOOLS ? ButtonTone.CYAN : ButtonTone.NEUTRAL,
                 () -> switchTab(TAB_TOOLS)
         );
         this.addRenderableWidget(this.tabSkyButton);
         this.addRenderableWidget(this.tabEntityButton);
+        this.addRenderableWidget(this.tabRiftButton);
         this.addRenderableWidget(this.tabToolsButton);
 
         int y = top + 62;
@@ -318,6 +357,102 @@ public class VisualDebugSelectionScreen extends Screen {
                     () -> PacketDistributor.sendToServer(new ClearSingularityPayload())
             ));
 
+        } else if (activeTab == TAB_RIFT) {
+            // --- RIFT TAB ---
+            // Row 1: Frame Style | Interior Style
+            this.riftFrameButton = new SanctuaryButton(
+                    btnX, y, halfW, 20,
+                    Component.empty(), ButtonTone.CYAN,
+                    () -> {
+                        selectedRiftFrame = selectedRiftFrame.next();
+                        refreshButtonStates();
+                    }
+            );
+            this.addRenderableWidget(this.riftFrameButton);
+
+            this.riftInteriorButton = new SanctuaryButton(
+                    rightX, y, halfW, 20,
+                    Component.empty(), ButtonTone.PRIMARY,
+                    () -> {
+                        selectedRiftInterior = selectedRiftInterior.next();
+                        refreshButtonStates();
+                    }
+            );
+            this.addRenderableWidget(this.riftInteriorButton);
+
+            // Row 2: Color Palette Preset
+            y += 24;
+            this.riftPaletteButton = new SanctuaryButton(
+                    btnX, y, innerW, 20,
+                    Component.empty(), ButtonTone.NEUTRAL,
+                    () -> {
+                        selectedRiftPalette = selectedRiftPalette.next();
+                        refreshButtonStates();
+                    }
+            );
+            this.addRenderableWidget(this.riftPaletteButton);
+
+            // Row 3: Size Slider (2 .. 80 blocks)
+            y += 24;
+            this.riftSizeSlider = new RiftSizeSlider(btnX, y, innerW, 20, selectedRiftSize);
+            this.addRenderableWidget(this.riftSizeSlider);
+
+            // Row 4: Roll Preset | Pitch Mode
+            y += 24;
+            this.riftRollButton = new SanctuaryButton(
+                    btnX, y, halfW, 20,
+                    Component.empty(), ButtonTone.NEUTRAL,
+                    () -> {
+                        selectedRiftRollIndex = (selectedRiftRollIndex + 1) % RIFT_ROLL_PRESETS.length;
+                        refreshButtonStates();
+                    }
+            );
+            this.addRenderableWidget(this.riftRollButton);
+
+            this.riftPitchButton = new SanctuaryButton(
+                    rightX, y, halfW, 20,
+                    Component.empty(), ButtonTone.NEUTRAL,
+                    () -> {
+                        selectedRiftMatchPitch = !selectedRiftMatchPitch;
+                        refreshButtonStates();
+                    }
+            );
+            this.addRenderableWidget(this.riftPitchButton);
+
+            // Row 5: Spawn Rift | Close All Rifts (animated)
+            y += 28;
+            this.addRenderableWidget(new SanctuaryButton(
+                    btnX, y, halfW, 20,
+                    Component.literal("Spawn Rift"),
+                    ButtonTone.EMERALD,
+                    () -> {
+                        PacketDistributor.sendToServer(RiftDebugPayload.spawn(
+                                selectedRiftFrame.ordinal(),
+                                selectedRiftInterior.ordinal(),
+                                selectedRiftPalette.ordinal(),
+                                selectedRiftSize,
+                                RIFT_ROLL_PRESETS[selectedRiftRollIndex],
+                                selectedRiftMatchPitch
+                        ));
+                        this.onClose();
+                    }
+            ));
+            this.addRenderableWidget(new SanctuaryButton(
+                    rightX, y, halfW, 20,
+                    Component.literal("Close All Rifts"),
+                    ButtonTone.PRIMARY,
+                    () -> PacketDistributor.sendToServer(RiftDebugPayload.closeAll())
+            ));
+
+            // Row 6: Clear All Rifts (instant)
+            y += 24;
+            this.addRenderableWidget(new SanctuaryButton(
+                    btnX, y, innerW, 20,
+                    Component.literal("Clear All Rifts (Instant)"),
+                    ButtonTone.CRIMSON,
+                    () -> PacketDistributor.sendToServer(RiftDebugPayload.clearAll())
+            ));
+
         } else {
             // --- TOOLS TAB ---
             // Row 1: Morph Scrub Slider (0.00 .. 1.00)
@@ -454,6 +589,23 @@ public class VisualDebugSelectionScreen extends Screen {
             this.gapProbeButton.setMessage(Component.literal("Gap Probe: " + (on ? "ON" : "OFF")));
             this.gapProbeButton.setTone(on ? ButtonTone.CRIMSON : ButtonTone.NEUTRAL);
         }
+        if (this.riftFrameButton != null) {
+            String shortName = (selectedRiftFrame == RiftFrameStyle.BRUTE_FORCE) ? "Brute Force" : "Cracked Glass";
+            this.riftFrameButton.setMessage(Component.literal("Frame: " + shortName));
+        }
+        if (this.riftInteriorButton != null) {
+            this.riftInteriorButton.setMessage(Component.literal("Inside: " + selectedRiftInterior.getDisplayName()));
+        }
+        if (this.riftPaletteButton != null) {
+            this.riftPaletteButton.setMessage(Component.literal("Palette: " + selectedRiftPalette.getDisplayName()));
+        }
+        if (this.riftRollButton != null) {
+            this.riftRollButton.setMessage(Component.literal("Roll: " + RIFT_ROLL_LABELS[selectedRiftRollIndex]));
+        }
+        if (this.riftPitchButton != null) {
+            this.riftPitchButton.setMessage(Component.literal("Pitch: " + (selectedRiftMatchPitch ? "Match Look" : "Vertical")));
+            this.riftPitchButton.setTone(selectedRiftMatchPitch ? ButtonTone.CYAN : ButtonTone.NEUTRAL);
+        }
     }
 
     @Override
@@ -499,6 +651,32 @@ public class VisualDebugSelectionScreen extends Screen {
             PacketDistributor.sendToServer(new VisualDebugActionPayload(
                     VisualDebugActionPayload.SET_SCRUB_MORPH, v
             ));
+        }
+    }
+
+    /**
+     * Rift size slider (2 .. 80 blocks).
+     */
+    private static final class RiftSizeSlider extends AbstractSliderButton {
+
+        RiftSizeSlider(int x, int y, int width, int height, float initialSize) {
+            super(x, y, width, height, Component.empty(),
+                    (initialSize - RiftEntity.MIN_SIZE) / (RiftEntity.MAX_SIZE - RiftEntity.MIN_SIZE));
+            updateMessage();
+        }
+
+        private float currentSize() {
+            return Math.round(RiftEntity.MIN_SIZE + (float) this.value * (RiftEntity.MAX_SIZE - RiftEntity.MIN_SIZE));
+        }
+
+        @Override
+        protected void updateMessage() {
+            this.setMessage(Component.literal(String.format("Rift Size: %.0f blocks", currentSize())));
+        }
+
+        @Override
+        protected void applyValue() {
+            selectedRiftSize = currentSize();
         }
     }
 }

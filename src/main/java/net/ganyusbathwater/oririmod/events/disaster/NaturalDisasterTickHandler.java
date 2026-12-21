@@ -38,6 +38,12 @@ public final class NaturalDisasterTickHandler {
     }
 
     private static void tryNaturalRoll(ServerLevel level, NaturalDisasterManager manager) {
+        // Natural disasters are temporarily disabled from spawning naturally while undergoing further testing.
+        return;
+    }
+
+    @SuppressWarnings("unused")
+    private static void tryNaturalRollImpl(ServerLevel level, NaturalDisasterManager manager) {
         // With a frozen daylight cycle the time-of-day never changes - never auto-roll then
         if (!level.getGameRules().getBoolean(GameRules.RULE_DAYLIGHT)) {
             return;

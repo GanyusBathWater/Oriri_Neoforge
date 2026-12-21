@@ -1,6 +1,7 @@
 package net.ganyusbathwater.oririmod.block.custom;
 
 import net.ganyusbathwater.oririmod.block.ModBlocks;
+import net.ganyusbathwater.oririmod.world.data.ElderwoodsPortalSavedData;
 import net.ganyusbathwater.oririmod.worldgen.ElderwoodsBiomeSource;
 import net.minecraft.BlockUtil;
 import net.minecraft.core.BlockPos;
@@ -42,11 +43,46 @@ public class ElderwoodsPortalForcer {
         this.level = level;
     }
 
+    public boolean isPortalAt(BlockPos pos) {
+        return level.getBlockState(pos).is(ModBlocks.ELDERWOODS_PORTAL_BLOCK.get());
+    }
+
     public Optional<BlockUtil.FoundRectangle> findPortalAround(BlockPos pos, boolean isEntrance,
             WorldBorder worldBorder) {
         int radius = isEntrance ? 16 : 128;
+        double maxDistSq = (double) radius * radius;
         Block portalBlock = ModBlocks.ELDERWOODS_PORTAL_BLOCK.get();
 
+        // 1. Fast O(N) check against persisted portal registry — loads ZERO unvisited chunks!
+        ElderwoodsPortalSavedData data = ElderwoodsPortalSavedData.get(level);
+        BlockPos bestPos = null;
+        double bestDistSq = Double.MAX_VALUE;
+        java.util.List<BlockPos> stale = null;
+
+        for (BlockPos candidate : data.getPortals()) {
+            if (!worldBorder.isWithinBounds(candidate)) continue;
+            double distSq = candidate.distSqr(pos);
+            if (distSq <= maxDistSq && distSq < bestDistSq) {
+                if (level.getBlockState(candidate).is(portalBlock)) {
+                    bestDistSq = distSq;
+                    bestPos = candidate;
+                } else {
+                    if (stale == null) stale = new java.util.ArrayList<>();
+                    stale.add(candidate);
+                }
+            }
+        }
+        if (stale != null) {
+            for (BlockPos s : stale) {
+                data.removePortal(s);
+            }
+        }
+        if (bestPos != null) {
+            BlockPos minCorner = locateBottomCorner(bestPos, portalBlock);
+            return Optional.of(new BlockUtil.FoundRectangle(minCorner, PORTAL_WIDTH, PORTAL_HEIGHT));
+        }
+
+        // 2. Fallback: scan ONLY already-loaded chunks (never synchronously generates 289 unvisited chunks!)
         int minBlockX = Math.max((int) worldBorder.getMinX() + 1, pos.getX() - radius);
         int maxBlockX = Math.min((int) worldBorder.getMaxX() - 1, pos.getX() + radius);
         int minBlockZ = Math.max((int) worldBorder.getMinZ() + 1, pos.getZ() - radius);
@@ -57,12 +93,11 @@ public class ElderwoodsPortalForcer {
         int minChunkZ = minBlockZ >> 4;
         int maxChunkZ = maxBlockZ >> 4;
 
-        BlockPos bestPos = null;
-        double bestDistSq = Double.MAX_VALUE;
-
+        ServerChunkCache chunkSource = level.getChunkSource();
         for (int cx = minChunkX; cx <= maxChunkX; cx++) {
             for (int cz = minChunkZ; cz <= maxChunkZ; cz++) {
-                ChunkAccess chunk = level.getChunk(cx, cz);
+                ChunkAccess chunk = chunkSource.getChunkNow(cx, cz);
+                if (chunk == null) continue;
                 BlockPos hit = findClosestPortalInChunk(chunk, pos, radius, worldBorder, portalBlock);
                 if (hit != null) {
                     double distSq = hit.distSqr(pos);
@@ -79,6 +114,7 @@ public class ElderwoodsPortalForcer {
         }
 
         BlockPos minCorner = locateBottomCorner(bestPos, portalBlock);
+        data.addPortal(minCorner);
         return Optional.of(new BlockUtil.FoundRectangle(minCorner, PORTAL_WIDTH, PORTAL_HEIGHT));
     }
 
@@ -125,7 +161,7 @@ public class ElderwoodsPortalForcer {
         return best;
     }
 
-    private BlockPos locateBottomCorner(BlockPos portalBlockPos, Block portalBlock) {
+    public BlockPos locateBottomCorner(BlockPos portalBlockPos, Block portalBlock) {
         BlockState state = level.getBlockState(portalBlockPos);
         Direction.Axis axis = state.hasProperty(ElderwoodsPortalBlock.AXIS)
                 ? state.getValue(ElderwoodsPortalBlock.AXIS)
@@ -168,6 +204,7 @@ public class ElderwoodsPortalForcer {
 
         prepareDoorwayAndFooting(targetPos, right, forward, fallbackDock);
         buildPortalFrame(targetPos, axis);
+        ElderwoodsPortalSavedData.get(level).addPortal(targetPos);
 
         // targetPos is j = 0 (bottom-left interior portal block), resting flush atop the j = -1 sill
         return Optional.of(new BlockUtil.FoundRectangle(targetPos.immutable(), PORTAL_WIDTH, PORTAL_HEIGHT));

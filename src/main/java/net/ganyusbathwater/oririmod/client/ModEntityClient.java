@@ -156,5 +156,7 @@ public class ModEntityClient {
                                 net.ganyusbathwater.oririmod.client.render.SpectralWallRenderer::new);
                 event.registerEntityRenderer(ModEntities.ARENA_ESCAPE_PORTAL.get(),
                                 net.ganyusbathwater.oririmod.client.render.ArenaEscapePortalRenderer::new);
+                event.registerEntityRenderer(ModEntities.RIFT.get(),
+                                net.ganyusbathwater.oririmod.client.render.rift.RiftRenderer::new);
         }
 }

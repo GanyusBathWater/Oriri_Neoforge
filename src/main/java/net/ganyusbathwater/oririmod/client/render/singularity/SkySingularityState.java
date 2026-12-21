@@ -46,10 +46,17 @@ public final class SkySingularityState {
     private static float diskTiltRadians = (float) Math.toRadians(6.5);
     private static float sizeMultiplier = 2.0f;
 
-    // Three customizable RGB colors (0..1)
+    // Three customizable target RGB colors (0..1) + smoothly interpolated live colors
     private static float ringR = 1.00f, ringG = 0.88f, ringB = 0.58f;
     private static float innerR = 1.00f, innerG = 0.62f, innerB = 0.16f;
     private static float outerR = 0.74f, outerG = 0.18f, outerB = 0.03f;
+
+    private static float smoothRingR = ringR, smoothRingG = ringG, smoothRingB = ringB;
+    private static float smoothInnerR = innerR, smoothInnerG = innerG, smoothInnerB = innerB;
+    private static float smoothOuterR = outerR, smoothOuterG = outerG, smoothOuterB = outerB;
+    private static float skyDyeFade = 0.0f;
+    private static float lastHoleMorph = 0.0f;
+    private static long lastSmoothNs = 0L;
 
     private static boolean dirty = true;
 
@@ -107,6 +114,7 @@ public final class SkySingularityState {
      */
     public static SingularityTransitionTimeline.Sample sampleTransition(float timeSeconds) {
         if (scrubOverrideEnabled) {
+            lastHoleMorph = scrubMorphValue;
             return new SingularityTransitionTimeline.Sample(scrubMorphValue, 1.0f, 0.0f, 0.0f);
         }
 
@@ -125,16 +133,45 @@ public final class SkySingularityState {
                 transitionDir = SingularityTransitionTimeline.DIR_NONE;
                 dirty = true;
             }
+            lastHoleMorph = sample.holeMorph();
             return sample;
         }
 
-        return new SingularityTransitionTimeline.Sample(
-                skyMode == MODE_WHITE ? 1.0f : 0.0f,
-                1.0f,
-                0.0f,
-                0.0f
-        );
+        float m = (skyMode == MODE_WHITE) ? 1.0f : 0.0f;
+        lastHoleMorph = m;
+        return new SingularityTransitionTimeline.Sample(m, 1.0f, 0.0f, 0.0f);
     }
+
+    /**
+     * Advances smooth sky-dye fade-in/out and color preset interpolation each frame.
+     */
+    public static void updateSmoothState() {
+        long now = System.nanoTime();
+        float dt = (lastSmoothNs == 0L) ? 0.016f : Math.min(0.1f, (now - lastSmoothNs) / 1_000_000_000.0f);
+        lastSmoothNs = now;
+
+        float targetFade = isEnabled() ? 1.0f : 0.0f;
+        float fadeRate = 0.95f * dt;
+        if (skyDyeFade < targetFade) {
+            skyDyeFade = Math.min(targetFade, skyDyeFade + fadeRate);
+        } else if (skyDyeFade > targetFade) {
+            skyDyeFade = Math.max(targetFade, skyDyeFade - fadeRate);
+        }
+
+        float colorLerp = Math.min(1.0f, dt * 4.5f);
+        smoothRingR  = Mth.lerp(colorLerp, smoothRingR,  ringR);
+        smoothRingG  = Mth.lerp(colorLerp, smoothRingG,  ringG);
+        smoothRingB  = Mth.lerp(colorLerp, smoothRingB,  ringB);
+        smoothInnerR = Mth.lerp(colorLerp, smoothInnerR, innerR);
+        smoothInnerG = Mth.lerp(colorLerp, smoothInnerG, innerG);
+        smoothInnerB = Mth.lerp(colorLerp, smoothInnerB, innerB);
+        smoothOuterR = Mth.lerp(colorLerp, smoothOuterR, outerR);
+        smoothOuterG = Mth.lerp(colorLerp, smoothOuterG, outerG);
+        smoothOuterB = Mth.lerp(colorLerp, smoothOuterB, outerB);
+    }
+
+    public static float getSkyDyeStrength() { return skyDyeFade; }
+    public static float getLastHoleMorph() { return lastHoleMorph; }
 
     // -------------------------------------------------------------------------
     // Shared Debug Tool Settings
@@ -229,15 +266,15 @@ public final class SkySingularityState {
         dirty = true;
     }
 
-    public static float getRingR() { return ringR; }
-    public static float getRingG() { return ringG; }
-    public static float getRingB() { return ringB; }
-    public static float getInnerR() { return innerR; }
-    public static float getInnerG() { return innerG; }
-    public static float getInnerB() { return innerB; }
-    public static float getOuterR() { return outerR; }
-    public static float getOuterG() { return outerG; }
-    public static float getOuterB() { return outerB; }
+    public static float getRingR() { return smoothRingR; }
+    public static float getRingG() { return smoothRingG; }
+    public static float getRingB() { return smoothRingB; }
+    public static float getInnerR() { return smoothInnerR; }
+    public static float getInnerG() { return smoothInnerG; }
+    public static float getInnerB() { return smoothInnerB; }
+    public static float getOuterR() { return smoothOuterR; }
+    public static float getOuterG() { return smoothOuterG; }
+    public static float getOuterB() { return smoothOuterB; }
 
     public static boolean consumeDirty() {
         boolean was = dirty;

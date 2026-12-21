@@ -62,6 +62,8 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
     private static final RawAnimation DEATH_ANIM = RawAnimation.begin().thenPlayAndHold("rex_aranea_death");
 
     private boolean fallingFromCeiling = false;
+    private int ambushPounceTicks = 0;
+    private int webVibrationCooldown = 0;
     
     // Custom logic state
     public int eatTimer = 0;
@@ -77,6 +79,28 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
     public RexAraneaEntity(EntityType<? extends net.minecraft.world.entity.PathfinderMob> entityType, Level level) {
         super(entityType, level);
         this.xpReward = 15;
+    }
+
+    public static boolean checkRexAraneaSpawnRules(
+            EntityType<RexAraneaEntity> type,
+            net.minecraft.world.level.ServerLevelAccessor level,
+            net.minecraft.world.entity.MobSpawnType spawnType,
+            BlockPos pos,
+            net.minecraft.util.RandomSource random) {
+        if (level.getDifficulty() == net.minecraft.world.Difficulty.PEACEFUL) {
+            return false;
+        }
+        if (!Monster.isDarkEnoughToSpawn(level, pos, random)) {
+            return false;
+        }
+        if (!net.minecraft.world.entity.Mob.checkMobSpawnRules(type, level, spawnType, pos, random)) {
+            return false;
+        }
+        // Heavily reduce surface spawns (~90% rejected when exposed to the sky) so it primarily hunts in caves/mineshafts
+        if (spawnType == net.minecraft.world.entity.MobSpawnType.NATURAL && level.canSeeSky(pos)) {
+            return random.nextFloat() >= 0.90F;
+        }
+        return true;
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -160,6 +184,11 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
             // Timers
             if (webAttackCooldown > 0) webAttackCooldown--;
             if (meleeAttackCooldown > 0) meleeAttackCooldown--;
+            if (ambushPounceTicks > 0) ambushPounceTicks--;
+            if (webVibrationCooldown > 0) webVibrationCooldown--;
+            if (!isEating && this.tickCount % 10 == 0) {
+                senseWebVibrations();
+            }
             if (attackAnimTimer > 0) {
                 attackAnimTimer--;
                 if (attackAnimTimer == 0 && !isEating) {
@@ -285,10 +314,44 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
         super.travel(travelVector);
     }
 
+    private void senseWebVibrations() {
+        net.minecraft.world.phys.AABB searchBox = this.getBoundingBox().inflate(16.0D, 8.0D, 16.0D);
+        java.util.List<net.minecraft.world.entity.LivingEntity> preyList = this.level().getEntitiesOfClass(
+                net.minecraft.world.entity.LivingEntity.class, searchBox,
+                e -> e.isAlive() && (e instanceof Player p && !p.isCreative() && !p.isSpectator()
+                        || e instanceof Animal || e instanceof Skeleton));
+
+        net.minecraft.world.entity.LivingEntity closestTrapped = null;
+        double closestDistSq = Double.MAX_VALUE;
+        for (net.minecraft.world.entity.LivingEntity prey : preyList) {
+            BlockPos feet = prey.blockPosition();
+            if (this.level().getBlockState(feet).is(Blocks.COBWEB)
+                    || this.level().getBlockState(feet.above()).is(Blocks.COBWEB)) {
+                double dSq = this.distanceToSqr(prey);
+                if (dSq < closestDistSq) {
+                    closestDistSq = dSq;
+                    closestTrapped = prey;
+                }
+            }
+        }
+
+        if (closestTrapped != null) {
+            if (this.getTarget() == null || this.getTarget() != closestTrapped) {
+                this.setTarget(closestTrapped);
+            }
+            if (this.webVibrationCooldown <= 0) {
+                this.webVibrationCooldown = 100; // 5s cooldown on rush burst
+                this.addEffect(new MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED, 60, 1, false, true));
+                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        net.minecraft.sounds.SoundEvents.SPIDER_AMBIENT, net.minecraft.sounds.SoundSource.HOSTILE, 1.0F, 0.75F);
+            }
+        }
+    }
+
     @Override
     protected void registerGoals() {
         this.goalSelector.addGoal(1, new RexAraneaCeilingMoveGoal(this));
-        this.goalSelector.addGoal(2, new RexAraneaSafetyGoal(this));
+        this.goalSelector.addGoal(2, new RexAraneaAmbushGoal(this));
         this.goalSelector.addGoal(3, new RexAraneaPredatorGoal(this));
         this.goalSelector.addGoal(5, new RandomStrollGoal(this, 1.0D));
         this.goalSelector.addGoal(6, new LookAtPlayerGoal(this, Player.class, 8.0F));
@@ -321,9 +384,12 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
         // Target drop logic
         if (shouldCling && this.getTarget() != null) {
             double hDistSqr = this.distanceToSqr(this.getTarget().getX(), this.getY(), this.getTarget().getZ());
-            if (hDistSqr < 4.0 && this.getY() > this.getTarget().getY()) { // Target directly below
+            if (hDistSqr < 9.0 && this.getY() > this.getTarget().getY()) { // Target below ceiling perch -> ambush drop!
                 shouldCling = false;
                 this.fallingFromCeiling = true; // Negate fall damage
+                this.ambushPounceTicks = 40; // 2s window for ambush pounce bonus
+                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        net.minecraft.sounds.SoundEvents.SPIDER_HURT, net.minecraft.sounds.SoundSource.HOSTILE, 0.9F, 0.65F);
             }
         }
 
@@ -387,9 +453,15 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
 
     @Override
     public boolean doHurtTarget(net.minecraft.world.entity.Entity target) {
+        boolean isAmbush = this.ambushPounceTicks > 0;
         boolean hurt = super.doHurtTarget(target);
         if (hurt && target instanceof net.minecraft.world.entity.LivingEntity livingTarget) {
-            if (this.random.nextFloat() < 0.25f) {
+            if (isAmbush) {
+                this.ambushPounceTicks = 0;
+                // Ambush pounce from ceiling: bonus damage + guaranteed brief stun
+                livingTarget.hurt(this.damageSources().mobAttack(this), 3.0F);
+                livingTarget.addEffect(new MobEffectInstance(ModEffects.STUNNED_EFFECT, 80, 0));
+            } else if (this.random.nextFloat() < 0.25f) {
                 livingTarget.addEffect(new MobEffectInstance(ModEffects.STUNNED_EFFECT, 100, 0));
             }
         }
@@ -473,69 +545,124 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
 
     // --- INNER CLASSES (AI GOALS) ---
 
-    class RexAraneaSafetyGoal extends Goal {
+    /**
+     * Idle ceiling-ambush AI: seeks a nearby dark overhang/ceiling and climbs up to lie in wait
+     * motionless until prey walks underneath or triggers a nearby cobweb vibration.
+     */
+    class RexAraneaAmbushGoal extends Goal {
         private final RexAraneaEntity mob;
-        private BlockPos targetWeb;
-        private int spinCooldown;
+        private BlockPos perchWallPos;
+        private int rescanCooldown;
 
-        public RexAraneaSafetyGoal(RexAraneaEntity mob) {
+        public RexAraneaAmbushGoal(RexAraneaEntity mob) {
             this.mob = mob;
             this.setFlags(java.util.EnumSet.of(Goal.Flag.MOVE));
         }
 
         @Override
         public boolean canUse() {
-            return this.mob.getTarget() == null && !this.mob.isEating;
+            if (this.mob.getTarget() != null || this.mob.isEating) {
+                return false;
+            }
+            if (this.mob.entityData.get(DATA_IS_CEILING_CLINGING)) {
+                return true;
+            }
+            if (this.rescanCooldown > 0) {
+                this.rescanCooldown--;
+                return false;
+            }
+            this.perchWallPos = findNearbyAmbushWall();
+            this.rescanCooldown = 60;
+            return this.perchWallPos != null;
+        }
+
+        @Override
+        public boolean canContinueToUse() {
+            if (this.mob.getTarget() != null || this.mob.isEating) {
+                return false;
+            }
+            if (this.mob.entityData.get(DATA_IS_CEILING_CLINGING)) {
+                return true;
+            }
+            return this.perchWallPos != null && this.mob.distanceToSqr(Vec3.atCenterOf(this.perchWallPos)) <= 144.0;
         }
 
         @Override
         public void start() {
-            this.targetWeb = findNearbyWeb();
-            this.spinCooldown = 60;
+            if (!this.mob.entityData.get(DATA_IS_CEILING_CLINGING) && this.perchWallPos != null) {
+                this.mob.getNavigation().moveTo(
+                        this.perchWallPos.getX() + 0.5,
+                        this.perchWallPos.getY(),
+                        this.perchWallPos.getZ() + 0.5,
+                        1.0D);
+            }
         }
 
         @Override
         public void tick() {
-            if (this.targetWeb != null) {
-                if (this.mob.distanceToSqr(Vec3.atCenterOf(this.targetWeb)) > 16.0) {
-                    this.mob.getNavigation().moveTo(this.targetWeb.getX(), this.targetWeb.getY(), this.targetWeb.getZ(), 1.0D);
-                }
-            } else {
-                this.spinCooldown--;
-                if (this.spinCooldown <= 0) {
-                    spinWebs();
-                    this.spinCooldown = 200;
-                    this.targetWeb = findNearbyWeb();
+            if (this.mob.entityData.get(DATA_IS_CEILING_CLINGING)) {
+                // Lie completely motionless in ambush on the ceiling
+                this.mob.getNavigation().stop();
+                this.mob.setDeltaMovement(0.0, this.mob.getDeltaMovement().y, 0.0);
+                return;
+            }
+            if (this.perchWallPos != null) {
+                double distSq = this.mob.distanceToSqr(Vec3.atCenterOf(this.perchWallPos));
+                if (distSq <= 4.0) {
+                    // Push into the wall to climb upward toward the ceiling overhang
+                    Vec3 toward = Vec3.atCenterOf(this.perchWallPos).subtract(this.mob.position());
+                    double len = Math.max(0.01, Math.hypot(toward.x, toward.z));
+                    this.mob.setDeltaMovement((toward.x / len) * 0.22, 0.25, (toward.z / len) * 0.22);
+                } else if (this.mob.getNavigation().isDone()) {
+                    this.perchWallPos = null;
                 }
             }
         }
 
-        private BlockPos findNearbyWeb() {
-            BlockPos current = this.mob.blockPosition();
-            for (int x = -16; x <= 16; x++) {
-                for (int y = -8; y <= 8; y++) {
-                    for (int z = -16; z <= 16; z++) {
-                        BlockPos p = current.offset(x, y, z);
-                        BlockState state = this.mob.level().getBlockState(p);
-                        if (state.is(Blocks.COBWEB) || state.is(BlockTags.WOOL)) {
-                            return p;
-                        }
+        @Override
+        public void stop() {
+            this.perchWallPos = null;
+        }
+
+        private BlockPos findNearbyAmbushWall() {
+            BlockPos origin = this.mob.blockPosition();
+            Level level = this.mob.level();
+            BlockPos best = null;
+            double bestDistSq = Double.MAX_VALUE;
+
+            // Sample up to 12 nearby candidates for a climbable wall with a solid ceiling 4-8 blocks above
+            for (int attempt = 0; attempt < 12; attempt++) {
+                int dx = this.mob.random.nextInt(15) - 7;
+                int dz = this.mob.random.nextInt(15) - 7;
+                if (dx == 0 && dz == 0) continue;
+                BlockPos base = origin.offset(dx, 0, dz);
+                if (!level.isEmptyBlock(base) || !level.isEmptyBlock(base.above())) continue;
+
+                // Must have a solid wall adjacent to climb
+                boolean hasAdjacentWall = !level.getBlockState(base.north()).isAir()
+                        || !level.getBlockState(base.south()).isAir()
+                        || !level.getBlockState(base.east()).isAir()
+                        || !level.getBlockState(base.west()).isAir();
+                if (!hasAdjacentWall) continue;
+
+                // Check for a solid ceiling overhang 4 to 8 blocks above
+                boolean hasCeiling = false;
+                for (int dy = 4; dy <= 8; dy++) {
+                    BlockPos check = base.above(dy);
+                    if (!level.getBlockState(check).getCollisionShape(level, check).isEmpty()) {
+                        hasCeiling = true;
+                        break;
                     }
                 }
-            }
-            return null;
-        }
+                if (!hasCeiling) continue;
 
-        private void spinWebs() {
-            BlockPos pos = this.mob.blockPosition();
-            int count = 0;
-            for (int i = 0; i < 10 && count < 5; i++) {
-                BlockPos target = pos.offset(this.mob.random.nextInt(5) - 2, this.mob.random.nextInt(3) - 1, this.mob.random.nextInt(5) - 2);
-                if (this.mob.level().isEmptyBlock(target)) {
-                    this.mob.level().setBlockAndUpdate(target, Blocks.COBWEB.defaultBlockState());
-                    count++;
+                double dSq = base.distSqr(origin);
+                if (dSq < bestDistSq) {
+                    bestDistSq = dSq;
+                    best = base;
                 }
             }
+            return best;
         }
     }
 
