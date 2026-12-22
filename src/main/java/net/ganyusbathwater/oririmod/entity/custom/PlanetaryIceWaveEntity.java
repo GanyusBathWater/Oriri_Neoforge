@@ -32,14 +32,14 @@ import java.util.UUID;
  */
 public class PlanetaryIceWaveEntity extends Entity {
 
-    /** Telegraph ticks before the ice cliff starts erupting out of the ground. */
-    public static final int TELEGRAPH_TICKS = 12;
+    /** Telegraph ticks before the ice cliff starts erupting out of the ground (1.6s clear warning). */
+    public static final int TELEGRAPH_TICKS = 32;
     /** Active eruption travel ticks outward from center to MAX_RANGE. */
-    public static final int ERUPT_TICKS = 20;
+    public static final int ERUPT_TICKS = 30;
     /** Total entity lifetime. */
     public static final int TOTAL_LIFETIME = TELEGRAPH_TICKS + ERUPT_TICKS;
-    /** Max reach in blocks from impact center. */
-    public static final float MAX_RANGE = 30.0f;
+    /** Max reach in blocks from impact center (tripled radius!). */
+    public static final float MAX_RANGE = 90.0f;
 
     private static final EntityDataAccessor<Float> DATA_YAW_RAD =
             SynchedEntityData.defineId(PlanetaryIceWaveEntity.class, EntityDataSerializers.FLOAT);
@@ -64,7 +64,7 @@ public class PlanetaryIceWaveEntity extends Entity {
         this(ModEntities.PLANETARY_ICE_WAVE.get(), level);
         this.setPos(x, groundY, z);
         this.entityData.set(DATA_YAW_RAD, yawRad);
-        this.entityData.set(DATA_MAX_WIDTH, Mth.clamp(maxWidth, 10.0f, 15.0f));
+        this.entityData.set(DATA_MAX_WIDTH, Mth.clamp(maxWidth, 14.0f, 38.0f));
         this.entityData.set(DATA_SEED, level.random.nextInt());
         this.ownerUuid = ownerUuid;
     }
@@ -83,7 +83,7 @@ public class PlanetaryIceWaveEntity extends Entity {
 
     @Override
     public boolean shouldRenderAtSqrDistance(double distance) {
-        return distance < 240.0 * 240.0;
+        return distance < 340.0 * 340.0;
     }
 
     @Override
@@ -92,15 +92,15 @@ public class PlanetaryIceWaveEntity extends Entity {
         if (this.level().isClientSide) {
             if (!this.clientSpawnedAoE) {
                 this.clientSpawnedAoE = true;
-                // Wedge AoE indicator on the ground showing exact cone path before ice cliffs erupt
+                // Wedge AoE indicator on the ground showing exact cone path for the full telegraph duration!
                 float halfAngle = (float) Math.atan2(this.getMaxWidth() * 0.5, MAX_RANGE);
                 AoEIndicatorClientState.addArcIndicator(
-                        null,
+                        this.getUUID(),
                         BlockPos.containing(this.getX(), this.getY(), this.getZ()),
                         MAX_RANGE,
                         this.getYawRad() - halfAngle,
                         halfAngle * 2.0f,
-                        TELEGRAPH_TICKS + 8,
+                        TELEGRAPH_TICKS + 12,
                         0x884FC3F7);
             }
             return;
@@ -123,8 +123,8 @@ public class PlanetaryIceWaveEntity extends Entity {
         double dirZ = Math.sin(yaw);
 
         AABB search = new AABB(
-                this.getX() - MAX_RANGE, this.getY() - 2.0, this.getZ() - MAX_RANGE,
-                this.getX() + MAX_RANGE, this.getY() + 10.0, this.getZ() + MAX_RANGE);
+                this.getX() - MAX_RANGE - 3.0, this.getY() - 5.0, this.getZ() - MAX_RANGE - 3.0,
+                this.getX() + MAX_RANGE + 3.0, this.getY() + 12.0, this.getZ() + MAX_RANGE + 3.0);
 
         List<LivingEntity> candidates = this.level().getEntitiesOfClass(LivingEntity.class, search, e ->
                 e.isAlive() && !e.isSpectator()
@@ -136,23 +136,35 @@ public class PlanetaryIceWaveEntity extends Entity {
             double dx = target.getX() - this.getX();
             double dz = target.getZ() - this.getZ();
             double along = dx * dirX + dz * dirZ;
-            // Active erupting cliff band: roughly 6 blocks deep behind the leading shockwave edge
-            if (along < Math.max(1.5, frontDist - 6.5) || along > frontDist + 1.5) {
+            // Active erupting cliff band matching the full rendered ice-block ridge
+            if (along < Math.max(0.5, frontDist - 15.0) || along > frontDist + 3.0) {
                 continue;
             }
-            // Cone width grows linearly with distance from impact: small near center -> 10-15b wide far out
+            // Cone width matches the visual cliff columns + target bounding-box half-width
             double frac = Mth.clamp(along / MAX_RANGE, 0.0, 1.0);
-            double halfWidthAtDist = 1.2 + frac * (this.getMaxWidth() * 0.5 - 1.2);
-            double cliffHeightAtDist = 2.2 + frac * 6.5;
+            double halfWidthAtDist = 1.2 + frac * (this.getMaxWidth() * 0.5 - 1.2)
+                    + 1.05 + (target.getBbWidth() * 0.5);
+            double cliffHeightAtDist = 2.6 + frac * 6.5 + 2.0;
 
             double perp = Math.abs(-dx * dirZ + dz * dirX);
             double dy = target.getY() - this.getY();
-            if (perp <= halfWidthAtDist && dy >= -1.5 && dy <= cliffHeightAtDist) {
-                this.hitEntities.add(target.getUUID());
-                target.hurt(this.damageSources().freeze(), 10.0f);
-                target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 2));
-                target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 90, target.getTicksFrozen() + 110));
+            if (perp <= halfWidthAtDist && dy >= -4.5 && dy <= cliffHeightAtDist) {
+                // Use magic damage so freeze-immune mobs (undead/strays/golems/bosses) still reliably take damage,
+                // and only mark hit if hurt() actually landed (never silently eaten by i-frames!)
+                if (target.hurt(this.damageSources().magic(), 11.0f)) {
+                    this.hitEntities.add(target.getUUID());
+                    target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 70, 2));
+                    target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 90, target.getTicksFrozen() + 110));
+                }
             }
+        }
+    }
+
+    @Override
+    public void onRemovedFromLevel() {
+        super.onRemovedFromLevel();
+        if (this.level().isClientSide) {
+            AoEIndicatorClientState.removeIndicator(this.getUUID());
         }
     }
 

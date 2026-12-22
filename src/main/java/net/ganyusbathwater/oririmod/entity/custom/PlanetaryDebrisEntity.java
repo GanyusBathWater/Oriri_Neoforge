@@ -84,16 +84,22 @@ public class PlanetaryDebrisEntity extends Entity {
 
         int telegraph = this.getTelegraphTicks();
         if (this.tickCount < telegraph) {
-            // Telegraph phase: lift smoothly off the ground so the player clearly spots it before launch!
-            this.setPos(this.getX(), this.getY() + 0.09, this.getZ());
+            // Telegraph phase: lift smoothly from groundY+0.4 up to exact player chest height (~groundY+1.15)
+            // so the player clearly sees the rising block and it actually flies at body height!
+            this.setPos(this.getX(), this.getY() + (0.75 / Math.max(1, telegraph)), this.getZ());
             return;
         }
 
-        Vec3 targetCenter = this.isHazard()
-                ? new Vec3(target.getX(), target.getY() - 1.5, target.getZ()) // travel at player body height
-                : target.position();
+        Vec3 targetCenter;
+        if (this.isHazard() && target instanceof PlanetaryEntity vortex) {
+            // Fly horizontally at player chest/body height straight into the Vortex core!
+            targetCenter = new Vec3(vortex.getX(), vortex.getGroundY() + 1.15, vortex.getZ());
+        } else {
+            targetCenter = target.position();
+        }
 
-        Vec3 toTarget = targetCenter.subtract(this.position());
+        Vec3 oldPos = this.position();
+        Vec3 toTarget = targetCenter.subtract(oldPos);
         double dist = toTarget.length();
         if (dist < 1.6) {
             if (!this.level().isClientSide) {
@@ -103,28 +109,34 @@ public class PlanetaryDebrisEntity extends Entity {
         }
 
         int moveAge = this.tickCount - telegraph;
-        // Hazard debris for Vortex moves at a readable, dodgeable speed (0.24 -> 0.42 b/t)
-        // Saturn charging debris spirals in faster for dramatic charge visual
+        // Readable, dodgeable speed (0.28 -> 0.46 b/t) so players can sidestep or jump over incoming blocks
         double speed = this.isHazard()
-                ? Math.min(0.42, 0.24 + moveAge * 0.008)
+                ? Math.min(0.46, 0.28 + moveAge * 0.008)
                 : Math.min(1.15, 0.40 + moveAge * 0.04);
 
         Vec3 dir = toTarget.scale(1.0 / dist);
-        this.setPos(this.position().add(dir.scale(speed)));
+        Vec3 newPos = oldPos.add(dir.scale(speed));
+        this.setPos(newPos);
 
         if (!this.level().isClientSide && this.isHazard()) {
+            // Generous swept collision box between oldPos and newPos so fast movement never tunnels
+            net.minecraft.world.phys.AABB sweep = new net.minecraft.world.phys.AABB(oldPos, newPos).inflate(0.85);
             List<LivingEntity> hits = this.level().getEntitiesOfClass(
-                    LivingEntity.class, this.getBoundingBox().inflate(0.75), e ->
+                    LivingEntity.class, sweep, e ->
                             e.isAlive() && !e.isSpectator()
                                     && !(e instanceof Player p && p.isCreative())
                                     && (this.ownerUuid == null || !this.ownerUuid.equals(e.getUUID())));
             if (!hits.isEmpty()) {
+                this.level().playSound(null, newPos.x, newPos.y, newPos.z,
+                        net.minecraft.sounds.SoundEvents.STONE_BREAK, net.minecraft.sounds.SoundSource.HOSTILE, 1.4f, 0.7f);
                 for (LivingEntity hit : hits) {
                     hit.hurt(this.damageSources().fallingBlock(this), 4.0f);
-                    Vec3 inward = target.position().subtract(hit.position());
+                    // Apply strong inward knockback AFTER hurt() so it reliably shoves the player back toward the black hole!
+                    Vec3 inward = new Vec3(target.getX() - hit.getX(), 0.0, target.getZ() - hit.getZ());
                     if (inward.lengthSqr() > 1e-4) {
-                        inward = inward.normalize().scale(1.15);
-                        hit.setDeltaMovement(hit.getDeltaMovement().add(inward.x, 0.25, inward.z));
+                        inward = inward.normalize().scale(1.55);
+                        hit.setDeltaMovement(inward.x, Math.max(0.32, hit.getDeltaMovement().y + 0.28), inward.z);
+                        hit.hasImpulse = true;
                         hit.hurtMarked = true;
                     }
                 }

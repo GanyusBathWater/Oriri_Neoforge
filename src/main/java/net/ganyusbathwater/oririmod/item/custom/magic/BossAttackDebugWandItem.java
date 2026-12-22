@@ -464,9 +464,13 @@ public class BossAttackDebugWandItem extends Item {
                     }
                     spawnPos = player.position().add(lookFlat.scale(10.0)).add(0, spawnHeight, 0);
                 }
+                // For Boss Attack Debug Wand testing, Vortex has null owner so you can test its
+                // outrunnable suction and debris knockback on yourself in Survival mode!
+                Entity planetOwner = (variant == net.ganyusbathwater.oririmod.entity.custom.PlanetaryVariant.VORTEX)
+                        ? null : player;
                 net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity planet =
                         new net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity(
-                                serverLevel, spawnPos.x, spawnPos.y, spawnPos.z, variant, player, aimTarget);
+                                serverLevel, spawnPos.x, spawnPos.y, spawnPos.z, variant, planetOwner, aimTarget);
                 serverLevel.addFreshEntity(planet);
             } else if (current == BossAttackType.PLANET_SOLAR_SYSTEM
                     && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {

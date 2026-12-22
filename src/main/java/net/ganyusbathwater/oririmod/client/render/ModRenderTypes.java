@@ -83,22 +83,21 @@ public class ModRenderTypes extends RenderType {
     }
 
     /**
-     * Smooth bilinear-filtered self-luminous opaque/translucent RenderType.
-     * Preserves deep dark contrast (no additive washout, no daylight rock shading)
-     * while writing depth cleanly under Iris/Complementary shaders.
+     * Smooth bilinear-filtered opaque solid RenderType (zero sorting cracks, zero Z-fighting,
+     * writes depth cleanly so clouds/water/shells never bleed through).
      */
-    public static RenderType getSmoothEmissive(ResourceLocation texture) {
+    public static RenderType getSmoothSolid(ResourceLocation texture) {
         return RenderType.create(
-                "oriri_smooth_emissive",
+                "oriri_smooth_solid",
                 DefaultVertexFormat.NEW_ENTITY,
                 VertexFormat.Mode.QUADS,
                 4096,
                 false,
-                true,
+                false,
                 RenderType.CompositeState.builder()
-                        .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
+                        .setShaderState(RENDERTYPE_ENTITY_SOLID_SHADER)
                         .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
-                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setTransparencyState(NO_TRANSPARENCY)
                         .setCullState(CULL)
                         .setLightmapState(LIGHTMAP)
                         .setOverlayState(OVERLAY)
@@ -108,8 +107,57 @@ public class ModRenderTypes extends RenderType {
     }
 
     /**
-     * Smooth bilinear-filtered pure-additive emissive RenderType (backed by RENDERTYPE_EYES_SHADER,
-     * which has NO alpha-cutout discard and triggers HDR bloom under Iris/Complementary).
+     * Smooth bilinear-filtered translucent RenderType with front-face CULL and COLOR_WRITE only.
+     * Ideal for 3D volumetric atmosphere/corona shells and convection layers: true 0..1 alpha fade
+     * under Iris/Complementary, zero Z-fighting, zero back-face double-blending.
+     */
+    public static RenderType getSmoothTranslucentCulled(ResourceLocation texture) {
+        return RenderType.create(
+                "oriri_smooth_translucent_culled",
+                DefaultVertexFormat.NEW_ENTITY,
+                VertexFormat.Mode.QUADS,
+                4096,
+                false,
+                false,
+                RenderType.CompositeState.builder()
+                        .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
+                        .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(CULL)
+                        .setLightmapState(LIGHTMAP)
+                        .setOverlayState(OVERLAY)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .createCompositeState(false)
+        );
+    }
+
+    /**
+     * Smooth bilinear-filtered double-sided translucent RenderType (COLOR_WRITE only).
+     * Ideal for delicate wispy anime wind traces and billowing ground air gusts under Complementary.
+     */
+    public static RenderType getSmoothTranslucentDoubleSided(ResourceLocation texture) {
+        return RenderType.create(
+                "oriri_smooth_translucent_double",
+                DefaultVertexFormat.NEW_ENTITY,
+                VertexFormat.Mode.QUADS,
+                4096,
+                false,
+                false,
+                RenderType.CompositeState.builder()
+                        .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_SHADER)
+                        .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setLightmapState(LIGHTMAP)
+                        .setOverlayState(OVERLAY)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .createCompositeState(false)
+        );
+    }
+
+    /**
+     * Smooth bilinear-filtered pure-additive emissive RenderType (backed by RENDERTYPE_EYES_SHADER).
+     * Strictly for pure-black-backed glowing magma veins so ONLY hot filaments receive HDR bloom.
      */
     public static RenderType getSmoothAdditive(ResourceLocation texture) {
         return RenderType.create(
@@ -118,12 +166,12 @@ public class ModRenderTypes extends RenderType {
                 VertexFormat.Mode.QUADS,
                 4096,
                 false,
-                true,
+                false,
                 RenderType.CompositeState.builder()
                         .setShaderState(RENDERTYPE_EYES_SHADER)
                         .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
                         .setTransparencyState(ADDITIVE_TRANSPARENCY)
-                        .setCullState(NO_CULL)
+                        .setCullState(CULL)
                         .setWriteMaskState(COLOR_WRITE)
                         .createCompositeState(false)
         );

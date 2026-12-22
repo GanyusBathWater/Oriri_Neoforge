@@ -7,7 +7,10 @@ import net.ganyusbathwater.oririmod.client.render.rift.IrisCompatHelper;
 import net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -20,13 +23,11 @@ import java.util.Iterator;
 import java.util.Map;
 
 /**
- * Delicate anime-style air-displacement wind traces for NON-LIVING airborne entities:
- * <ul>
- *   <li><b>Falling / Traveling Planets:</b> Renders smooth aerodynamic slipstream ribbons wrapping
- *       around the sphere's leading face and streaming straight backward into its wake along {@code -velocity}.</li>
- *   <li><b>Fast Non-Living Projectiles:</b> Renders faint, razor-thin twin slipstream air lines trailing
- *       straight along their flight path (zero spinning, zero origin-stretch glitches).</li>
- * </ul>
+ * Wispy, almost-invisible anime air-displacement wind traces for NON-LIVING airborne entities.
+ * <p>
+ * Uses {@code ModRenderTypes.getSmoothTranslucentDoubleSided(WIND_STREAK)} instead of
+ * {@code RENDERTYPE_LIGHTNING_SHADER} so Iris/Complementary shaders render true subtle wispy
+ * air ribbons instead of bright white opaque spikes.
  */
 public final class AnimeWindTraceRenderer {
 
@@ -50,7 +51,6 @@ public final class AnimeWindTraceRenderer {
         long lastSeenTick = 0L;
 
         void push(double px, double py, double pz, float rad, long tick) {
-            // Skip duplicate stationary ticks so consecutive samples always have a valid direction
             if (count > 0) {
                 double dx = px - x[head];
                 double dy = py - y[head];
@@ -88,25 +88,27 @@ public final class AnimeWindTraceRenderer {
             sampleProjectiles(level, camPos, gameTime);
         }
 
+        RenderType windType = ModRenderTypes.getSmoothTranslucentDoubleSided(SolarProceduralTextures.getWindStreak());
         MultiBufferSource.BufferSource buffers = mc.renderBuffers().bufferSource();
-        VertexConsumer vc = buffers.getBuffer(ModRenderTypes.getAdditiveFlare());
+        VertexConsumer vc = buffers.getBuffer(windType);
 
         poseStack.pushPose();
         poseStack.translate(-camPos.x, -camPos.y, -camPos.z);
-        Matrix4f mat = poseStack.last().pose();
+        PoseStack.Pose pose = poseStack.last();
+        Matrix4f mat = pose.pose();
 
         float animTime = gameTime + partialTick;
 
-        // 1. Dedicated aerodynamic slipstream air-sheath for traveling/falling PlanetaryEntities
+        // 1. Soft, curved aerodynamic air wisps peeling off falling/traveling planets
         for (Entity entity : level.entitiesForRendering()) {
             if (entity instanceof PlanetaryEntity planet
                     && planet.getState() == PlanetaryEntity.STATE_TRAVELING
                     && planet.position().distanceToSqr(camPos) <= 220.0 * 220.0) {
-                renderPlanetSlipstreams(vc, mat, planet, camPos, partialTick, animTime);
+                renderPlanetSlipstreams(vc, pose, mat, planet, camPos, partialTick, animTime);
             }
         }
 
-        // 2. Delicate slipstream traces behind fast non-living projectiles
+        // 2. Subtle feathered twin slipstream wisps behind fast non-living projectiles
         for (Map.Entry<Integer, TrailBuffer> entry : TRAILS.entrySet()) {
             TrailBuffer tb = entry.getValue();
             if (tb.count < 3) continue;
@@ -117,23 +119,23 @@ public final class AnimeWindTraceRenderer {
                     : 1.0f;
             if (ageFade <= 0.02f) continue;
 
-            float width = Mth.clamp(tb.visualRadius * 0.11f, 0.028f, 0.085f);
-            float alpha = 0.095f * ageFade;
+            float width = Mth.clamp(tb.visualRadius * 0.22f, 0.055f, 0.16f);
+            float alpha = 0.22f * ageFade;
 
-            emitProjectileStrand(vc, mat, tb, camPos, 0.0f, width, alpha);
-            emitProjectileStrand(vc, mat, tb, camPos, (float) Math.PI, width, alpha);
+            emitProjectileStrand(vc, pose, mat, tb, camPos, 0.0f, width, alpha);
+            emitProjectileStrand(vc, pose, mat, tb, camPos, (float) Math.PI, width, alpha);
         }
 
         poseStack.popPose();
-        buffers.endBatch(ModRenderTypes.getAdditiveFlare());
+        buffers.endBatch(windType);
     }
 
     /**
-     * Renders 12 ultra-smooth, delicate aerodynamic wind-shear streamlines curving organically
-     * around the falling sphere's leading face and flowing straight back into its wake (NO spinning!).
+     * Renders 10 delicate, soft-edged translucent air wisps hugging the falling sphere's sides
+     * and curling gently off into its wake along {@code -velocity} (no stiff poles, no spinning).
      */
-    private static void renderPlanetSlipstreams(VertexConsumer vc, Matrix4f mat, PlanetaryEntity planet,
-                                                Vec3 camPos, float partialTick, float time) {
+    private static void renderPlanetSlipstreams(VertexConsumer vc, PoseStack.Pose pose, Matrix4f mat,
+                                                PlanetaryEntity planet, Vec3 camPos, float partialTick, float time) {
         float r = planet.getInterpolatedRadius(partialTick);
         if (r < 1.0f) return;
 
@@ -141,7 +143,6 @@ public final class AnimeWindTraceRenderer {
         double ey = Mth.lerp(partialTick, planet.yo, planet.getY());
         double ez = Mth.lerp(partialTick, planet.zo, planet.getZ());
 
-        // Direction of travel (fallback to straight down toward target if tick delta is tiny)
         double vx = planet.getX() - planet.xo;
         double vy = planet.getY() - planet.yo;
         double vz = planet.getZ() - planet.zo;
@@ -155,12 +156,10 @@ public final class AnimeWindTraceRenderer {
                 vx = 0; vy = -1; vz = 0; vLen = 1;
             }
         }
-        // Wake direction = exact opposite of travel direction (streams UP into the sky behind a falling Sun!)
         double wx = -vx / vLen;
         double wy = -vy / vLen;
         double wz = -vz / vLen;
 
-        // Orthonormal basis perpendicular to travel axis
         double upX = Math.abs(wy) > 0.92 ? 1.0 : 0.0;
         double upY = Math.abs(wy) > 0.92 ? 0.0 : 1.0;
         double rx = wy * 0.0 - wz * upY;
@@ -174,54 +173,51 @@ public final class AnimeWindTraceRenderer {
         double uy = rz * wx - rx * wz;
         double uz = rx * wy - ry * wx;
 
-        int streams = 12;
+        int streams = 10;
         int segs = 10;
-        float wakeLen = r * 1.85f;
-        float maxW = Mth.clamp(r * 0.014f, 0.045f, 0.19f);
+        float wakeLen = r * 0.95f; // Compact, natural aerodynamic wake (no tall awkward vertical poles!)
+        float maxW = Mth.clamp(r * 0.045f, 0.14f, 0.52f);
+        int light = LightTexture.FULL_BRIGHT;
+        int overlay = OverlayTexture.NO_OVERLAY;
 
         for (int s = 0; s < streams; s++) {
-            // Each streamline smoothly slides from the leading underside around the sphere into the wake
-            float phase = ((time * (0.022f + (s % 3) * 0.005f)) + (s * 0.371f)) % 1.0f;
-            float strandFade = Mth.sin(phase * Mth.PI) * 0.085f; // delicate, almost-invisible anime air wisps
-            if (strandFade <= 0.004f) continue;
+            float speed = 0.016f + (s % 3) * 0.004f;
+            float phase = ((time * speed) + (s * 0.371f)) % 1.0f;
+            float strandFade = Mth.sin(phase * Mth.PI) * 0.18f; // subtle feathered translucency
+            if (strandFade <= 0.008f) continue;
 
-            // Fixed radial angle (NO spinning!)
-            double ang = (2.0 * Math.PI * s) / streams + (s % 2) * 0.14;
+            double ang = (2.0 * Math.PI * s) / streams + (s % 2) * 0.18;
             double radX = rx * Math.cos(ang) + ux * Math.sin(ang);
             double radY = ry * Math.cos(ang) + uy * Math.sin(ang);
             double radZ = rz * Math.cos(ang) + uz * Math.sin(ang);
 
-            // Travel along streamline coordinate t in [-0.45 .. 1.0] (leading face -> equator -> wake)
-            float startT = Mth.lerp(phase, -0.55f, 0.45f);
-            float spanT = 0.58f;
+            float startT = Mth.lerp(phase, -0.58f, 0.32f);
+            float spanT = 0.52f;
 
             boolean hasPrev = false;
             double prevX = 0, prevY = 0, prevZ = 0;
-            float prevPx = 0, prevPy = 0, prevPz = 0, prevA = 0;
+            float prevPx = 0, prevPy = 0, prevPz = 0, prevA = 0, prevU = 0;
 
             for (int i = 0; i <= segs; i++) {
                 float u = (float) i / (float) segs;
                 float t = startT + u * spanT;
 
-                // Aerodynamic curve: wraps snugly around the sphere for t <= 0, peels smoothly into wake for t > 0
                 double along;
                 double radial;
                 if (t <= 0.0f) {
-                    // Leading hemisphere wrap (t in [-0.55 .. 0])
-                    double theta = t * Math.PI * 0.85; // negative = ahead of center
-                    along = Math.sin(theta) * r * 1.08;
-                    radial = Math.cos(theta) * r * 1.08;
+                    double theta = t * Math.PI * 0.85;
+                    along = Math.sin(theta) * r * 1.12;
+                    radial = Math.cos(theta) * r * 1.12;
                 } else {
-                    // Flowing straight backward into wake, gently flaring slightly outward
                     along = t * wakeLen;
-                    radial = r * (1.08 + t * 0.16);
+                    // Gently curves inward slightly behind the sphere like real laminar wake airflow
+                    radial = r * (1.12 - t * 0.08 + Math.sin(t * Math.PI) * 0.10);
                 }
 
                 double cx = ex + wx * along + radX * radial;
                 double cy = ey + wy * along + radY * radial;
                 double cz = ez + wz * along + radZ * radial;
 
-                // Billboard ribbon width perpendicular to camera view and wake axis
                 double toCamX = camPos.x - cx;
                 double toCamY = camPos.y - cy;
                 double toCamZ = camPos.z - cz;
@@ -231,7 +227,7 @@ public final class AnimeWindTraceRenderer {
                 double sLen = Math.sqrt(sx * sx + sy * sy + sz * sz);
                 if (sLen < 1e-4) continue;
 
-                float w = maxW * Mth.sin(u * Mth.PI);
+                float w = maxW * (0.45f + 0.55f * Mth.sin(u * Mth.PI));
                 float px = (float) (sx / sLen) * w;
                 float py = (float) (sy / sLen) * w;
                 float pz = (float) (sz / sLen) * w;
@@ -239,18 +235,18 @@ public final class AnimeWindTraceRenderer {
 
                 if (hasPrev) {
                     vc.addVertex(mat, (float) prevX - prevPx, (float) prevY - prevPy, (float) prevZ - prevPz)
-                            .setColor(0.90f, 0.96f, 1.0f, prevA);
+                            .setColor(0.92f, 0.96f, 1.0f, prevA).setUv(prevU, 0f).setOverlay(overlay).setLight(light).setNormal(pose, 0, 1, 0);
                     vc.addVertex(mat, (float) prevX + prevPx, (float) prevY + prevPy, (float) prevZ + prevPz)
-                            .setColor(0.90f, 0.96f, 1.0f, prevA);
+                            .setColor(0.92f, 0.96f, 1.0f, prevA).setUv(prevU, 1f).setOverlay(overlay).setLight(light).setNormal(pose, 0, 1, 0);
                     vc.addVertex(mat, (float) cx + px, (float) cy + py, (float) cz + pz)
-                            .setColor(0.86f, 0.94f, 1.0f, a);
+                            .setColor(0.88f, 0.94f, 1.0f, a).setUv(u, 1f).setOverlay(overlay).setLight(light).setNormal(pose, 0, 1, 0);
                     vc.addVertex(mat, (float) cx - px, (float) cy - py, (float) cz - pz)
-                            .setColor(0.86f, 0.94f, 1.0f, a);
+                            .setColor(0.88f, 0.94f, 1.0f, a).setUv(u, 0f).setOverlay(overlay).setLight(light).setNormal(pose, 0, 1, 0);
                 }
 
                 prevX = cx; prevY = cy; prevZ = cz;
                 prevPx = px; prevPy = py; prevPz = pz;
-                prevA = a;
+                prevA = a; prevU = u;
                 hasPrev = true;
             }
         }
@@ -265,7 +261,6 @@ public final class AnimeWindTraceRenderer {
         }
 
         for (Entity entity : level.entitiesForRendering()) {
-            // Strictly NON-LIVING entities only; PlanetaryEntities use the dedicated slipstream renderer above
             if (entity instanceof LivingEntity || entity instanceof PlanetaryEntity) {
                 continue;
             }
@@ -299,14 +294,16 @@ public final class AnimeWindTraceRenderer {
         return 0.0f;
     }
 
-    private static void emitProjectileStrand(VertexConsumer vc, Matrix4f mat, TrailBuffer tb,
+    private static void emitProjectileStrand(VertexConsumer vc, PoseStack.Pose pose, Matrix4f mat, TrailBuffer tb,
                                              Vec3 camPos, float fixedAngle, float ribbonWidth, float maxAlpha) {
         int n = tb.count;
         float offsetRad = tb.visualRadius * 0.85f;
+        int light = LightTexture.FULL_BRIGHT;
+        int overlay = OverlayTexture.NO_OVERLAY;
 
         boolean hasPrev = false;
         double prevX = 0, prevY = 0, prevZ = 0;
-        float prevPx = 0, prevPy = 0, prevPz = 0, prevAlpha = 0;
+        float prevPx = 0, prevPy = 0, prevPz = 0, prevAlpha = 0, prevU = 0;
 
         for (int i = 0; i < n; i++) {
             int idx = (tb.head - i + HISTORY_LEN) % HISTORY_LEN;
@@ -352,7 +349,7 @@ public final class AnimeWindTraceRenderer {
             double sLen = Math.sqrt(sx * sx + sy * sy + sz * sz);
             if (sLen < 1e-4) continue;
 
-            float w = ribbonWidth * (1.0f - frac * 0.65f);
+            float w = ribbonWidth * (1.0f - frac * 0.55f);
             float px = (float) (sx / sLen) * w;
             float py = (float) (sy / sLen) * w;
             float pz = (float) (sz / sLen) * w;
@@ -360,18 +357,18 @@ public final class AnimeWindTraceRenderer {
 
             if (hasPrev) {
                 vc.addVertex(mat, (float) prevX - prevPx, (float) prevY - prevPy, (float) prevZ - prevPz)
-                        .setColor(0.88f, 0.96f, 1.0f, prevAlpha);
+                        .setColor(0.92f, 0.97f, 1.0f, prevAlpha).setUv(prevU, 0f).setOverlay(overlay).setLight(light).setNormal(pose, 0, 1, 0);
                 vc.addVertex(mat, (float) prevX + prevPx, (float) prevY + prevPy, (float) prevZ + prevPz)
-                        .setColor(0.88f, 0.96f, 1.0f, prevAlpha);
+                        .setColor(0.92f, 0.97f, 1.0f, prevAlpha).setUv(prevU, 1f).setOverlay(overlay).setLight(light).setNormal(pose, 0, 1, 0);
                 vc.addVertex(mat, (float) cx + px, (float) cy + py, (float) cz + pz)
-                        .setColor(0.84f, 0.94f, 1.0f, alpha);
+                        .setColor(0.88f, 0.95f, 1.0f, alpha).setUv(frac, 1f).setOverlay(overlay).setLight(light).setNormal(pose, 0, 1, 0);
                 vc.addVertex(mat, (float) cx - px, (float) cy - py, (float) cz - pz)
-                        .setColor(0.84f, 0.94f, 1.0f, alpha);
+                        .setColor(0.88f, 0.95f, 1.0f, alpha).setUv(frac, 0f).setOverlay(overlay).setLight(light).setNormal(pose, 0, 1, 0);
             }
 
             prevX = cx; prevY = cy; prevZ = cz;
             prevPx = px; prevPy = py; prevPz = pz;
-            prevAlpha = alpha;
+            prevAlpha = alpha; prevU = frac;
             hasPrev = true;
         }
     }

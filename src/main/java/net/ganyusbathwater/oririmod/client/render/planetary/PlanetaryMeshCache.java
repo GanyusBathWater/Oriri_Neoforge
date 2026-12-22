@@ -146,6 +146,66 @@ public final class PlanetaryMeshCache {
     }
 
     /**
+     * Emits a true 3D volumetric translucent atmospheric corona shell using {@code NEW_ENTITY} format
+     * (compatible with {@code ModRenderTypes.getSmoothTranslucentCulled}).
+     * <p>
+     * Alpha follows {@code maxAlpha * pow(max(0, dot(N, V)), edgePower)}, so it fades mathematically
+     * to exact {@code 0.000} at the 3D silhouette edge — zero hard circle outline, zero flat ground
+     * cutoff, and 100% smooth under Iris/Complementary shaders!
+     */
+    public static void emitVolumetricCoronaShell(VertexConsumer vc, PoseStack.Pose pose, Matrix4f mat,
+                                                 IcosphereMesh mesh, float radius,
+                                                 float viewX, float viewY, float viewZ,
+                                                 float r, float g, float b, float maxAlpha, float edgePower,
+                                                 float uvScale, float uvOffU, float uvOffV) {
+        int light = LightTexture.FULL_BRIGHT;
+        int overlay = OverlayTexture.NO_OVERLAY;
+        float[] px = mesh.vx;
+        float[] py = mesh.vy;
+        float[] pz = mesh.vz;
+        float[] u = mesh.u;
+        float[] v = mesh.v;
+        int triCount = mesh.triCount;
+
+        for (int t = 0; t < triCount; t++) {
+            int i0 = t * 3;
+            int i1 = i0 + 1;
+            int i2 = i0 + 2;
+
+            float x0 = px[i0], y0 = py[i0], z0 = pz[i0];
+            float x1 = px[i1], y1 = py[i1], z1 = pz[i1];
+            float x2 = px[i2], y2 = py[i2], z2 = pz[i2];
+
+            float d0 = x0 * viewX + y0 * viewY + z0 * viewZ;
+            float d1 = x1 * viewX + y1 * viewY + z1 * viewZ;
+            float d2 = x2 * viewX + y2 * viewY + z2 * viewZ;
+            if (d0 <= 0.0f && d1 <= 0.0f && d2 <= 0.0f) continue;
+
+            float a0 = d0 > 0.0f ? maxAlpha * (float) Math.pow(Math.min(1.0f, d0), edgePower) : 0.0f;
+            float a1 = d1 > 0.0f ? maxAlpha * (float) Math.pow(Math.min(1.0f, d1), edgePower) : 0.0f;
+            float a2 = d2 > 0.0f ? maxAlpha * (float) Math.pow(Math.min(1.0f, d2), edgePower) : 0.0f;
+            if (a0 <= 0.002f && a1 <= 0.002f && a2 <= 0.002f) continue;
+
+            float u0 = u[i0] * uvScale + uvOffU, v0 = v[i0] * uvScale + uvOffV;
+            float u1 = u[i1] * uvScale + uvOffU, v1 = v[i1] * uvScale + uvOffV;
+            float u2 = u[i2] * uvScale + uvOffU, v2 = v[i2] * uvScale + uvOffV;
+
+            vc.addVertex(mat, x0 * radius, y0 * radius, z0 * radius)
+                    .setColor(r, g, b, a0).setUv(u0, v0).setOverlay(overlay).setLight(light)
+                    .setNormal(pose, x0, y0, z0);
+            vc.addVertex(mat, x1 * radius, y1 * radius, z1 * radius)
+                    .setColor(r, g, b, a1).setUv(u1, v1).setOverlay(overlay).setLight(light)
+                    .setNormal(pose, x1, y1, z1);
+            vc.addVertex(mat, x2 * radius, y2 * radius, z2 * radius)
+                    .setColor(r, g, b, a2).setUv(u2, v2).setOverlay(overlay).setLight(light)
+                    .setNormal(pose, x2, y2, z2);
+            vc.addVertex(mat, x2 * radius, y2 * radius, z2 * radius)
+                    .setColor(r, g, b, a2).setUv(u2, v2).setOverlay(overlay).setLight(light)
+                    .setNormal(pose, x2, y2, z2);
+        }
+    }
+
+    /**
      * Emits a true 3D per-vertex Fresnel volumetric shell using {@code ModRenderTypes.getAdditiveFlare()}.
      * <ul>
      *   <li>If {@code fadeAtOuterEdge == false}: classic limb-brightening rim ({@code (1 - ndotv)^power}),
@@ -419,6 +479,40 @@ public final class PlanetaryMeshCache {
             vc.addVertex(mat, c0 * outerR, yOffset, s0 * outerR).setColor(r, g, b, outerA);
             vc.addVertex(mat, c1 * outerR, yOffset, s1 * outerR).setColor(r, g, b, outerA);
             vc.addVertex(mat, c1 * innerR, yOffset, s1 * innerR).setColor(r, g, b, innerA);
+        }
+    }
+
+    /**
+     * Emits a smooth double-sided textured annulus ring in the XZ plane with radial UV {@code v} (0..1)
+     * and tiled circumferential UV {@code u} (for Saturn's multi-ringlet planetary belts and ground blasts).
+     */
+    public static void emitTexturedRingXZ(VertexConsumer vc, PoseStack.Pose pose, Matrix4f mat,
+                                          float innerR, float outerR, float yOffset, int segments,
+                                          float uRepeats, float uOffset,
+                                          float r, float g, float b, float a) {
+        int light = LightTexture.FULL_BRIGHT;
+        int overlay = OverlayTexture.NO_OVERLAY;
+        float step = (float) (2.0 * Math.PI / segments);
+
+        for (int i = 0; i < segments; i++) {
+            float a0 = i * step;
+            float a1 = (i + 1) * step;
+            float c0 = (float) Math.cos(a0), s0 = (float) Math.sin(a0);
+            float c1 = (float) Math.cos(a1), s1 = (float) Math.sin(a1);
+            float u0 = ((float) i / segments) * uRepeats + uOffset;
+            float u1 = ((float) (i + 1) / segments) * uRepeats + uOffset;
+
+            // Top face
+            vc.addVertex(mat, c0 * innerR, yOffset, s0 * innerR).setColor(r, g, b, a).setUv(u0, 0f).setOverlay(overlay).setLight(light).setNormal(pose, 0, 1, 0);
+            vc.addVertex(mat, c0 * outerR, yOffset, s0 * outerR).setColor(r, g, b, a).setUv(u0, 1f).setOverlay(overlay).setLight(light).setNormal(pose, 0, 1, 0);
+            vc.addVertex(mat, c1 * outerR, yOffset, s1 * outerR).setColor(r, g, b, a).setUv(u1, 1f).setOverlay(overlay).setLight(light).setNormal(pose, 0, 1, 0);
+            vc.addVertex(mat, c1 * innerR, yOffset, s1 * innerR).setColor(r, g, b, a).setUv(u1, 0f).setOverlay(overlay).setLight(light).setNormal(pose, 0, 1, 0);
+
+            // Bottom face
+            vc.addVertex(mat, c1 * innerR, yOffset, s1 * innerR).setColor(r, g, b, a).setUv(u1, 0f).setOverlay(overlay).setLight(light).setNormal(pose, 0, -1, 0);
+            vc.addVertex(mat, c1 * outerR, yOffset, s1 * outerR).setColor(r, g, b, a).setUv(u1, 1f).setOverlay(overlay).setLight(light).setNormal(pose, 0, -1, 0);
+            vc.addVertex(mat, c0 * outerR, yOffset, s0 * outerR).setColor(r, g, b, a).setUv(u0, 1f).setOverlay(overlay).setLight(light).setNormal(pose, 0, -1, 0);
+            vc.addVertex(mat, c0 * innerR, yOffset, s0 * innerR).setColor(r, g, b, a).setUv(u0, 0f).setOverlay(overlay).setLight(light).setNormal(pose, 0, -1, 0);
         }
     }
 

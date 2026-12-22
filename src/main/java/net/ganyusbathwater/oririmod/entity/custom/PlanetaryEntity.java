@@ -50,10 +50,10 @@ public class PlanetaryEntity extends Entity {
     public static final int STATE_DETONATING = 4;
     public static final int STATE_PERSISTING = 5;
 
-    // Saturn ring band geometry (5.0 blocks of safe survival space between every ring!)
-    public static final float SATURN_CENTER_RADIUS = 5.5f;
-    public static final float SATURN_SAFE_GAP = 5.0f;
-    public static final float SATURN_RING_WIDTH = 3.5f;
+    // Saturn ring band geometry (x1.5 scale: 7.5 blocks of safe survival space between every ring!)
+    public static final float SATURN_CENTER_RADIUS = 8.25f;
+    public static final float SATURN_SAFE_GAP = 7.5f;
+    public static final float SATURN_RING_WIDTH = 5.25f;
 
     public static float getSaturnRingInner(int ringIdx1Based) {
         return SATURN_CENTER_RADIUS + SATURN_SAFE_GAP + (ringIdx1Based - 1) * (SATURN_RING_WIDTH + SATURN_SAFE_GAP);
@@ -87,29 +87,46 @@ public class PlanetaryEntity extends Entity {
             SynchedEntityData.defineId(PlanetaryEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Float> DATA_GROUND_Y =
             SynchedEntityData.defineId(PlanetaryEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> DATA_DETONATED_WAVE =
+            SynchedEntityData.defineId(PlanetaryEntity.class, EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Float> DATA_SHATTER_PROGRESS =
+            SynchedEntityData.defineId(PlanetaryEntity.class, EntityDataSerializers.FLOAT);
+    private static final EntityDataAccessor<Integer> DATA_OWNER_ID =
+            SynchedEntityData.defineId(PlanetaryEntity.class, EntityDataSerializers.INT);
 
     @Nullable
     private UUID ownerUuid;
     private Vec3 targetPos = Vec3.ZERO;
     private Vec3 travelVelocity = Vec3.ZERO;
+    private boolean orbitAfterExpand = false;
 
-    // Frost Giant 3-wave state
+    // Frost Giant 3-wave & glacial shatter finale state
     private int frostWaveIndex = 0;
     private int frostWaveCooldown = 0;
+    private int frostShatterAge = -1;
+    private static final int FROST_SHATTER_TICKS = 28;
 
-    // Saturn ring detonation state
-    private int saturnRingWave = 0;
-    private int saturnRingTimer = 0;
+    // Saturn staggered random ring explosions & shatter finale state
+    private int saturnRingsRemaining = 0;
+    private int saturnSpawnTickCounter = 0;
+    private int saturnLastRingDetonateTick = 0;
+    private static final int SATURN_POST_LAST_HOLD = 10;
+    private static final int SATURN_SHATTER_TICKS = 28; // 10t violent fracture buildup -> 18t 3D shatter burst
 
-    // Vortex persistence state
-    private static final int VORTEX_PERSIST_TICKS = 160;
-    private static final int MAX_ACTIVE_DEBRIS = 14;
+    // Vortex persistence state (x3.0 pull radius, +5 seconds suction duration!)
+    private static final int VORTEX_PERSIST_TICKS = 280;
+    private static final int MAX_ACTIVE_DEBRIS = 22;
+    public static final double VORTEX_PULL_RADIUS = 96.0;
 
     // Client-side interpolation & AoE indicator flags
     private float prevRadius = 0.6f;
     private float prevDetonationProgress = 0.0f;
+    private float prevShatterProgress = 0.0f;
     private boolean clientSpawnedImpactAoE = false;
     private boolean clientTriggeredSupernovaFlash = false;
+    private int clientLastSeenWave = 0;
+    // Client-side per-wave local eruption timestamps for crisp ring blast animations
+    private final int[] clientWaveStartTick = new int[5];
 
     public PlanetaryEntity(EntityType<? extends PlanetaryEntity> type, Level level) {
         super(type, level);
@@ -128,6 +145,7 @@ public class PlanetaryEntity extends Entity {
         this.setCurrentRadius(0.75f);
         this.prevRadius = 0.75f;
         this.ownerUuid = owner != null ? owner.getUUID() : null;
+        this.entityData.set(DATA_OWNER_ID, owner != null ? owner.getId() : -1);
         this.setTargetPosition(targetPos);
         if (variant == PlanetaryVariant.SATURN) {
             this.setRingCount(1 + level.random.nextInt(3)); // 1..3 asteroid belts
@@ -140,15 +158,18 @@ public class PlanetaryEntity extends Entity {
     public void configureForOrbit(PlanetaryVariant variant, @Nullable Entity owner) {
         this.setVariant(variant);
         this.setMaxRadius(variant.fullRadius);
-        this.setCurrentRadius(variant.fullRadius);
-        this.prevRadius = variant.fullRadius;
+        // Always start with the full spawning animation (CHARGING -> EXPANDING -> ORBITING)!
+        this.setCurrentRadius(0.75f);
+        this.prevRadius = 0.75f;
         this.ownerUuid = owner != null ? owner.getUUID() : null;
+        this.entityData.set(DATA_OWNER_ID, owner != null ? owner.getId() : -1);
         if (variant == PlanetaryVariant.SATURN) {
             this.setRingCount(1 + this.level().random.nextInt(3));
         } else {
             this.setRingCount(0);
         }
-        this.setState(STATE_ORBITING);
+        this.orbitAfterExpand = true;
+        this.setState(STATE_CHARGING);
     }
 
     public void launchToward(Vec3 target) {
@@ -166,11 +187,15 @@ public class PlanetaryEntity extends Entity {
     }
 
     private void setTargetPosition(Vec3 target) {
-        this.targetPos = target;
-        double groundY = findGroundY(this.level(), target.x, target.y, target.z);
-        this.entityData.set(DATA_TARGET_X, (float) target.x);
+        // Align to exact block center so AoE indicators and ring explosions match 1-to-1!
+        BlockPos bp = BlockPos.containing(target.x, target.y, target.z);
+        double cx = bp.getX() + 0.5;
+        double cz = bp.getZ() + 0.5;
+        double groundY = findGroundY(this.level(), cx, target.y, cz);
+        this.targetPos = new Vec3(cx, groundY, cz);
+        this.entityData.set(DATA_TARGET_X, (float) cx);
         this.entityData.set(DATA_TARGET_Y, (float) groundY);
-        this.entityData.set(DATA_TARGET_Z, (float) target.z);
+        this.entityData.set(DATA_TARGET_Z, (float) cz);
         this.entityData.set(DATA_GROUND_Y, (float) groundY);
     }
 
@@ -200,18 +225,21 @@ public class PlanetaryEntity extends Entity {
         builder.define(DATA_TARGET_Y, 64.0f);
         builder.define(DATA_TARGET_Z, 0.0f);
         builder.define(DATA_GROUND_Y, 64.0f);
+        builder.define(DATA_DETONATED_WAVE, 0);
+        builder.define(DATA_SHATTER_PROGRESS, 0.0f);
+        builder.define(DATA_OWNER_ID, -1);
     }
 
     @Override
     public AABB getBoundingBoxForCulling() {
         float r = Math.max(this.getMaxRadius(), this.getCurrentRadius());
-        float pad = Math.max(42.0f, r * 3.5f);
+        float pad = Math.max(104.0f, r * 3.5f);
         return this.getBoundingBox().inflate(pad);
     }
 
     @Override
     public boolean shouldRenderAtSqrDistance(double distance) {
-        return distance < 320.0 * 320.0;
+        return distance < 380.0 * 380.0;
     }
 
     @Override
@@ -219,9 +247,14 @@ public class PlanetaryEntity extends Entity {
         super.tick();
         this.prevRadius = this.getCurrentRadius();
         this.prevDetonationProgress = this.getDetonationProgress();
+        this.prevShatterProgress = this.getShatterProgress();
 
         if (this.level().isClientSide) {
             tickClientAoEAndParticles();
+            // Run Vortex suction on client side too for buttery-smooth, rubberband-free local player movement!
+            if (this.getVariant() == PlanetaryVariant.VORTEX && this.getState() == STATE_PERSISTING) {
+                applyVortexSuction(false);
+            }
             return;
         }
 
@@ -269,7 +302,12 @@ public class PlanetaryEntity extends Entity {
 
         if (age >= variant.expandTicks) {
             this.setCurrentRadius(this.getMaxRadius());
-            this.launchToward(this.targetPos);
+            if (this.orbitAfterExpand) {
+                this.orbitAfterExpand = false;
+                this.setState(STATE_ORBITING);
+            } else {
+                this.launchToward(this.targetPos);
+            }
         }
     }
 
@@ -277,8 +315,30 @@ public class PlanetaryEntity extends Entity {
         float r = this.getCurrentRadius();
         Vec3 pos = this.position();
         Vec3 nextPos = pos.add(this.travelVelocity);
+        PlanetaryVariant variant = this.getVariant();
 
         boolean hit = false;
+
+        if (variant == PlanetaryVariant.SATURN || variant == PlanetaryVariant.FROST_GIANT) {
+            // Saturn & Frost Giant travel cleanly to the exact target center so impact & patterns
+            // match the ground AoE indicators 1-to-1 and stay planted dramatically at the epicenter!
+            Vec3 landingCenter = new Vec3(this.getTargetX(), this.getGroundY() + r * 0.50, this.getTargetZ());
+            double distToLanding = pos.distanceTo(landingCenter);
+            double stepSpeed = variant.travelSpeed;
+            if (distToLanding <= stepSpeed * 1.15 || age >= 320) {
+                nextPos = landingCenter;
+                hit = true;
+            } else {
+                Vec3 dir = landingCenter.subtract(pos).scale(1.0 / distToLanding);
+                this.travelVelocity = dir.scale(stepSpeed);
+                nextPos = pos.add(this.travelVelocity);
+            }
+            this.setPos(nextPos);
+            if (hit) {
+                beginDetonation();
+            }
+            return;
+        }
 
         // 1. Living entity collision (excluding owner)
         AABB sweepBox = new AABB(pos, nextPos).inflate(r * 0.88);
@@ -319,16 +379,24 @@ public class PlanetaryEntity extends Entity {
 
     private void beginDetonation() {
         PlanetaryVariant variant = this.getVariant();
-        // Snap ground Y right at actual impact spot so rings/ice cliffs sit cleanly on the ground!
-        double groundY = findGroundY(this.level(), this.getX(), this.getY(), this.getZ());
-        this.entityData.set(DATA_GROUND_Y, (float) groundY);
+        double groundY;
+        if (variant == PlanetaryVariant.SATURN || variant == PlanetaryVariant.FROST_GIANT) {
+            // Keep Saturn & Frost Giant planted at the exact AoE center (targetX, groundY, targetZ)!
+            groundY = this.getGroundY();
+            this.setPos(this.getTargetX(), groundY + this.getMaxRadius() * 0.50, this.getTargetZ());
+        } else {
+            groundY = findGroundY(this.level(), this.getX(), this.getY(), this.getZ());
+            this.entityData.set(DATA_GROUND_Y, (float) groundY);
+        }
 
         this.setState(STATE_DETONATING);
         this.setDetonationProgress(0.0f);
         this.frostWaveIndex = 0;
         this.frostWaveCooldown = 0;
-        this.saturnRingWave = 0;
-        this.saturnRingTimer = 0;
+        this.frostShatterAge = -1;
+        this.saturnRingsRemaining = 0;
+        this.saturnSpawnTickCounter = 0;
+        this.saturnLastRingDetonateTick = 0;
 
         if (!(this.level() instanceof ServerLevel sl)) {
             return;
@@ -336,7 +404,10 @@ public class PlanetaryEntity extends Entity {
 
         switch (variant) {
             case SUN -> triggerSunSupernova(sl);
-            case SATURN -> triggerSaturnCentralBlast(sl, groundY);
+            case SATURN -> {
+                this.setDetonatedWave(1);
+                triggerSaturnCentralBlast(sl, groundY);
+            }
             case FROST_GIANT -> triggerFrostImpact(sl, groundY);
             case VORTEX -> triggerVortexImpact(sl, groundY);
         }
@@ -369,14 +440,14 @@ public class PlanetaryEntity extends Entity {
                     }
                     if (age <= 36) {
                         float exp = (age - 14) / 22.0f;
-                        // Explosive ease-out cubic: rockets out violently to full explosion radius (28b)
+                        // Explosive ease-out cubic: rockets out violently to full doubled explosion radius (48b)
                         float inv = 1.0f - exp;
                         float easedExp = 1.0f - inv * inv * inv;
-                        this.setCurrentRadius(Mth.lerp(easedExp, 1.6f, 28.0f));
+                        this.setCurrentRadius(Mth.lerp(easedExp, 1.6f, 48.0f));
                     } else {
-                        // Gently drifts from 28b -> 30b while fading out of existence
+                        // Gently drifts from 48b -> 52b while fading out of existence
                         float fade = (age - 36) / 22.0f;
-                        this.setCurrentRadius(Mth.lerp(fade, 28.0f, 30.0f));
+                        this.setCurrentRadius(Mth.lerp(fade, 48.0f, 52.0f));
                     }
                 }
                 if (age >= total) {
@@ -384,46 +455,114 @@ public class PlanetaryEntity extends Entity {
                 }
             }
             case SATURN -> {
-                int belts = Math.max(1, this.getRingCount());
-                int totalDuration = 18 + belts * 18 + 16;
-                this.setDetonationProgress(Mth.clamp((float) age / totalDuration, 0.0f, 1.0f));
-                this.setCurrentRadius(Math.max(0.05f, this.getMaxRadius() * (1.0f - Mth.clamp(age / 12.0f, 0.0f, 1.0f))));
+                // Spawn random staggered ring explosions: (5..10) * Saturn's ring count,
+                // random positions around impact, random radii 8..30, staggered variable fuses!
+                this.setCurrentRadius(this.getMaxRadius());
 
-                this.saturnRingTimer++;
-                if (this.saturnRingWave < belts && this.saturnRingTimer >= 18) {
-                    this.saturnRingTimer = 0;
-                    this.saturnRingWave++;
-                    float innerR = getSaturnRingInner(this.saturnRingWave);
-                    float outerR = getSaturnRingOuter(this.saturnRingWave);
-                    triggerSaturnRingExplosion(sl, innerR, outerR, this.getGroundY());
+                if (this.saturnRingsRemaining > 0) {
+                    this.saturnSpawnTickCounter++;
+                    // Spawn 1..2 rings every 2 ticks so indicators cascade cleanly across the arena
+                    if (this.saturnSpawnTickCounter >= 2) {
+                        this.saturnSpawnTickCounter = 0;
+                        int batch = Math.min(this.saturnRingsRemaining, 1 + (this.saturnRingsRemaining > 12 ? 1 : 0));
+                        for (int i = 0; i < batch; i++) {
+                            int fuse = spawnRandomSaturnRingExplosion(sl);
+                            int finishTick = age + fuse + SaturnRingExplosionEntity.BLAST_VISUAL_TICKS;
+                            if (finishTick > this.saturnLastRingDetonateTick) {
+                                this.saturnLastRingDetonateTick = finishTick;
+                            }
+                            this.saturnRingsRemaining--;
+                        }
+                    }
                 }
 
-                if (age >= totalDuration) {
+                int shatterStart = Math.max(40, this.saturnLastRingDetonateTick + SATURN_POST_LAST_HOLD);
+                int totalDuration = shatterStart + SATURN_SHATTER_TICKS;
+                this.setDetonationProgress(Mth.clamp((float) age / totalDuration, 0.0f, 1.0f));
+
+                // Stay planted at FULL SIZE until AFTER the very last random ring explosion finishes!
+                if (this.saturnRingsRemaining <= 0 && age >= shatterStart) {
+                    int sAge = age - shatterStart;
+                    float sp = Mth.clamp((float) sAge / SATURN_SHATTER_TICKS, 0.0f, 1.0f);
+                    this.setShatterProgress(sp);
+
+                    if (sAge == 0) {
+                        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 3.5f, 0.55f);
+                        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                                SoundEvents.DEEPSLATE_BREAK, SoundSource.HOSTILE, 3.5f, 0.5f);
+                    } else if (sAge == 10) {
+                        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                                SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 4.5f, 0.5f);
+                        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                                SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 4.5f, 0.65f);
+                        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 3.2f, 0.85f);
+                        NetworkHandler.sendBossImpactEffect(sl, this.position(), 24.0f, 80, 1.4f, 180);
+
+                        sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY(), this.getZ(), 2, 2.0, 2.0, 2.0, 0.0);
+                        sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY(), this.getZ(), 45, 3.2, 3.2, 3.2, 0.35);
+                        sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY(), this.getZ(), 40, 2.8, 2.8, 2.8, 0.25);
+                        sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, this.getX(), this.getY(), this.getZ(), 20, 2.5, 2.0, 2.5, 0.08);
+                    }
+                }
+
+                if (this.saturnRingsRemaining <= 0 && age >= totalDuration) {
                     this.discard();
                 }
             }
             case FROST_GIANT -> {
+                // Stay planted at FULL SIZE at the impact site throughout all 3 star-pattern ice waves,
+                // then shatter dramatically into 3D glacial crystal shards!
+                this.setCurrentRadius(this.getMaxRadius());
                 int waveTotal = PlanetaryIceWaveEntity.TOTAL_LIFETIME;
-                if (this.frostWaveIndex == 0 && age == 2) {
+
+                if (this.frostShatterAge >= 0) {
+                    float sp = Mth.clamp((float) this.frostShatterAge / FROST_SHATTER_TICKS, 0.0f, 1.0f);
+                    this.setShatterProgress(sp);
+                    if (this.frostShatterAge == 0) {
+                        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                                SoundEvents.AMETHYST_BLOCK_CHIME, SoundSource.HOSTILE, 3.8f, 0.6f);
+                        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                                SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 3.2f, 0.5f);
+                    } else if (this.frostShatterAge == 10) {
+                        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                                SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 4.8f, 0.45f);
+                        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                                SoundEvents.AMETHYST_CLUSTER_BREAK, SoundSource.HOSTILE, 4.5f, 0.7f);
+                        this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                                SoundEvents.PLAYER_HURT_FREEZE, SoundSource.HOSTILE, 3.8f, 0.55f);
+                        NetworkHandler.sendBossImpactEffect(sl, this.position(), 24.0f, 80, 1.4f, 180);
+
+                        sl.sendParticles(ParticleTypes.SNOWFLAKE, this.getX(), this.getY(), this.getZ(), 70, 3.8, 3.8, 3.8, 0.30);
+                        sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY(), this.getZ(), 40, 3.0, 3.0, 3.0, 0.32);
+                        sl.sendParticles(ParticleTypes.CLOUD, this.getX(), this.getY(), this.getZ(), 32, 3.0, 2.5, 3.0, 0.16);
+                    }
+                    this.frostShatterAge++;
+                    if (this.frostShatterAge >= FROST_SHATTER_TICKS) {
+                        this.discard();
+                        return;
+                    }
+                } else if (this.frostWaveIndex == 0 && age == 2) {
                     spawnFrostStarPattern(sl, 0, this.getGroundY());
+                    this.setDetonatedWave(1);
                     this.frostWaveIndex = 1;
                     this.frostWaveCooldown = waveTotal;
                 } else if (this.frostWaveIndex < 3) {
                     this.frostWaveCooldown--;
                     if (this.frostWaveCooldown <= 0) {
                         spawnFrostStarPattern(sl, this.frostWaveIndex, this.getGroundY());
+                        this.setDetonatedWave(this.frostWaveIndex + 1);
                         this.frostWaveIndex++;
                         this.frostWaveCooldown = waveTotal;
                     }
                 } else {
                     this.frostWaveCooldown--;
                     if (this.frostWaveCooldown <= 0) {
-                        this.discard();
-                        return;
+                        this.frostShatterAge = 0;
                     }
                 }
-                this.setDetonationProgress(Mth.clamp((float) age / (waveTotal * 3.0f + 4.0f), 0.0f, 1.0f));
-                this.setCurrentRadius(Math.max(0.05f, this.getMaxRadius() * (1.0f - Mth.clamp(age / 14.0f, 0.0f, 1.0f))));
+                this.setDetonationProgress(Mth.clamp((float) age / (waveTotal * 3.0f + FROST_SHATTER_TICKS + 4.0f), 0.0f, 1.0f));
             }
             case VORTEX -> {
                 // Smoothly anchor near ground and enter persistent pull state (NO magic circle!)
@@ -440,55 +579,157 @@ public class PlanetaryEntity extends Entity {
         if (!(this.level() instanceof ServerLevel sl)) {
             return;
         }
-        // Only VORTEX persists
-        float fadeOut = age > VORTEX_PERSIST_TICKS - 18
-                ? 1.0f - ((age - (VORTEX_PERSIST_TICKS - 18)) / 18.0f)
-                : 1.0f;
-        this.setCurrentRadius(Math.max(0.1f, this.getMaxRadius() * Mth.clamp(fadeOut, 0.0f, 1.0f)));
+        // Only VORTEX persists; final 30 ticks perform a dramatic Relativistic Collapse & Hawking Burst!
+        int collapseStart = VORTEX_PERSIST_TICKS - 30;
+        if (age < collapseStart) {
+            this.setCurrentRadius(this.getMaxRadius());
+            this.setShatterProgress(0.0f);
+            // Authoritative server suction & core contact damage
+            applyVortexSuction(true);
 
-        // Outrunnable pull: max horizontal pull ~0.088 b/t (player sprinting is ~0.28 b/t)
-        double pullRadius = 28.0;
+            // Spawn telegraphed, reactable debris blocks around the outer rim (aimed loosely across escape paths!)
+            if (age % 8 == 0) {
+                spawnVortexHazardDebris(sl);
+            }
+        } else {
+            int cAge = age - collapseStart; // 0..30
+            float sp = Mth.clamp((float) cAge / 30.0f, 0.0f, 1.0f);
+            this.setShatterProgress(sp);
+
+            if (cAge == 0) {
+                // Critical gravitational instability charge sound
+                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.WARDEN_SONIC_CHARGE, SoundSource.HOSTILE, 3.5f, 0.55f);
+                this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                        SoundEvents.BEACON_DEACTIVATE, SoundSource.HOSTILE, 3.2f, 0.50f);
+            }
+
+            if (cAge < 15) {
+                // Stage 1 (0..14): Violently compress inward while suction surges briefly
+                float imp = cAge / 15.0f;
+                this.setCurrentRadius(Mth.lerp(imp * imp, this.getMaxRadius(), 1.05f));
+                applyVortexSuction(true);
+            } else {
+                // Stage 2 (15..30): Hawking flash detonation & expanding relativistic shockwave!
+                if (cAge == 15) {
+                    this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                            SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 4.5f, 0.42f);
+                    this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
+                            SoundEvents.WARDEN_SONIC_BOOM, SoundSource.HOSTILE, 3.5f, 0.65f);
+                    NetworkHandler.sendBossImpactEffect(sl, this.position(), 36.0f, 140, 2.2f, 300);
+
+                    sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), this.getY(), this.getZ(), 2, 1.8, 1.8, 1.8, 0.0);
+                    sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY(), this.getZ(), 55, 2.5, 2.5, 2.5, 0.42);
+                    sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY(), this.getZ(), 45, 2.2, 2.2, 2.2, 0.30);
+                    sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, this.getX(), this.getY(), this.getZ(), 24, 2.5, 1.8, 2.5, 0.14);
+                }
+                float evap = (cAge - 15) / 15.0f;
+                this.setCurrentRadius(Math.max(0.18f, Mth.lerp(evap, 1.05f, 0.18f)));
+            }
+        }
+
+        if (age >= VORTEX_PERSIST_TICKS) {
+            this.discard();
+        }
+    }
+
+    /**
+     * Runs identically on BOTH client and server for smooth, rubberband-free gravitational pull
+     * across the entire 32-block radius.
+     * <p>
+     * Tuned against Minecraft ground physics (sprint accel ~0.127 b/t, walk accel ~0.098 b/t):
+     * pulls at {@code 0.068} b/t near the outer rim ramping up to {@code 0.112} b/t near the event horizon —
+     * strong enough to visibly drag you from 30 blocks away, yet outrunnable if you sprint!
+     */
+    private void applyVortexSuction(boolean isServer) {
+        double pullRadius = VORTEX_PULL_RADIUS;
         List<Entity> nearby = this.level().getEntities(this, this.getBoundingBox().inflate(pullRadius));
         for (Entity e : nearby) {
             if (e == this || e instanceof PlanetaryEntity || e instanceof SolarSystemControllerEntity) continue;
             if (e instanceof PlanetaryDebrisEntity) continue;
             if (e instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
+            int syncedOwnerId = this.entityData.get(DATA_OWNER_ID);
+            if (syncedOwnerId >= 0 && e.getId() == syncedOwnerId) continue;
             if (this.ownerUuid != null && this.ownerUuid.equals(e.getUUID())) continue;
 
-            Vec3 toCenter = this.position().subtract(e.position());
-            double dist = toCenter.length();
-            if (dist < 0.5 || dist > pullRadius) continue;
+            // On client, only simulate suction on the local player (server handles non-player entities)
+            if (!isServer && !(e instanceof Player p && p.isLocalPlayer())) continue;
 
-            double falloff = 1.0 - (dist / pullRadius);
-            falloff = Math.pow(falloff, 1.15);
+            double dx = this.getX() - e.getX();
+            double dy = (this.getGroundY() + 1.4) - e.getY();
+            double dz = this.getZ() - e.getZ();
+            double horizDistSq = dx * dx + dz * dz;
+            double dist = Math.sqrt(horizDistSq + dy * dy);
+            if (dist < 0.4 || dist > pullRadius) continue;
+
+            // Gentle curve across the full 32-block distance so suction is unmistakably felt everywhere!
+            double t = 1.0 - (dist / pullRadius); // 0 at 32b -> 1 at center
             double kbResist = (e instanceof LivingEntity living)
                     ? living.getAttributeValue(Attributes.KNOCKBACK_RESISTANCE) : 0.0;
 
-            double horizPull = falloff * 0.088 * (1.0 - kbResist * 0.45);
-            double vertPull = falloff * 0.025;
-            Vec3 dir = toCenter.scale(1.0 / dist);
+            double horizPull = Mth.lerp(Math.pow(t, 0.75), 0.065, 0.112) * (1.0 - kbResist * 0.35);
+            double horizDist = Math.sqrt(horizDistSq);
+            if (horizDist > 0.25) {
+                double nx = dx / horizDist;
+                double nz = dz / horizDist;
+                double vertPull = (dist < 7.0) ? Mth.clamp(dy * 0.025, -0.02, 0.04) : 0.0;
 
-            e.setDeltaMovement(e.getDeltaMovement().add(dir.x * horizPull, dir.y * vertPull, dir.z * horizPull));
-            e.hasImpulse = true;
-            if (e instanceof Player) {
-                e.hurtMarked = true;
+                // On server, don't fight local player prediction with hurtMarked spam every tick
+                if (!isServer || !(e instanceof Player)) {
+                    e.setDeltaMovement(e.getDeltaMovement().add(nx * horizPull, vertPull, nz * horizPull));
+                    e.hasImpulse = true;
+                }
             }
 
-            if (dist < this.getCurrentRadius() * 0.95 && age % 8 == 0) {
+            if (isServer && dist < this.getCurrentRadius() * 0.95 && this.tickCount % 8 == 0) {
                 e.hurt(this.damageSources().magic(), 4.0f);
             }
         }
+    }
 
-        // Spawn telegraphed, reactable debris blocks around the outer rim (NO block destruction!)
-        if (age % 12 == 0) {
-            spawnVisualDebris(26.0, true, 16);
+    /**
+     * Spawns telegraphed knockback debris blocks around the Vortex's outer rim (zero block destruction).
+     * 60% of the time targets the angular sector behind a nearby survival player so the player actually
+     * has to watch for rising blocks and dodge them while sprinting away!
+     */
+    private void spawnVortexHazardDebris(ServerLevel sl) {
+        int active = sl.getEntitiesOfClass(PlanetaryDebrisEntity.class,
+                this.getBoundingBox().inflate(VORTEX_PULL_RADIUS + 8.0)).size();
+        if (active >= MAX_ACTIVE_DEBRIS) return;
+
+        double angle = this.random.nextDouble() * 2.0 * Math.PI;
+        double dist = 18.0 + this.random.nextDouble() * 62.0;
+
+        // Bias 65% of spawns into a dodgeable cone behind a nearby survival player so blocks cross their path
+        if (this.random.nextFloat() < 0.65f) {
+            List<Player> targets = sl.getEntitiesOfClass(Player.class,
+                    this.getBoundingBox().inflate(VORTEX_PULL_RADIUS),
+                    p -> p.isAlive() && !p.isCreative() && !p.isSpectator()
+                            && (this.ownerUuid == null || !this.ownerUuid.equals(p.getUUID())));
+            if (!targets.isEmpty()) {
+                Player target = targets.get(this.random.nextInt(targets.size()));
+                double playerAngle = Math.atan2(target.getZ() - this.getZ(), target.getX() - this.getX());
+                double playerDist = Math.hypot(target.getX() - this.getX(), target.getZ() - this.getZ());
+                // Spread slightly (+/- 18 degrees) so it's a fair, readable hazard behind the player
+                angle = playerAngle + (this.random.nextDouble() - 0.5) * 0.62;
+                dist = Mth.clamp(playerDist + 7.5 + this.random.nextDouble() * 6.5, 11.0, 90.0);
+            }
         }
 
-        if (age >= VORTEX_PERSIST_TICKS) {
-            this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
-                    SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 2.5f, 0.55f);
-            this.discard();
+        double sx = this.getX() + Math.cos(angle) * dist;
+        double sz = this.getZ() + Math.sin(angle) * dist;
+        double groundY = findGroundY(sl, sx, this.getGroundY() + 2.0, sz);
+
+        BlockPos samplePos = BlockPos.containing(sx, groundY - 0.5, sz);
+        BlockState state = sl.getBlockState(samplePos);
+        if (state.isAir() || !state.isSolidRender(sl, samplePos)) {
+            state = Blocks.DEEPSLATE.defaultBlockState();
         }
+
+        PlanetaryDebrisEntity debris = new PlanetaryDebrisEntity(
+                sl, sx, groundY + 0.4, sz,
+                state, this.getId(), true, 16, this.ownerUuid);
+        sl.addFreshEntity(debris);
     }
 
     // -------------------------------------------------------------------------
@@ -501,10 +742,10 @@ public class PlanetaryEntity extends Entity {
     }
 
     private void triggerSunSupernovaDamage(ServerLevel sl) {
-        float blastRadius = 24.0f;
+        float blastRadius = 48.0f; // Doubled supernova blast radius!
         this.level().playSound(null, this.getX(), this.getY(), this.getZ(),
                 SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 5.0f, 0.35f);
-        NetworkHandler.sendBossImpactEffect(sl, this.position(), 52.0f, 180, 3.0f, 420);
+        NetworkHandler.sendBossImpactEffect(sl, this.position(), 88.0f, 180, 3.2f, 440);
 
         List<LivingEntity> victims = sl.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(blastRadius));
         for (LivingEntity victim : victims) {
@@ -523,39 +764,81 @@ public class PlanetaryEntity extends Entity {
     }
 
     private void triggerSaturnCentralBlast(ServerLevel sl, double groundY) {
-        this.level().playSound(null, this.getX(), groundY, this.getZ(),
-                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 3.5f, 0.7f);
-        NetworkHandler.sendBossImpactEffect(sl, new Vec3(this.getX(), groundY, this.getZ()), 24.0f, 100, 1.6f, 220);
-        sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, this.getX(), groundY + 0.8, this.getZ(), 2, 1.5, 0.5, 1.5, 0.0);
-        damageRingBand(sl, 0.0f, SATURN_CENTER_RADIUS, groundY, 10.0f);
+        double cx = this.getTargetX();
+        double cz = this.getTargetZ();
+        this.level().playSound(null, cx, groundY, cz,
+                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 3.8f, 0.7f);
+        NetworkHandler.sendBossImpactEffect(sl, new Vec3(cx, groundY, cz), 24.0f, 100, 1.6f, 220);
+        sl.sendParticles(ParticleTypes.EXPLOSION_EMITTER, cx, groundY + 0.8, cz, 2, 1.5, 0.5, 1.5, 0.0);
+        damageRingBand(sl, cx, cz, 0.0f, SATURN_CENTER_RADIUS, groundY, 10.0f);
+
+        // Queue (5..10) * Saturn's ring count random staggered ring explosions!
+        int belts = Math.max(1, this.getRingCount());
+        int baseCount = 5 + this.random.nextInt(6); // 5..10
+        this.saturnRingsRemaining = baseCount * belts;
+        this.saturnSpawnTickCounter = 2; // spawn first batch immediately on next tick
+        this.saturnLastRingDetonateTick = 0;
+    }
+
+    /**
+     * Spawns one Saturn ring explosion at a random position around the impact arena
+     * with a random outer radius in [8..30] blocks and a variable fuse in [24..90] ticks.
+     */
+    private int spawnRandomSaturnRingExplosion(ServerLevel sl) {
+        double angle = this.random.nextDouble() * 2.0 * Math.PI;
+        double offsetDist = this.random.nextDouble() * 32.0;
+        double rx = this.getTargetX() + Math.cos(angle) * offsetDist;
+        double rz = this.getTargetZ() + Math.sin(angle) * offsetDist;
+        double groundY = findGroundY(sl, rx, this.getGroundY() + 4.0, rz);
+
+        // Random radius strictly between 8 and 30 blocks!
+        float outerR = 8.0f + this.random.nextFloat() * 22.0f;
+        float ringWidth = Mth.clamp(outerR * 0.22f, 3.0f, 5.25f);
+        float innerR = Math.max(2.5f, outerR - ringWidth);
+
+        // Varying detonation timers so some blow up quickly (~1.2s) and others take much longer (~4.5s)
+        int fuseTicks = 24 + this.random.nextInt(67); // 24..90 ticks
+
+        SaturnRingExplosionEntity ring = new SaturnRingExplosionEntity(
+                sl, rx, groundY, rz, innerR, outerR, fuseTicks, this.ownerUuid);
+        sl.addFreshEntity(ring);
+        return fuseTicks;
     }
 
     private void triggerSaturnRingExplosion(ServerLevel sl, float innerR, float outerR, double groundY) {
+        double cx = this.getTargetX();
+        double cz = this.getTargetZ();
         float midR = (innerR + outerR) * 0.5f;
-        this.level().playSound(null, this.getX(), groundY, this.getZ(),
-                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 4.0f, 0.85f);
+        this.level().playSound(null, cx, groundY, cz,
+                SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 4.2f, 0.82f);
 
-        int points = Math.max(20, (int) (midR * 2.4f));
+        // Dense explosions spanning the exact [innerR..outerR] band matching the AoE donut 1-to-1
+        int points = Math.max(24, (int) (midR * 2.6f));
         for (int i = 0; i < points; i++) {
             double angle = (2.0 * Math.PI * i) / points;
-            double px = this.getX() + Math.cos(angle) * midR;
-            double pz = this.getZ() + Math.sin(angle) * midR;
-            sl.sendParticles(ParticleTypes.EXPLOSION, px, groundY + 0.6, pz, 1, 0.5, 0.4, 0.5, 0.0);
-            sl.sendParticles(ParticleTypes.FLAME, px, groundY + 0.5, pz, 3, 0.6, 0.4, 0.6, 0.06);
+            // Alternate inner-mid and outer-mid so the entire donut width visibly detonates
+            double rad = (i % 2 == 0) ? (innerR + 0.85) : (outerR - 0.85);
+            double px = cx + Math.cos(angle) * rad;
+            double pz = cz + Math.sin(angle) * rad;
+            sl.sendParticles(ParticleTypes.EXPLOSION, px, groundY + 0.7, pz, 1, 0.35, 0.45, 0.35, 0.0);
+            sl.sendParticles(ParticleTypes.FLAME, px, groundY + 0.5, pz, 3, 0.45, 0.35, 0.45, 0.06);
+            if (i % 2 == 0) {
+                sl.sendParticles(ParticleTypes.END_ROD, px, groundY + 0.9, pz, 2, 0.3, 0.6, 0.3, 0.08);
+            }
         }
 
-        damageRingBand(sl, innerR, outerR, groundY, 11.0f);
+        damageRingBand(sl, cx, cz, innerR, outerR, groundY, 11.0f);
     }
 
-    private void damageRingBand(ServerLevel sl, float innerR, float outerR, double groundY, float damage) {
+    private void damageRingBand(ServerLevel sl, double cx, double cz, float innerR, float outerR, double groundY, float damage) {
         List<LivingEntity> victims = sl.getEntitiesOfClass(LivingEntity.class,
-                new AABB(this.getX() - outerR - 2, groundY - 4, this.getZ() - outerR - 2,
-                         this.getX() + outerR + 2, groundY + 9, this.getZ() + outerR + 2));
+                new AABB(cx - outerR - 2, groundY - 4, cz - outerR - 2,
+                         cx + outerR + 2, groundY + 9, cz + outerR + 2));
         for (LivingEntity victim : victims) {
             if (this.ownerUuid != null && this.ownerUuid.equals(victim.getUUID())) continue;
             if (victim instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
-            double dx = victim.getX() - this.getX();
-            double dz = victim.getZ() - this.getZ();
+            double dx = victim.getX() - cx;
+            double dz = victim.getZ() - cz;
             double horizDist = Math.sqrt(dx * dx + dz * dz);
             if (horizDist >= innerR && horizDist <= outerR) {
                 victim.hurt(this.damageSources().explosion(this, null), damage);
@@ -570,15 +853,35 @@ public class PlanetaryEntity extends Entity {
     }
 
     private void triggerFrostImpact(ServerLevel sl, double groundY) {
-        this.level().playSound(null, this.getX(), groundY, this.getZ(),
+        double cx = this.getTargetX();
+        double cz = this.getTargetZ();
+        this.level().playSound(null, cx, groundY, cz,
                 SoundEvents.GLASS_BREAK, SoundSource.HOSTILE, 3.8f, 0.55f);
-        this.level().playSound(null, this.getX(), groundY, this.getZ(),
+        this.level().playSound(null, cx, groundY, cz,
                 SoundEvents.PLAYER_HURT_FREEZE, SoundSource.HOSTILE, 3.2f, 0.6f);
         // No-knockback shockwave ring on the ground
         NetworkHandler.sendElementalCircle(
-                sl, new Vec3(this.getX(), groundY + 0.25, this.getZ()), new Vec3(0, 1, 0),
+                sl, new Vec3(cx, groundY + 0.25, cz), new Vec3(0, 1, 0),
                 ElementalMagicCircleType.WATER, ElementalMagicCircleType.Mode.SHOCKWAVE_RING,
                 16.0f, 18, 4);
+
+        // Deal heavy glacial impact damage inside the tripled 19.5-block impact zone (zero knockback!)
+        float impactRadius = 19.5f;
+        List<LivingEntity> victims = sl.getEntitiesOfClass(LivingEntity.class,
+                new AABB(cx - impactRadius - 1, groundY - 4, cz - impactRadius - 1,
+                         cx + impactRadius + 1, groundY + 9, cz + impactRadius + 1));
+        for (LivingEntity victim : victims) {
+            if (this.ownerUuid != null && this.ownerUuid.equals(victim.getUUID())) continue;
+            if (victim instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
+            double dx = victim.getX() - cx;
+            double dz = victim.getZ() - cz;
+            if (dx * dx + dz * dz <= impactRadius * impactRadius) {
+                victim.hurt(this.damageSources().magic(), 14.0f);
+                victim.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+                        net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 80, 2));
+                victim.setTicksFrozen(Math.min(victim.getTicksRequiredToFreeze() + 100, victim.getTicksFrozen() + 120));
+            }
+        }
     }
 
     private void spawnFrostStarPattern(ServerLevel sl, int patternIndex, double groundY) {
@@ -599,11 +902,11 @@ public class PlanetaryEntity extends Entity {
         NetworkHandler.sendElementalCircle(
                 sl, new Vec3(this.getX(), groundY + 0.25, this.getZ()), new Vec3(0, 1, 0),
                 ElementalMagicCircleType.WATER, ElementalMagicCircleType.Mode.SHOCKWAVE_RING,
-                22.0f + patternIndex * 4.0f, 16, 3);
+                42.0f + patternIndex * 12.0f, 20, 4);
 
         for (int i = 0; i < points; i++) {
             float yaw = angleOffset + (float) (2.0 * Math.PI * i / points);
-            float maxWidth = 11.0f + this.random.nextFloat() * 4.0f; // 11..15 blocks wide at outer edge
+            float maxWidth = 26.0f + this.random.nextFloat() * 10.0f; // Proportional huge ice cliff width at 90b range
             PlanetaryIceWaveEntity wave = new PlanetaryIceWaveEntity(
                     sl, this.getX(), groundY, this.getZ(), yaw, maxWidth, this.ownerUuid);
             sl.addFreshEntity(wave);
@@ -655,30 +958,50 @@ public class PlanetaryEntity extends Entity {
         int state = this.getState();
         PlanetaryVariant variant = this.getVariant();
 
-        // Spawn ground AoE indicators once when planet begins charging or traveling
-        if (!this.clientSpawnedImpactAoE && (state == STATE_CHARGING || state == STATE_EXPANDING || state == STATE_TRAVELING)) {
+        // Spawn ground AoE indicators once when planet begins traveling (or charging if standalone cast, not Solar System orbit)
+        boolean readyForImpactAoE = (state == STATE_TRAVELING)
+                || (!this.orbitAfterExpand && (state == STATE_CHARGING || state == STATE_EXPANDING)
+                        && (this.getTargetX() != 0.0f || this.getTargetZ() != 0.0f));
+        if (!this.clientSpawnedImpactAoE && readyForImpactAoE) {
             this.clientSpawnedImpactAoE = true;
             BlockPos groundTarget = BlockPos.containing(this.getTargetX(), this.getTargetY(), this.getTargetZ());
 
             switch (variant) {
                 case SUN -> AoEIndicatorClientState.addCircleIndicator(
-                        null, groundTarget, 24.0f, 180, 0x99FF4500);
-                case SATURN -> {
-                    // Center impact circle + 1..3 spaced concentric danger rings with 5-block safe gaps!
-                    AoEIndicatorClientState.addCircleIndicator(
-                            null, groundTarget, SATURN_CENTER_RADIUS, 150, 0x99FFB300);
-                    int belts = Math.max(1, this.getRingCount());
-                    for (int b = 1; b <= belts; b++) {
-                        AoEIndicatorClientState.addDonutIndicator(
-                                null, groundTarget,
-                                getSaturnRingInner(b), getSaturnRingOuter(b),
-                                150 + b * 18, 0x99FF6D00);
-                    }
-                }
+                        getAoEUuid(0), groundTarget, 48.0f, 600, 0x99FF4500);
+                case SATURN -> AoEIndicatorClientState.addCircleIndicator(
+                        getAoEUuid(0), groundTarget, SATURN_CENTER_RADIUS, 600, 0x99FFB300);
                 case FROST_GIANT -> AoEIndicatorClientState.addCircleIndicator(
-                        null, groundTarget, 6.5f, 110, 0x994FC3F7);
+                        getAoEUuid(0), groundTarget, 19.5f, 400, 0x994FC3F7);
                 case VORTEX -> AoEIndicatorClientState.addCircleIndicator(
-                        null, groundTarget, 6.5f, 110, 0x999C27B0);
+                        getAoEUuid(0), groundTarget, 19.5f, 400, 0x999C27B0);
+            }
+        }
+
+        // Remove AoE indicators on the EXACT tick each detonation fires!
+        if (variant == PlanetaryVariant.SATURN) {
+            int wave = this.getDetonatedWave();
+            while (this.clientLastSeenWave < wave) {
+                this.clientLastSeenWave++;
+                if (this.clientLastSeenWave >= 1 && this.clientLastSeenWave < this.clientWaveStartTick.length) {
+                    this.clientWaveStartTick[this.clientLastSeenWave] = this.tickCount;
+                }
+                AoEIndicatorClientState.removeIndicator(getAoEUuid(this.clientLastSeenWave - 1));
+            }
+        } else if (variant == PlanetaryVariant.FROST_GIANT) {
+            int wave = this.getDetonatedWave();
+            while (this.clientLastSeenWave < wave) {
+                this.clientLastSeenWave++;
+                if (this.clientLastSeenWave >= 1 && this.clientLastSeenWave < this.clientWaveStartTick.length) {
+                    this.clientWaveStartTick[this.clientLastSeenWave] = this.tickCount;
+                }
+            }
+            if (state == STATE_DETONATING) {
+                AoEIndicatorClientState.removeIndicator(getAoEUuid(0));
+            }
+        } else if (state == STATE_DETONATING) {
+            if (variant != PlanetaryVariant.SUN || this.getDetonationProgress() >= 0.24f) {
+                AoEIndicatorClientState.removeIndicator(getAoEUuid(0));
             }
         }
 
@@ -718,17 +1041,29 @@ public class PlanetaryEntity extends Entity {
                 this.level().addParticle(particle, px, py, pz, vx, vy, vz);
             }
         } else if (state == STATE_PERSISTING && variant == PlanetaryVariant.VORTEX) {
-            // Pull indicator particles streaming inward across the arena (no magic circle!)
-            for (int i = 0; i < 6; i++) {
+            // Curved orbital-spiral suction particles plunging into the Singularity across the tripled 96b radius!
+            for (int i = 0; i < 12; i++) {
                 double angle = this.random.nextDouble() * 2.0 * Math.PI;
-                double dist = r + 4.0 + this.random.nextDouble() * 20.0;
-                double px = this.getX() + Math.cos(angle) * dist;
-                double py = this.getGroundY() + 0.4 + this.random.nextDouble() * 3.5;
-                double pz = this.getZ() + Math.sin(angle) * dist;
-                this.level().addParticle(
-                        (i % 2 == 0) ? ParticleTypes.SMOKE : ParticleTypes.REVERSE_PORTAL,
-                        px, py, pz,
-                        (this.getX() - px) * 0.11, (this.getY() - py) * 0.08, (this.getZ() - pz) * 0.11);
+                double dist = r + 4.0 + this.random.nextDouble() * 68.0;
+                double c = Math.cos(angle), s = Math.sin(angle);
+                double px = this.getX() + c * dist;
+                double py = this.getGroundY() + 0.3 + this.random.nextDouble() * 5.5;
+                double pz = this.getZ() + s * dist;
+                // Combine inward pull with strong tangential swirl so particles spiral organically!
+                double norm = Mth.clamp(1.0 - dist / 96.0, 0.0, 1.0);
+                double inwardSpeed = 0.16 + norm * 0.22;
+                double swirlSpeed = 0.14 + norm * 0.18;
+                double vx = -c * inwardSpeed - s * swirlSpeed;
+                double vz = -s * inwardSpeed + c * swirlSpeed;
+                double vy = (this.getY() - py) * 0.09;
+
+                var pt = switch (i % 4) {
+                    case 0 -> ParticleTypes.LARGE_SMOKE;
+                    case 1 -> ParticleTypes.SQUID_INK;
+                    case 2 -> ParticleTypes.FLAME;
+                    default -> ParticleTypes.ASH;
+                };
+                this.level().addParticle(pt, px, py, pz, vx, vy, vz);
             }
         } else if (state == STATE_TRAVELING && this.tickCount % 2 == 0) {
             // Subtle outward-drifting ground dust wisps pushed away right before crash
@@ -793,6 +1128,35 @@ public class PlanetaryEntity extends Entity {
     public float getTargetX() { return this.entityData.get(DATA_TARGET_X); }
     public float getTargetY() { return this.entityData.get(DATA_TARGET_Y); }
     public float getTargetZ() { return this.entityData.get(DATA_TARGET_Z); }
+    @Override
+    public void onRemovedFromLevel() {
+        super.onRemovedFromLevel();
+        if (this.level().isClientSide) {
+            for (int i = 0; i <= 4; i++) {
+                AoEIndicatorClientState.removeIndicator(getAoEUuid(i));
+            }
+        }
+    }
+
+    private UUID getAoEUuid(int slot) {
+        UUID base = this.getUUID();
+        return new UUID(base.getMostSignificantBits(), base.getLeastSignificantBits() ^ (0x9E3779B97F4A7C15L * (slot + 1)));
+    }
+
+    public int getDetonatedWave() { return this.entityData.get(DATA_DETONATED_WAVE); }
+    public void setDetonatedWave(int wave) { this.entityData.set(DATA_DETONATED_WAVE, wave); }
+
+    public float getShatterProgress() { return this.entityData.get(DATA_SHATTER_PROGRESS); }
+    public void setShatterProgress(float p) { this.entityData.set(DATA_SHATTER_PROGRESS, p); }
+    public float getInterpolatedShatterProgress(float partialTick) { return Mth.lerp(partialTick, this.prevShatterProgress, this.getShatterProgress()); }
+
+    /** Client-only: returns ticks elapsed since wave {@code waveIndex} (1=center, 2..4=rings) detonated, or -1 if not yet. */
+    public float getClientWaveAge(int waveIndex, float partialTick) {
+        if (waveIndex < 1 || waveIndex >= this.clientWaveStartTick.length) return -1.0f;
+        if (this.clientLastSeenWave < waveIndex) return -1.0f;
+        return (this.tickCount - this.clientWaveStartTick[waveIndex]) + partialTick;
+    }
+
     public float getGroundY() { return this.entityData.get(DATA_GROUND_Y); }
 
     @Override

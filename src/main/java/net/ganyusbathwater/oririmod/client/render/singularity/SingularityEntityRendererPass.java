@@ -88,6 +88,7 @@ public final class SingularityEntityRendererPass {
     private static boolean entityGapProbe = false;
 
     private static final List<SingularityEntity> ACTIVE_BUFFER = new ArrayList<>();
+    private static final List<net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity> ACTIVE_VORTEX_BUFFER = new ArrayList<>();
     private static final Map<Integer, Float> ENTITY_PREV_TRANSITION_U = new HashMap<>();
     private static final Map<Integer, Integer> ENTITY_PREV_TRANSITION_DIR = new HashMap<>();
 
@@ -129,10 +130,16 @@ public final class SingularityEntityRendererPass {
             return;
         }
 
-        // Quick scan: skip all GPU work when no SingularityEntity exists in the world
+        // Quick scan: skip all GPU work when no SingularityEntity or Planetary Vortex exists in the world
         boolean anySingularity = false;
         for (Entity e : mc.level.entitiesForRendering()) {
             if (e instanceof SingularityEntity && e.isAlive()) {
+                anySingularity = true;
+                break;
+            }
+            if (e instanceof net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity p
+                    && p.isAlive()
+                    && p.getVariant() == net.ganyusbathwater.oririmod.entity.custom.PlanetaryVariant.VORTEX) {
                 anySingularity = true;
                 break;
             }
@@ -196,13 +203,18 @@ public final class SingularityEntityRendererPass {
 
         float pt = event.getPartialTick().getGameTimeDeltaPartialTick(mc.isPaused());
 
-        // Collect all active SingularityEntity instances
+        // Collect all active SingularityEntity and Planetary VORTEX instances
         ACTIVE_BUFFER.clear();
+        ACTIVE_VORTEX_BUFFER.clear();
         boolean engulfedByAny = false;
 
         if (frameMatricesValid) {
             for (Entity e : mc.level.entitiesForRendering()) {
-                if (e instanceof SingularityEntity s && s.isAlive()) {
+                if (e instanceof net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity p
+                        && p.isAlive()
+                        && p.getVariant() == net.ganyusbathwater.oririmod.entity.custom.PlanetaryVariant.VORTEX) {
+                    ACTIVE_VORTEX_BUFFER.add(p);
+                } else if (e instanceof SingularityEntity s && s.isAlive()) {
                     ACTIVE_BUFFER.add(s);
 
                     Vec3 bhWorld = getInterpolatedPos(s, pt);
@@ -243,7 +255,7 @@ public final class SingularityEntityRendererPass {
             blackoutFade = Math.max(0.0f, blackoutFade - dt * FADE_OUT_RATE);
         }
 
-        if (ACTIVE_BUFFER.isEmpty() && blackoutFade <= 0.001f) {
+        if (ACTIVE_BUFFER.isEmpty() && ACTIVE_VORTEX_BUFFER.isEmpty() && blackoutFade <= 0.001f) {
             return;
         }
 
@@ -258,10 +270,15 @@ public final class SingularityEntityRendererPass {
         int fbW = mc.getMainRenderTarget().width;
         int fbH = mc.getMainRenderTarget().height;
 
-        if (shader != null && !ACTIVE_BUFFER.isEmpty() && frameMatricesValid && fbW > 0 && fbH > 0) {
+        if (shader != null && (!ACTIVE_BUFFER.isEmpty() || !ACTIVE_VORTEX_BUFFER.isEmpty())
+                && frameMatricesValid && fbW > 0 && fbH > 0) {
             // Sort farthest to nearest so closer singularities layer cleanly on top
             ACTIVE_BUFFER.sort(Comparator.comparingDouble(
                     (SingularityEntity s) -> getInterpolatedPos(s, pt).distanceToSqr(capturedCamPos)
+            ).reversed());
+            ACTIVE_VORTEX_BUFFER.sort(Comparator.comparingDouble(
+                    (net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity p) ->
+                            getInterpolatedEntityPos(p, pt).distanceToSqr(capturedCamPos)
             ).reversed());
 
             boolean highQuality = OririClientConfig.isSingularityHighQuality();
@@ -280,6 +297,9 @@ public final class SingularityEntityRendererPass {
 
             for (SingularityEntity entity : ACTIVE_BUFFER) {
                 renderSingleEntity(mc, shader, entity, pt, fbW, fbH, invProj, highQuality, lunarOn, atlasTex, timeSec);
+            }
+            for (net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity vortex : ACTIVE_VORTEX_BUFFER) {
+                renderSingleVortex(mc, shader, vortex, pt, fbW, fbH, invProj, highQuality, lunarOn, atlasTex, timeSec);
             }
         }
 
@@ -476,6 +496,214 @@ public final class SingularityEntityRendererPass {
         RenderSystem.enableDepthTest();
         RenderSystem.enableBlend();
         RenderSystem.defaultBlendFunc();
+    }
+
+    private static void renderSingleVortex(
+            Minecraft mc,
+            ShaderInstance shader,
+            net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity vortex,
+            float pt,
+            int fbW,
+            int fbH,
+            Matrix4f invProj,
+            boolean highQuality,
+            boolean lunarOn,
+            int atlasTex,
+            float timeSec
+    ) {
+        float curRadius = vortex.getInterpolatedRadius(pt);
+        if (curRadius <= 0.08f) return;
+
+        Vec3 bhWorld = getInterpolatedEntityPos(vortex, pt);
+        Vec3 relWorld = bhWorld.subtract(capturedCamPos);
+        double camDist = relWorld.length();
+
+        // Scale Schwarzschild shadow radius proportionally to the planetary radius (at 5.0 -> 3.1b event horizon,
+        // with the full relativistic accretion disk sweeping out to ~9b radius!)
+        float shadowR = Math.max(0.22f, curRadius * 0.62f);
+        float rs = Math.max(0.01f, shadowR / SingularityEntity.B_CRIT);
+        float diskOuterRs = SingularityEntity.DEFAULT_DISK_OUTER_RS;
+        float localDistortRs = SingularityEntity.DEFAULT_LOCAL_DISTORT_RS;
+
+        float boundWorld = rs * Math.max(diskOuterRs * 3.8f, 22.0f);
+        Vector4f bhView = new Vector4f((float) relWorld.x, (float) relWorld.y, (float) relWorld.z, 1.0f);
+        capturedWorldToView.transform(bhView);
+
+        if (camDist > boundWorld && bhView.z > boundWorld) {
+            return;
+        }
+
+        float x0, y0, x1, y1;
+        if (camDist <= boundWorld * 1.12) {
+            x0 = -1.0f; y0 = -1.0f; x1 = 1.0f; y1 = 1.0f;
+        } else {
+            float[] ndcRect = projectSphereBounds(bhView.x, bhView.y, bhView.z, boundWorld, capturedProjMat);
+            if (ndcRect == null) return;
+            x0 = Mth.clamp(ndcRect[0], -1.0f, 1.0f);
+            y0 = Mth.clamp(ndcRect[1], -1.0f, 1.0f);
+            x1 = Mth.clamp(ndcRect[2], -1.0f, 1.0f);
+            y1 = Mth.clamp(ndcRect[3], -1.0f, 1.0f);
+            if ((x1 - x0) < 0.002f || (y1 - y0) < 0.002f) return;
+        }
+
+        float visFade = 1.0f;
+        if (!depthCopyCaptured && camDist > shadowR * 1.2) {
+            visFade = computeLineOfSightVisibility(mc, capturedCamPos, bhWorld, shadowR * 0.75f);
+            if (visFade <= 0.01f) return;
+        }
+
+        GlStateManager._bindTexture(screenCopyTex);
+        GL11.glCopyTexSubImage2D(GL11.GL_TEXTURE_2D, 0, 0, 0, 0, 0, fbW, fbH);
+
+        // Gently precessing tilted accretion disk orientation matching SingularityEntity
+        float tiltX = (float) Math.toRadians(14.0f + Mth.sin(timeSec * 0.45f) * 3.0f);
+        float tiltZ = (float) Math.toRadians(8.0f + Mth.cos(timeSec * 0.35f) * 3.0f);
+        Quaternionf diskQ = new Quaternionf().rotateX(tiltX).rotateZ(tiltZ);
+        Quaternionf invDiskQ = new Quaternionf(diskQ).conjugate();
+
+        Matrix4f bhFromView = new Matrix4f()
+                .scale(1.0f / rs)
+                .rotate(invDiskQ)
+                .translate((float) -relWorld.x, (float) -relWorld.y, (float) -relWorld.z)
+                .rotate(capturedCamRot);
+        Matrix4f viewFromBh = new Matrix4f(bhFromView).invert();
+
+        int dummy = SingularityShaderHolder.getDummyTexId();
+        boolean useDepth = depthCopyCaptured && SingularityShaderHolder.hasSharedDepth();
+        shader.setSampler("SceneColor", screenCopyTex);
+        shader.setSampler("SceneDepth", useDepth ? SingularityShaderHolder.getSharedDepthTexId() : dummy);
+        shader.setSampler("SkyAtlas", atlasTex);
+        shader.setSampler("DhDepth", dummy);
+
+        SingularityShaderHolder.setMat4(shader, "InvProj", invProj);
+        SingularityShaderHolder.setMat4(shader, "Proj", capturedProjMat);
+        SingularityShaderHolder.setMat4(shader, "BhFromView", bhFromView);
+        SingularityShaderHolder.setMat4(shader, "ViewFromBh", viewFromBh);
+        SingularityShaderHolder.setMat4(shader, "ViewToWorld", capturedViewToWorld);
+
+        SingularityShaderHolder.setVec4(shader, "ModeParams",
+                2.0f,
+                highQuality ? 1.0f : 0.0f,
+                lunarOn ? 1.0f : 0.0f,
+                1.0f // Full gravitational lensing!
+        );
+        SingularityShaderHolder.setVec4(shader, "DiskParams",
+                2.9f,
+                diskOuterRs,
+                localDistortRs,
+                timeSec
+        );
+        SingularityShaderHolder.setVec4(shader, "FxParams",
+                0.0f,
+                useDepth ? 1.0f : 0.0f,
+                visFade,
+                0.0f
+        );
+        SingularityShaderHolder.setVec4(shader, "PatchParams", 0.0f, 0.0f, 0.0f, 0.0f);
+        SingularityShaderHolder.setVec4(shader, "SkyParams", 1.0f, 0.0f, 0.0f, 0.0f);
+
+        // Relativistic shockwave ripple on impact AND climactic Hawking collapse flash on disappearance!
+        float holeMorph = 0.0f;
+        float shockR = 0.0f;
+        float flashBoost = 0.0f;
+        if (vortex.getState() == net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity.STATE_DETONATING) {
+            float detT = Mth.clamp((vortex.getStateAge() + pt) / 10.0f, 0.0f, 1.0f);
+            shockR = detT * 14.0f;
+            flashBoost = (1.0f - detT) * 0.55f;
+        } else if (vortex.getState() == net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity.STATE_PERSISTING) {
+            float sp = vortex.getInterpolatedShatterProgress(pt);
+            if (sp > 0.005f) {
+                if (sp < 0.50f) {
+                    // Stage 1: Violent instability & Hawking brightening as singularity compresses
+                    float imp = sp / 0.50f;
+                    holeMorph = imp * imp * 0.78f;
+                    flashBoost = imp * 0.85f;
+                } else {
+                    // Stage 2: Hawking flash burst & massive expanding relativistic lensing shockwave!
+                    float burst = (sp - 0.50f) / 0.50f;
+                    float eased = 1.0f - (1.0f - burst) * (1.0f - burst);
+                    holeMorph = 1.0f;
+                    shockR = eased * 28.0f;
+                    flashBoost = (1.0f - burst) * 1.45f;
+                }
+            }
+        }
+        SingularityShaderHolder.setVec4(shader, "MorphParams", holeMorph, 1.0f, shockR, flashBoost);
+
+        // Match your signature Singularity black hole accretion colors!
+        int rc = SingularityEntity.DEFAULT_RING_COLOR;
+        int ic = SingularityEntity.DEFAULT_INNER_COLOR;
+        int oc = SingularityEntity.DEFAULT_OUTER_COLOR;
+        SingularityShaderHolder.setVec3(shader, "RingColor",
+                ((rc >> 16) & 0xFF) / 255.0f, ((rc >> 8) & 0xFF) / 255.0f, (rc & 0xFF) / 255.0f);
+        SingularityShaderHolder.setVec3(shader, "InnerColor",
+                ((ic >> 16) & 0xFF) / 255.0f, ((ic >> 8) & 0xFF) / 255.0f, (ic & 0xFF) / 255.0f);
+        SingularityShaderHolder.setVec3(shader, "OuterColor",
+                ((oc >> 16) & 0xFF) / 255.0f, ((oc >> 8) & 0xFF) / 255.0f, (oc & 0xFF) / 255.0f);
+        uploadSkyFallbackColors(mc, shader, pt, lunarOn);
+
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        RenderSystem.disableCull();
+        RenderSystem.disableBlend();
+
+        if (highQuality) {
+            SingularityShaderHolder.drawNdcQuad(shader, x0, y0, x1, y1);
+        } else {
+            int prevDrawFbo = GL11.glGetInteger(GL30.GL_DRAW_FRAMEBUFFER_BINDING);
+            int prevReadFbo = GL11.glGetInteger(GL30.GL_READ_FRAMEBUFFER_BINDING);
+            int[] prevViewport = new int[4];
+            GL11.glGetIntegerv(GL11.GL_VIEWPORT, prevViewport);
+
+            try {
+                GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, lowResFbo);
+                GL30.glFramebufferTexture2D(GL30.GL_FRAMEBUFFER, GL30.GL_COLOR_ATTACHMENT0,
+                        GL11.GL_TEXTURE_2D, lowResTex, 0);
+                GL11.glViewport(0, 0, lowResW, lowResH);
+                SingularityShaderHolder.drawNdcQuad(shader, x0, y0, x1, y1);
+            } finally {
+                GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevDrawFbo);
+                GL30.glBindFramebuffer(GL30.GL_FRAMEBUFFER, prevReadFbo);
+                GL11.glViewport(prevViewport[0], prevViewport[1], prevViewport[2], prevViewport[3]);
+            }
+
+            RenderSystem.setShader(GameRenderer::getPositionTexShader);
+            RenderSystem.setShaderTexture(0, lowResTex);
+            RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
+
+            int guiW = mc.getWindow().getGuiScaledWidth();
+            int guiH = mc.getWindow().getGuiScaledHeight();
+            float u0 = x0 * 0.5f + 0.5f;
+            float u1 = x1 * 0.5f + 0.5f;
+            float v0 = y0 * 0.5f + 0.5f;
+            float v1 = y1 * 0.5f + 0.5f;
+
+            float gx0 = u0 * guiW;
+            float gx1 = u1 * guiW;
+            float gyTop = (1.0f - v1) * guiH;
+            float gyBot = (1.0f - v0) * guiH;
+
+            BufferBuilder bb = Tesselator.getInstance().begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
+            bb.addVertex(gx0, gyBot, 0.0f).setUv(u0, v0);
+            bb.addVertex(gx1, gyBot, 0.0f).setUv(u1, v0);
+            bb.addVertex(gx1, gyTop, 0.0f).setUv(u1, v1);
+            bb.addVertex(gx0, gyTop, 0.0f).setUv(u0, v1);
+            BufferUploader.drawWithShader(bb.buildOrThrow());
+        }
+
+        RenderSystem.enableCull();
+        RenderSystem.depthMask(true);
+        RenderSystem.enableDepthTest();
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+    }
+
+    private static Vec3 getInterpolatedEntityPos(Entity e, float pt) {
+        return new Vec3(
+                Mth.lerp(pt, e.xo, e.getX()),
+                Mth.lerp(pt, e.yo, e.getY()),
+                Mth.lerp(pt, e.zo, e.getZ())
+        );
     }
 
     // =========================================================================

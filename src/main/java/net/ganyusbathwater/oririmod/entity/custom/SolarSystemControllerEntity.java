@@ -29,7 +29,8 @@ import java.util.UUID;
  */
 public class SolarSystemControllerEntity extends Entity {
 
-    private static final int INITIAL_ORBIT_TICKS = 45;
+    // Wait for full spawning animation (55t charge + 16t expand + 25t orbit showcase) before first launch!
+    private static final int INITIAL_ORBIT_TICKS = 96;
     private static final int BETWEEN_LAUNCH_DELAY = 15;
 
     @Nullable
@@ -99,12 +100,18 @@ public class SolarSystemControllerEntity extends Entity {
         int count = orbitingPlanets.size();
         for (int i = 0; i < count; i++) {
             Entity e = sl.getEntity(orbitingPlanets.get(i));
-            if (e instanceof PlanetaryEntity planet && planet.getState() == PlanetaryEntity.STATE_ORBITING) {
-                double angle = baseAngle + (2.0 * Math.PI * i) / Math.max(1, count);
-                double px = caster.getX() + Math.cos(angle) * orbitRadius;
-                double pz = caster.getZ() + Math.sin(angle) * orbitRadius;
-                double py = caster.getY() + orbitHeight + Math.sin(this.tickCount * 0.08 + i * 1.5) * 2.0;
-                planet.setPos(px, py, pz);
+            if (e instanceof PlanetaryEntity planet) {
+                int st = planet.getState();
+                // Keep all 4 planets smoothly orbiting throughout their full spawning animation AND orbit!
+                if (st == PlanetaryEntity.STATE_CHARGING
+                        || st == PlanetaryEntity.STATE_EXPANDING
+                        || st == PlanetaryEntity.STATE_ORBITING) {
+                    double angle = baseAngle + (2.0 * Math.PI * i) / Math.max(1, count);
+                    double px = caster.getX() + Math.cos(angle) * orbitRadius;
+                    double pz = caster.getZ() + Math.sin(angle) * orbitRadius;
+                    double py = caster.getY() + orbitHeight + Math.sin(this.tickCount * 0.08 + i * 1.5) * 2.0;
+                    planet.setPos(px, py, pz);
+                }
             }
         }
 
@@ -124,9 +131,15 @@ public class SolarSystemControllerEntity extends Entity {
             return;
         }
 
-        // Countdown and launch the next planet
+        // Countdown and launch the next planet (only once it has finished its spawning animation!)
         if (this.launchDelayTimer > 0) {
             this.launchDelayTimer--;
+            return;
+        }
+
+        UUID peekUuid = orbitingPlanets.get(0);
+        Entity peekEntity = sl.getEntity(peekUuid);
+        if (peekEntity instanceof PlanetaryEntity planet && planet.getState() != PlanetaryEntity.STATE_ORBITING) {
             return;
         }
 

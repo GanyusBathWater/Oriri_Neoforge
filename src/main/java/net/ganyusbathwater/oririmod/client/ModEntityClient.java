@@ -166,5 +166,7 @@ public class ModEntityClient {
                                 net.ganyusbathwater.oririmod.client.render.planetary.PlanetaryIceWaveRenderer::new);
                 event.registerEntityRenderer(ModEntities.SOLAR_SYSTEM_CONTROLLER.get(),
                                 net.minecraft.client.renderer.entity.NoopRenderer::new);
+                event.registerEntityRenderer(ModEntities.SATURN_RING_EXPLOSION.get(),
+                                net.ganyusbathwater.oririmod.client.render.planetary.SaturnRingExplosionRenderer::new);
         }
 }

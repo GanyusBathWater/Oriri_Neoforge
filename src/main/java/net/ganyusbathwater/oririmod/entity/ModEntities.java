@@ -855,6 +855,21 @@ public final class ModEntities {
                                                                                         "solar_system_controller")
                                                                         .toString()));
 
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.SaturnRingExplosionEntity>> SATURN_RING_EXPLOSION = ENTITIES
+                        .register("saturn_ring_explosion",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.SaturnRingExplosionEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.SaturnRingExplosionEntity::new,
+                                                                        MobCategory.MISC)
+                                                        .sized(1.0F, 1.0F)
+                                                        .clientTrackingRange(256)
+                                                        .updateInterval(1)
+                                                        .fireImmune()
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "saturn_ring_explosion")
+                                                                        .toString()));
+
         public static void register(IEventBus modBus) {
 
                 ENTITIES.register(modBus);
