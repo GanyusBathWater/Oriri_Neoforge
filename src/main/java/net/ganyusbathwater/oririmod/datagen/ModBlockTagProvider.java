@@ -387,6 +387,7 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.CRACKED_ELDER_LOG_BLOCK.get());
 
                 tag(BlockTags.MINEABLE_WITH_PICKAXE)
+                                .add(ModBlocks.STAR_SKY_BLOCK.get())
                                 .add(ModBlocks.JADE_BLOCK.get())
                                 .add(ModBlocks.JADE_ORE.get())
                                 .add(ModBlocks.DEEPSLATE_JADE_ORE.get())

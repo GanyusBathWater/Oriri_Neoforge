@@ -33,6 +33,11 @@ public final class RiftRenderContext {
     public float viewLocalY;
     public float viewLocalZ;
 
+    /** Exact unnormalized camera position in the rift's local space (blocks), for perspective-correct 3D parallax. */
+    public float camLocalPosX;
+    public float camLocalPosY;
+    public float camLocalPosZ;
+
     /** Distance-scaled tiny Z-layer separation to eliminate Z-fighting at 2..80 block scales. */
     public float zEpsilon;
 

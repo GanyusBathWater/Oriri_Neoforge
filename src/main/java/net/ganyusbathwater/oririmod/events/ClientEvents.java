@@ -524,6 +524,9 @@ public class ClientEvents {
         if (AnimeImpactState.isActive()) {
             AnimeImpactState.renderOverlay(event.getGuiGraphics());
         }
+        if (net.ganyusbathwater.oririmod.client.render.planetary.SupernovaFlashState.isActive()) {
+            net.ganyusbathwater.oririmod.client.render.planetary.SupernovaFlashState.renderOverlay(event.getGuiGraphics());
+        }
 
         if (TimestopState.isActive()) {
             Minecraft mc = Minecraft.getInstance();
@@ -568,6 +571,13 @@ public class ClientEvents {
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_LEVEL) {
             net.ganyusbathwater.oririmod.client.render.world.AbyssalDarknessManager
                     .renderShaderAbyssOverlay(event.getPartialTick().getGameTimeDeltaPartialTick(false));
+            return;
+        }
+        if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_TRANSLUCENT_BLOCKS) {
+            net.ganyusbathwater.oririmod.client.render.planetary.AnimeWindTraceRenderer.render(
+                    event.getPoseStack(),
+                    event.getCamera().getPosition(),
+                    event.getPartialTick().getGameTimeDeltaPartialTick(false));
             return;
         }
         if (event.getStage() == RenderLevelStageEvent.Stage.AFTER_PARTICLES) {

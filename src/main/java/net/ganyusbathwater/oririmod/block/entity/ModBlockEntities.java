@@ -89,6 +89,11 @@ public class ModBlockEntities {
                     ModBlocks.VOLUME_FOG_SOURCE.get(),
                     ModBlocks.DENSE_FOG_SOURCE.get()).build(null));
 
+    public static final Supplier<BlockEntityType<StarSkyBlockEntity>> STAR_SKY_BE = BLOCK_ENTITIES.register(
+            "star_sky_block",
+            () -> BlockEntityType.Builder.of(StarSkyBlockEntity::new,
+                    ModBlocks.STAR_SKY_BLOCK.get()).build(null));
+
     public static void register(IEventBus eventBus) {
         BLOCK_ENTITIES.register(eventBus);
     }

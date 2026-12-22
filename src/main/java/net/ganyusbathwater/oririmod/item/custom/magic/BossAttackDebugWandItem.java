@@ -25,7 +25,8 @@ public class BossAttackDebugWandItem extends Item {
         SWORD_PROJECTILE, SWORD_CIRCLE, METEOR_SHOWER, LASERBEAM_NORMAL, LASERBEAM_CYLINDER, LASERBEAM_CIRCLE,
         LASERBEAM_GROUND, LASERBEAM_STARBURST, INSTA_DEATH, ROOT_ATTACK, GROUND_SLAM,
         WAVE_CIRCULAR, WAVE_CONE, WAVE_PLAIN, WAVE_VORTEX, ILLAGER_SPECIAL, EYE_OF_THE_STORM, LASERBEAM_GRID, HEAVENLY_EXECUTION,
-        GIANT_SWORD_SLICE_GRID, GIANT_SWORD_SLICE_CIRCLE, PALEBORN_RETRIBUTION;
+        GIANT_SWORD_SLICE_GRID, GIANT_SWORD_SLICE_CIRCLE, PALEBORN_RETRIBUTION,
+        PLANET_SUN, PLANET_SATURN, PLANET_FROST_GIANT, PLANET_VORTEX, PLANET_SOLAR_SYSTEM;
     }
 
     private static final String NBT_SELECTED = "ActiveAttack";
@@ -438,6 +439,41 @@ public class BossAttackDebugWandItem extends Item {
                     retribution.configure(groundCenter, player.getId(), serverLevel.random.nextInt());
                     serverLevel.addFreshEntity(retribution);
                 }
+            } else if ((current == BossAttackType.PLANET_SUN
+                    || current == BossAttackType.PLANET_SATURN
+                    || current == BossAttackType.PLANET_FROST_GIANT
+                    || current == BossAttackType.PLANET_VORTEX)
+                    && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                net.ganyusbathwater.oririmod.entity.custom.PlanetaryVariant variant = switch (current) {
+                    case PLANET_SATURN -> net.ganyusbathwater.oririmod.entity.custom.PlanetaryVariant.SATURN;
+                    case PLANET_FROST_GIANT -> net.ganyusbathwater.oririmod.entity.custom.PlanetaryVariant.FROST_GIANT;
+                    case PLANET_VORTEX -> net.ganyusbathwater.oririmod.entity.custom.PlanetaryVariant.VORTEX;
+                    default -> net.ganyusbathwater.oririmod.entity.custom.PlanetaryVariant.SUN;
+                };
+                Vec3 aimTarget = resolvePlanetaryTarget(serverLevel, player, target, targetPos);
+                // Spawn The Sun high in the sky (50 blocks up) so it charges, bursts to 15b radius,
+                // and descends slowly and menacingly onto the target!
+                double spawnHeight = (variant == net.ganyusbathwater.oririmod.entity.custom.PlanetaryVariant.SUN) ? 50.0 : 18.0;
+                Vec3 spawnPos = aimTarget.add(0, spawnHeight, 0);
+                if (variant != net.ganyusbathwater.oririmod.entity.custom.PlanetaryVariant.SUN) {
+                    Vec3 lookFlat = player.getLookAngle().multiply(1, 0, 1);
+                    if (lookFlat.lengthSqr() > 1e-4) {
+                        lookFlat = lookFlat.normalize();
+                    } else {
+                        lookFlat = new Vec3(0, 0, 1);
+                    }
+                    spawnPos = player.position().add(lookFlat.scale(10.0)).add(0, spawnHeight, 0);
+                }
+                net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity planet =
+                        new net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity(
+                                serverLevel, spawnPos.x, spawnPos.y, spawnPos.z, variant, player, aimTarget);
+                serverLevel.addFreshEntity(planet);
+            } else if (current == BossAttackType.PLANET_SOLAR_SYSTEM
+                    && level instanceof net.minecraft.server.level.ServerLevel serverLevel) {
+                net.ganyusbathwater.oririmod.entity.custom.SolarSystemControllerEntity solar =
+                        new net.ganyusbathwater.oririmod.entity.custom.SolarSystemControllerEntity(
+                                serverLevel, player, targetId);
+                serverLevel.addFreshEntity(solar);
             }
         }
 
@@ -558,6 +594,29 @@ public class BossAttackDebugWandItem extends Item {
             case GIANT_SWORD_SLICE_GRID -> "Giant Sword Slice: Grid";
             case GIANT_SWORD_SLICE_CIRCLE -> "Giant Sword Slice: Circle";
             case PALEBORN_RETRIBUTION -> "Paleborn Retribution";
+            case PLANET_SUN -> "Planet: The Sun";
+            case PLANET_SATURN -> "Planet: The Saturn";
+            case PLANET_FROST_GIANT -> "Planet: Frost Giant";
+            case PLANET_VORTEX -> "Planet: The Vortex";
+            case PLANET_SOLAR_SYSTEM -> "Planet: Solar System";
         };
+    }
+
+    private static Vec3 resolvePlanetaryTarget(net.minecraft.server.level.ServerLevel level, Player player,
+                                               Entity lockedTarget, BlockPos targetPos) {
+        if (lockedTarget != null && lockedTarget.isAlive()) {
+            return lockedTarget.position();
+        }
+        if (targetPos != null) {
+            return Vec3.atCenterOf(targetPos);
+        }
+        Vec3 eye = player.getEyePosition();
+        Vec3 end = eye.add(player.getLookAngle().scale(110.0));
+        BlockHitResult hit = level.clip(new ClipContext(
+                eye, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, player));
+        if (hit.getType() == HitResult.Type.BLOCK) {
+            return hit.getLocation();
+        }
+        return eye.add(player.getLookAngle().scale(55.0));
     }
 }

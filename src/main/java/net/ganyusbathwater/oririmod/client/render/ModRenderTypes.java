@@ -81,4 +81,51 @@ public class ModRenderTypes extends RenderType {
     public static RenderType getAdditiveFlare() {
         return ADDITIVE_LIGHTNING_FLARE;
     }
+
+    /**
+     * Smooth bilinear-filtered self-luminous opaque/translucent RenderType.
+     * Preserves deep dark contrast (no additive washout, no daylight rock shading)
+     * while writing depth cleanly under Iris/Complementary shaders.
+     */
+    public static RenderType getSmoothEmissive(ResourceLocation texture) {
+        return RenderType.create(
+                "oriri_smooth_emissive",
+                DefaultVertexFormat.NEW_ENTITY,
+                VertexFormat.Mode.QUADS,
+                4096,
+                false,
+                true,
+                RenderType.CompositeState.builder()
+                        .setShaderState(RENDERTYPE_ENTITY_TRANSLUCENT_EMISSIVE_SHADER)
+                        .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(CULL)
+                        .setLightmapState(LIGHTMAP)
+                        .setOverlayState(OVERLAY)
+                        .setWriteMaskState(COLOR_DEPTH_WRITE)
+                        .createCompositeState(false)
+        );
+    }
+
+    /**
+     * Smooth bilinear-filtered pure-additive emissive RenderType (backed by RENDERTYPE_EYES_SHADER,
+     * which has NO alpha-cutout discard and triggers HDR bloom under Iris/Complementary).
+     */
+    public static RenderType getSmoothAdditive(ResourceLocation texture) {
+        return RenderType.create(
+                "oriri_smooth_additive",
+                DefaultVertexFormat.NEW_ENTITY,
+                VertexFormat.Mode.QUADS,
+                4096,
+                false,
+                true,
+                RenderType.CompositeState.builder()
+                        .setShaderState(RENDERTYPE_EYES_SHADER)
+                        .setTextureState(new RenderStateShard.TextureStateShard(texture, true, false))
+                        .setTransparencyState(ADDITIVE_TRANSPARENCY)
+                        .setCullState(NO_CULL)
+                        .setWriteMaskState(COLOR_WRITE)
+                        .createCompositeState(false)
+        );
+    }
 }

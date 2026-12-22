@@ -6,6 +6,7 @@ import net.ganyusbathwater.oririmod.client.render.rift.frame.BruteForceFrameRend
 import net.ganyusbathwater.oririmod.client.render.rift.frame.CrackedGlassFrameRenderer;
 import net.ganyusbathwater.oririmod.client.render.rift.frame.IRiftFrameRenderer;
 import net.ganyusbathwater.oririmod.client.render.rift.interior.IRiftInteriorRenderer;
+import net.ganyusbathwater.oririmod.client.render.rift.interior.StarSkyInteriorRenderer;
 import net.ganyusbathwater.oririmod.client.render.rift.interior.StormInteriorRenderer;
 import net.ganyusbathwater.oririmod.client.render.rift.interior.VoidEyesInteriorRenderer;
 import net.ganyusbathwater.oririmod.entity.custom.RiftEntity;
@@ -62,6 +63,7 @@ public final class RiftRenderer extends EntityRenderer<RiftEntity> {
                 new VoidEyesInteriorRenderer(VoidEyesInteriorRenderer.IrisVariant.BLOOD_SUN));
         interiorRenderers.put(RiftInteriorStyle.VOID_EYES_CLOCK,
                 new VoidEyesInteriorRenderer(VoidEyesInteriorRenderer.IrisVariant.CHRONO_CLOCK));
+        interiorRenderers.put(RiftInteriorStyle.STAR_SKY, new StarSkyInteriorRenderer());
     }
 
     @Override
@@ -106,6 +108,10 @@ public final class RiftRenderer extends EntityRenderer<RiftEntity> {
         tmpRot.conjugate(tmpInvRot);
         tmpCamLocal.set(camDx, camDy, camDz);
         tmpInvRot.transform(tmpCamLocal);
+        // Save exact unnormalized local camera coordinates (blocks) for perspective-correct 3D projection
+        float camLocalPosX = tmpCamLocal.x;
+        float camLocalPosY = tmpCamLocal.y;
+        float camLocalPosZ = tmpCamLocal.z;
         float len = tmpCamLocal.length();
         if (len > 1e-4f) {
             tmpCamLocal.div(len);
@@ -155,6 +161,9 @@ public final class RiftRenderer extends EntityRenderer<RiftEntity> {
         ctx.viewLocalX = tmpCamLocal.x;
         ctx.viewLocalY = tmpCamLocal.y;
         ctx.viewLocalZ = tmpCamLocal.z;
+        ctx.camLocalPosX = camLocalPosX;
+        ctx.camLocalPosY = camLocalPosY;
+        ctx.camLocalPosZ = camLocalPosZ;
         // Scale layer separation gently with distance so 80-block rifts never Z-fight at long range
         ctx.zEpsilon = Mth.clamp(0.0025f + camDist * 0.00018f, 0.0025f, 0.035f);
         ctx.shadersActive = IrisCompatHelper.isShaderPackActive();

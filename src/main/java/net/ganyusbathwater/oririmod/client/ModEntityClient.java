@@ -158,5 +158,13 @@ public class ModEntityClient {
                                 net.ganyusbathwater.oririmod.client.render.ArenaEscapePortalRenderer::new);
                 event.registerEntityRenderer(ModEntities.RIFT.get(),
                                 net.ganyusbathwater.oririmod.client.render.rift.RiftRenderer::new);
+                event.registerEntityRenderer(ModEntities.PLANETARY.get(),
+                                net.ganyusbathwater.oririmod.client.render.planetary.PlanetaryRenderer::new);
+                event.registerEntityRenderer(ModEntities.PLANETARY_DEBRIS.get(),
+                                net.ganyusbathwater.oririmod.client.render.planetary.PlanetaryDebrisRenderer::new);
+                event.registerEntityRenderer(ModEntities.PLANETARY_ICE_WAVE.get(),
+                                net.ganyusbathwater.oririmod.client.render.planetary.PlanetaryIceWaveRenderer::new);
+                event.registerEntityRenderer(ModEntities.SOLAR_SYSTEM_CONTROLLER.get(),
+                                net.minecraft.client.renderer.entity.NoopRenderer::new);
         }
 }

@@ -16,6 +16,7 @@ public class ModBlockLootTableProvider extends BlockLootSubProvider {
     protected void generate() {
 
         dropSelf(ModBlocks.BLOOD_SLUDGE.get());
+        dropSelf(ModBlocks.STAR_SKY_BLOCK.get());
         add(ModBlocks.ELDERBUSH_BLOCK.get(), block -> createSilkTouchOrShearsDispatchTable(
                 block,
                 net.minecraft.world.level.storage.loot.entries.LootItem.lootTableItem(net.ganyusbathwater.oririmod.item.ModItems.ELDERBERRY.get())

@@ -72,6 +72,7 @@ public class ModItemGroups {
                         output.accept(ModBlocks.MAGIC_BARRIER_BLOCK);
                         output.accept(ModBlocks.MAGIC_BARRIER_CORE_BLOCK);
                         output.accept(ModBlocks.TELEPORTER_BLOCK);
+                        output.accept(ModBlocks.STAR_SKY_BLOCK);
                         output.accept(ModBlocks.FOG_SOURCE);
                         output.accept(ModBlocks.VOLUME_FOG_SOURCE);
                         output.accept(ModBlocks.DENSE_FOG_SOURCE);

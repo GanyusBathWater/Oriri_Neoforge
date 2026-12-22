@@ -8,7 +8,8 @@ package net.ganyusbathwater.oririmod.entity.custom;
 public enum RiftInteriorStyle {
     STORM("Storm"),
     VOID_EYES_SUN("Blood Sun Eyes"),
-    VOID_EYES_CLOCK("Chrono Eyes");
+    VOID_EYES_CLOCK("Chrono Eyes"),
+    STAR_SKY("Star Sky");
 
     private final String displayName;
 

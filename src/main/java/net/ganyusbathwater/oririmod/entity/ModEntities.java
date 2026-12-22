@@ -795,6 +795,66 @@ public final class ModEntities {
                                                                                         "rift")
                                                                         .toString()));
 
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity>> PLANETARY = ENTITIES
+                        .register("planetary",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.PlanetaryEntity::new,
+                                                                        MobCategory.MISC)
+                                                        .sized(2.0F, 2.0F)
+                                                        .clientTrackingRange(256)
+                                                        .updateInterval(1)
+                                                        .fireImmune()
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "planetary")
+                                                                        .toString()));
+
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.PlanetaryDebrisEntity>> PLANETARY_DEBRIS = ENTITIES
+                        .register("planetary_debris",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.PlanetaryDebrisEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.PlanetaryDebrisEntity::new,
+                                                                        MobCategory.MISC)
+                                                        .sized(0.95F, 0.95F)
+                                                        .clientTrackingRange(128)
+                                                        .updateInterval(1)
+                                                        .fireImmune()
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "planetary_debris")
+                                                                        .toString()));
+
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.PlanetaryIceWaveEntity>> PLANETARY_ICE_WAVE = ENTITIES
+                        .register("planetary_ice_wave",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.PlanetaryIceWaveEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.PlanetaryIceWaveEntity::new,
+                                                                        MobCategory.MISC)
+                                                        .sized(2.0F, 2.0F)
+                                                        .clientTrackingRange(192)
+                                                        .updateInterval(1)
+                                                        .fireImmune()
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "planetary_ice_wave")
+                                                                        .toString()));
+
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.SolarSystemControllerEntity>> SOLAR_SYSTEM_CONTROLLER = ENTITIES
+                        .register("solar_system_controller",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.SolarSystemControllerEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.SolarSystemControllerEntity::new,
+                                                                        MobCategory.MISC)
+                                                        .sized(1.0F, 1.0F)
+                                                        .clientTrackingRange(192)
+                                                        .updateInterval(2)
+                                                        .fireImmune()
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "solar_system_controller")
+                                                                        .toString()));
+
         public static void register(IEventBus modBus) {
 
                 ENTITIES.register(modBus);

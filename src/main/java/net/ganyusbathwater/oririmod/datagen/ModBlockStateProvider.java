@@ -42,6 +42,7 @@ public class ModBlockStateProvider extends BlockStateProvider {
 
                 blockWithItem(ModBlocks.MAGIC_BARRIER_BLOCK, 4);
                 blockWithItem(ModBlocks.MAGIC_BARRIER_CORE_BLOCK, 4);
+                blockWithItem(ModBlocks.STAR_SKY_BLOCK, 1);
 
                 // Invisible technical Fog Source blocks (just like vanilla minecraft:light)
                 simpleBlock(ModBlocks.FOG_SOURCE.get(),

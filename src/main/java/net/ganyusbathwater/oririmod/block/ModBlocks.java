@@ -563,6 +563,10 @@ public class ModBlocks {
                         () -> new SoulHarvesterBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.IRON_BLOCK)
                                         .strength(5.0f, 6.0f).requiresCorrectToolForDrops().noOcclusion()));
 
+        public static final DeferredBlock<Block> STAR_SKY_BLOCK = registerBlock("star_sky_block",
+                        () -> new StarSkyBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.TERRACOTTA)
+                                        .mapColor(net.minecraft.world.level.material.MapColor.COLOR_BLACK)));
+
         // ===== NEW BLOCKS: Hardened Manashroom & Abyss Crown =====
         public static final DeferredBlock<Block> HARDENED_MANASHROOM = registerBlock("hardened_manashroom",
                         () -> new Block(BlockBehaviour.Properties.ofFullCopy(Blocks.OBSIDIAN)));

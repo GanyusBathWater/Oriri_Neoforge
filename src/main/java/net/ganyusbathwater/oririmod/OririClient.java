@@ -519,6 +519,8 @@ public class OririClient {
                 net.ganyusbathwater.oririmod.client.render.block.ForcefieldEmitterRenderer::new);
         event.registerBlockEntityRenderer(net.ganyusbathwater.oririmod.block.entity.ModBlockEntities.TELEPORTER.get(),
                 net.ganyusbathwater.oririmod.client.render.block.TeleporterBlockEntityRenderer::new);
+        event.registerBlockEntityRenderer(net.ganyusbathwater.oririmod.block.entity.ModBlockEntities.STAR_SKY_BE.get(),
+                net.ganyusbathwater.oririmod.client.render.block.StarSkyBlockEntityRenderer::new);
     }
 
     private static float blackHoleShakeIntensity = 0f;
