@@ -36,7 +36,9 @@ public class ScarletToothLeavesBlock extends BushBlock {
 
             // Deal 1 damage per tick (server-side only)
             if (!level.isClientSide) {
-                livingEntity.hurt(level.damageSources().cactus(), 1.0F);
+                if (livingEntity.hurt(level.damageSources().cactus(), 1.0F)) {
+                    net.ganyusbathwater.oririmod.scarlet.ScarletInfectionManager.tryInflictScarletSickness(livingEntity);
+                }
             }
         }
     }

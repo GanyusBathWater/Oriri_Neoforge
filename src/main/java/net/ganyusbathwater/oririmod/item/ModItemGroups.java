@@ -27,6 +27,7 @@ public class ModItemGroups {
 
                         // -------------Items-------------
                         output.accept(ModItems.FIRE_CRYSTAL);
+                        output.accept(ModItems.SCARLET_VIAL);
                         output.accept(ModItems.MANA_MANIFESTATION);
                         output.accept(ModItems.FLUORITE_CRYSTAL);
                         output.accept(ModItems.JADE);

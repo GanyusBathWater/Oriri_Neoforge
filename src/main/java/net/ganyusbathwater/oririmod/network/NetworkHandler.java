@@ -82,6 +82,8 @@ public final class NetworkHandler {
             "white_hole_barrage");
     public static final ResourceLocation RIFT_DEBUG = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID,
             "rift_debug");
+    public static final ResourceLocation SYNC_SCARLET_INFECTION = ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID,
+            "sync_scarlet_infection");
 
     private NetworkHandler() {
     }
@@ -709,6 +711,22 @@ public final class NetworkHandler {
                 net.ganyusbathwater.oririmod.network.packet.SyncConsumedFoodsPayload.STREAM_CODEC,
                 (payload, ctx) -> ctx.enqueueWork(() -> {
                     net.ganyusbathwater.oririmod.item.custom.consumable.PermanentConsumableManager.updateClientMask(payload.claimedMask());
+                }));
+
+        registrar.playToClient(
+                net.ganyusbathwater.oririmod.network.packet.SyncScarletInfectionPayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.SyncScarletInfectionPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    net.minecraft.client.Minecraft mc = net.minecraft.client.Minecraft.getInstance();
+                    if (mc.level != null) {
+                        net.minecraft.world.entity.Entity entity = mc.level.getEntity(payload.entityId());
+                        if (entity instanceof net.minecraft.world.entity.LivingEntity living) {
+                            living.setData(
+                                    net.ganyusbathwater.oririmod.attachment.ModAttachments.SCARLET_INFECTION.get(),
+                                    new net.ganyusbathwater.oririmod.scarlet.ScarletInfectionData(payload.infected(), payload.visualSeed())
+                            );
+                        }
+                    }
                 }));
     }
     

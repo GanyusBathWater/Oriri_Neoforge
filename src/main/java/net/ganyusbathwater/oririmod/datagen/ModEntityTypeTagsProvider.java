@@ -76,7 +76,31 @@ public class ModEntityTypeTagsProvider extends EntityTypeTagsProvider {
         this.tag(ModTags.Entities.BOSSES)
                 .add(ModEntities.BLIZZA.get())
                 .add(ModEntities.DEVIARTRAS.get())
-                .add(ModEntities.PATIENTIA.get());
+                .add(ModEntities.PATIENTIA.get())
+                .add(ModEntities.PANDEMONIUS.get())
+                .add(ModEntities.PANDEMONIA.get())
+                .add(ModEntities.PANDEMONIA_EYE.get())
+                .add(ModEntities.PANDEMONIA_CRYSTAL.get());
+
+        // Bosses & Minibosses: cannot reach Scarlet Sickness Level 4 (Anti-Heal) and cannot spawn as Scarlet-infected variants
+        this.tag(ModTags.Entities.SCARLET_BOSS_OR_MINIBOSS)
+                .addTag(ModTags.Entities.BOSSES)
+                .add(EntityType.ENDER_DRAGON)
+                .add(EntityType.WITHER)
+                .add(EntityType.ELDER_GUARDIAN)
+                .add(ModEntities.REX_ARANEA.get())
+                .add(ModEntities.NOXUS_GENERAL.get())
+                .add(ModEntities.NOXUS_PALADIN.get())
+                .add(ModEntities.DUNGEON_KEEPER.get())
+                .addOptionalTag(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES.location());
+
+        // Immune to becoming a Scarlet-infected variant (bosses/minibosses + robots/golems + non-biological armor stands)
+        this.tag(ModTags.Entities.SCARLET_VARIANT_IMMUNE)
+                .addTag(ModTags.Entities.SCARLET_BOSS_OR_MINIBOSS)
+                .addTag(ModTags.Entities.MACHINES)
+                .add(EntityType.IRON_GOLEM)
+                .add(EntityType.SNOW_GOLEM)
+                .add(EntityType.ARMOR_STAND);
 
         // Vanilla Illager / Pillager classification for Blizza
         this.tag(EntityTypeTags.ILLAGER)

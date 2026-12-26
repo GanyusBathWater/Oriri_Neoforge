@@ -49,6 +49,7 @@ public class DataGenerators {
                                 blockTagsProvider.contentsGetter(), existingFileHelper));
                 generator.addProvider(event.includeServer(), new ModFluidTagsProvider(packOutput, lookupProvider, existingFileHelper));
                 generator.addProvider(event.includeServer(), new ModEntityTypeTagsProvider(packOutput, lookupProvider, existingFileHelper));
+                generator.addProvider(event.includeServer(), new ModBiomeTagsProvider(packOutput, datapackProvider, existingFileHelper));
 
                 generator.addProvider(event.includeServer(),
                                 new ModDamageTypeTagsProvider(packOutput, datapackProvider, existingFileHelper));

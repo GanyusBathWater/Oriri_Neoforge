@@ -46,6 +46,8 @@ public class ModTags {
         public static final TagKey<net.minecraft.world.entity.EntityType<?>> NOXUS_MOBS = createTag("noxus_mobs");
         public static final TagKey<net.minecraft.world.entity.EntityType<?>> MONSTERS = createTag("monsters");
         public static final TagKey<net.minecraft.world.entity.EntityType<?>> BOSSES = createTag("bosses");
+        public static final TagKey<net.minecraft.world.entity.EntityType<?>> SCARLET_BOSS_OR_MINIBOSS = createTag("scarlet_boss_or_miniboss");
+        public static final TagKey<net.minecraft.world.entity.EntityType<?>> SCARLET_VARIANT_IMMUNE = createTag("scarlet_variant_immune");
 
         private static TagKey<net.minecraft.world.entity.EntityType<?>> createTag(String name) {
             return net.minecraft.tags.TagKey.create(
@@ -72,5 +74,22 @@ public class ModTags {
             if (isMachine(entity) || isDemiHuman(entity) || isNoxus(entity)) return false;
             return entity instanceof net.minecraft.world.entity.monster.Monster;
         }
+
+        public static boolean isScarletBossOrMiniboss(net.minecraft.world.entity.Entity entity) {
+            return entity != null && (entity.getType().is(SCARLET_BOSS_OR_MINIBOSS) || entity.getType().is(BOSSES));
+        }
+
+        public static boolean isScarletVariantImmune(net.minecraft.world.entity.Entity entity) {
+            return entity != null && (entity.getType().is(SCARLET_VARIANT_IMMUNE)
+                    || isScarletBossOrMiniboss(entity)
+                    || isMachine(entity));
+        }
+    }
+
+    public static class Biomes {
+        public static final TagKey<net.minecraft.world.level.biome.Biome> IS_SCARLET_BIOME = TagKey.create(
+                net.minecraft.core.registries.Registries.BIOME,
+                ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "is_scarlet_biome")
+        );
     }
 }

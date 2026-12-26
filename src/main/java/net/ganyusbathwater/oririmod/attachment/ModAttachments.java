@@ -24,4 +24,10 @@ public class ModAttachments {
             () -> AttachmentType.builder(() -> new ChunkFogAnchors())
                 .serialize(ChunkFogAnchors.CODEC)
                 .build());
+
+    public static final Supplier<AttachmentType<net.ganyusbathwater.oririmod.scarlet.ScarletInfectionData>> SCARLET_INFECTION =
+        ATTACHMENT_TYPES.register("scarlet_infection",
+            () -> AttachmentType.builder(() -> net.ganyusbathwater.oririmod.scarlet.ScarletInfectionData.NONE)
+                .serialize(net.ganyusbathwater.oririmod.scarlet.ScarletInfectionData.CODEC)
+                .build());
 }

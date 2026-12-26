@@ -23,6 +23,7 @@ public class ModItemModelProvider extends ItemModelProvider {
                 // -------------Items-------------
 
                 basicItem(ModItems.FIRE_CRYSTAL.get());
+                basicItem(ModItems.SCARLET_VIAL.get());
                 basicItem(ModItems.MANA_MANIFESTATION.get());
                 basicItem(ModItems.MOON_STONE.get());
                 basicItem(ModItems.DAMNED_SOUL.get());

@@ -30,6 +30,9 @@ public class ModEffects {
         public static final Holder<MobEffect> ANTI_HEAL_EFFECT = MOB_EFFECTS.register("anti_heal",
                         () -> new AntiHealEffect(MobEffectCategory.HARMFUL, 0x8B0000));
 
+        public static final Holder<MobEffect> SCARLET_SICKNESS_EFFECT = MOB_EFFECTS.register("scarlet_sickness",
+                        () -> new ScarletSicknessEffect(MobEffectCategory.HARMFUL, 0xD8B82E));
+
         public static final Holder<MobEffect> THREAT_DETECTION_EFFECT = MOB_EFFECTS.register("threat_detection",
                         () -> new ThreatDetectionEffect(MobEffectCategory.HARMFUL, 0xCC0000));
 

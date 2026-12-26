@@ -35,7 +35,8 @@
     "MerchantScreenMixin",
     "AdvancementTabMixin",
     "ClientAdvancementsAccessor",
-    "MinecraftTrueVisionMixin"
+    "MinecraftTrueVisionMixin",
+    "ModelPartMixin"
   ],
   "injectors": {
     "defaultRequire": 1
