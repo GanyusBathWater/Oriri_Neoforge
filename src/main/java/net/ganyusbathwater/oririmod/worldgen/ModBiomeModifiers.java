@@ -57,6 +57,10 @@ public class ModBiomeModifiers {
         // Cave Decorations
         public static final ResourceKey<BiomeModifier> ADD_SCARLET_CAVE_FEATURES = registerKey(
                         "add_scarlet_cave_features");
+        public static final ResourceKey<BiomeModifier> ADD_ABSCESS_CAVE_FEATURES = registerKey(
+                        "add_abscess_cave_features");
+        public static final ResourceKey<BiomeModifier> ADD_ABSCESS_CAVE_SPAWNS = registerKey(
+                        "add_abscess_cave_spawns");
         public static final ResourceKey<BiomeModifier> ADD_ELDERWOODS_CAVE_FEATURES = registerKey(
                         "add_elderwoods_cave_features");
 
@@ -346,6 +350,24 @@ public class ModBiomeModifiers {
                                                 HolderSet.direct(placedFeatures.getOrThrow(
                                                                 ModPlacedFeatures.SCARLET_DRIPSTONE_CLUSTER_PLACED_KEY)),
                                                 GenerationStep.Decoration.UNDERGROUND_DECORATION));
+
+                var abscessCaveBiomes = HolderSet.direct(biomes.getOrThrow(ResourceKey.create(Registries.BIOME,
+                                ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "abscess_caves"))));
+                context.register(ADD_ABSCESS_CAVE_FEATURES,
+                                new BiomeModifiers.AddFeaturesBiomeModifier(
+                                                abscessCaveBiomes,
+                                                HolderSet.direct(placedFeatures.getOrThrow(
+                                                                ModPlacedFeatures.ABSCESS_CAVE_DECORATION_PLACED_KEY)),
+                                                GenerationStep.Decoration.UNDERGROUND_DECORATION));
+                context.register(ADD_ABSCESS_CAVE_SPAWNS,
+                                new BiomeModifiers.AddSpawnsBiomeModifier(
+                                                abscessCaveBiomes,
+                                                List.of(
+                                                                new MobSpawnSettings.SpawnerData(EntityType.ZOMBIE, 65, 1, 3),
+                                                                new MobSpawnSettings.SpawnerData(EntityType.SKELETON, 50, 1, 2),
+                                                                new MobSpawnSettings.SpawnerData(EntityType.SPIDER, 50, 1, 2),
+                                                                new MobSpawnSettings.SpawnerData(EntityType.CREEPER, 35, 1, 2),
+                                                                new MobSpawnSettings.SpawnerData(EntityType.SLIME, 40, 1, 2))));
 
                 var elderwoodsCaveBiomes = HolderSet.direct(biomes.getOrThrow(ResourceKey.create(Registries.BIOME,
                                 ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "elderwoods_cave"))));

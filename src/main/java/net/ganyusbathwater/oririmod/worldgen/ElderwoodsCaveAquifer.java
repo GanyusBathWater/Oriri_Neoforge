@@ -70,6 +70,7 @@ public final class ElderwoodsCaveAquifer implements Aquifer {
     private static final BlockState AIR = Blocks.AIR.defaultBlockState();
     private static final BlockState WATER = Blocks.WATER.defaultBlockState();
     private static final BlockState BLOOD_WATER = ModFluids.BLOOD_WATER_BLOCK.get().defaultBlockState();
+    private static final BlockState SCARLET_PUS = ModFluids.SCARLET_PUS_BLOCK.get().defaultBlockState();
     private static final BlockState LAVA = Blocks.LAVA.defaultBlockState();
 
     private final long seed;
@@ -78,6 +79,7 @@ public final class ElderwoodsCaveAquifer implements Aquifer {
     private final IntBinaryOperator surfaceHeightFn;
     private final IntCoordsToDouble abyssNoiseFn;
     private final Int3Predicate isScarletCaveFn;
+    private final Int3Predicate isAbscessCaveFn;
     private final double floodSeedOffset;
     private final double spreadSeedOffset;
     private final double lavaSeedOffset;
@@ -146,6 +148,7 @@ public final class ElderwoodsCaveAquifer implements Aquifer {
             IntBinaryOperator surfaceHeightFn,
             IntCoordsToDouble abyssNoiseFn,
             Int3Predicate isScarletCaveFn,
+            Int3Predicate isAbscessCaveFn,
             int minY,
             int height) {
         this.seed = seed;
@@ -160,6 +163,7 @@ public final class ElderwoodsCaveAquifer implements Aquifer {
         this.surfaceHeightFn = surfaceHeightFn;
         this.abyssNoiseFn = abyssNoiseFn;
         this.isScarletCaveFn = isScarletCaveFn != null ? isScarletCaveFn : (x, y, z) -> false;
+        this.isAbscessCaveFn = isAbscessCaveFn != null ? isAbscessCaveFn : (x, y, z) -> false;
         this.floodSeedOffset = (double) (Math.floorMod(seed, 9973L)) * 1.37;
         this.spreadSeedOffset = (double) (Math.floorMod(seed >>> 16, 8191L)) * 0.73;
         this.lavaSeedOffset = (double) (Math.floorMod(seed >>> 32, 6551L)) * 1.19;
@@ -407,7 +411,12 @@ public final class ElderwoodsCaveAquifer implements Aquifer {
                 this.shouldScheduleFluidUpdate = false;
                 return null;
             }
-            // Prevent outer normal-water cells from bleeding plain water into Scarlet Cave cavities
+            // Prevent outer normal-water cells from bleeding plain water into Scarlet/Abscess Cave cavities,
+            // and keep Abscess Caves dry of global aquifer flooding (Abscess manages its own shallow recessed pus pools)
+            if (isAbscessCaveFn.test(bx, by, bz) && !primaryState.isAir()) {
+                this.shouldScheduleFluidUpdate = false;
+                return AIR;
+            }
             if (primaryState.is(Blocks.WATER) && isScarletCaveFn.test(bx, by, bz)) {
                 this.shouldScheduleFluidUpdate = false;
                 return null;
@@ -635,6 +644,11 @@ public final class ElderwoodsCaveAquifer implements Aquifer {
             if (Math.abs(lavaSample) > threshold) {
                 return LAVA;
             }
+        }
+        if (isAbscessCaveFn.test(x, y, z)
+                || isAbscessCaveFn.test(x, surfaceLevel - 1, z)
+                || isAbscessCaveFn.test(x, Math.min(surfaceLevel - 1, y + 8), z)) {
+            return SCARLET_PUS;
         }
         if (isScarletCaveFn.test(x, y, z)
                 || isScarletCaveFn.test(x, surfaceLevel - 1, z)

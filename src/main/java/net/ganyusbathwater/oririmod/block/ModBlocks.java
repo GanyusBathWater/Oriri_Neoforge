@@ -349,6 +349,54 @@ public class ModBlocks {
         public static final DeferredBlock<Block> POTTED_SCARLET_PASSION_FLOWER = registerPottedBlock(
                         "potted_scarlet_passion_flower", SCARLET_PASSION_FLOWER);
 
+        // ===== ABSCESS CAVES BLOCKS =====
+        public static final DeferredBlock<Block> FLESH_STONE = registerBlock("flesh_stone",
+                        () -> new FleshStoneBlock(BlockBehaviour.Properties.of()
+                                        .strength(2.2F, 4.5F)
+                                        .sound(SoundType.NYLIUM)
+                                        .requiresCorrectToolForDrops()
+                                        .randomTicks()));
+
+        public static final DeferredBlock<Block> NECROTIC_FLESH_STONE = registerBlock("necrotic_flesh_stone",
+                        () -> new NecroticFleshStoneBlock(BlockBehaviour.Properties.of()
+                                        .strength(2.6F, 5.0F)
+                                        .sound(SoundType.STONE)
+                                        .requiresCorrectToolForDrops()
+                                        .randomTicks()));
+
+        public static final DeferredBlock<Block> SEPSIS_ORE_BLOCK = registerBlock("sepsis_ore_block",
+                        () -> new SepsisOreBlock(BlockBehaviour.Properties.of()
+                                        .strength(5.5F, 8.0F)
+                                        .sound(SoundType.DEEPSLATE)
+                                        .requiresCorrectToolForDrops()
+                                        .randomTicks()));
+
+        public static final DeferredBlock<Block> SEPSIS_INGOT_BLOCK = registerBlock("sepsis_ingot_block",
+                        () -> new Block(BlockBehaviour.Properties.of()
+                                        .strength(6.0F, 9.0F)
+                                        .sound(SoundType.METAL)
+                                        .requiresCorrectToolForDrops()));
+
+        public static final DeferredBlock<Block> PURULENT_MEMBRANE = registerBlock("purulent_membrane",
+                        () -> new PurulentMembraneBlock(BlockBehaviour.Properties.of()
+                                        .strength(0.6F, 1.0F)
+                                        .sound(SoundType.SLIME_BLOCK)
+                                        .noOcclusion()
+                                        .isViewBlocking((s, g, p) -> false)));
+
+        public static final DeferredBlock<Block> PUS_VEINS = registerBlock("pus_veins",
+                        () -> new PusVeinsBlock(BlockBehaviour.Properties.of()
+                                        .strength(0.2F)
+                                        .sound(SoundType.GLOW_LICHEN)
+                                        .noCollission()
+                                        .replaceable()
+                                        .lightLevel(state -> 6)));
+
+        public static final DeferredBlock<Block> PUS_SAC_BUSH = registerBlock("pus_sac_bush",
+                        () -> new PusSacBushBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.SWEET_BERRY_BUSH)
+                                        .lightLevel(state -> state.getValue(PusSacBushBlock.AGE) == PusSacBushBlock.MAX_AGE ? 7 : 0)
+                                        .randomTicks()));
+
         public static final DeferredBlock<Block> SCARLET_LILY = registerBlock("scarlet_lily",
                         () -> new ScarletLilyBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LILY_PAD)));
 

@@ -38,6 +38,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
             Registries.BIOME, ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "scarlet_karst"));
     private static final ResourceKey<Biome> SCARLET_CAVES_KEY = ResourceKey.create(
             Registries.BIOME, ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "scarlet_caves"));
+    public static final ResourceKey<Biome> ABSCESS_CAVES_KEY = ResourceKey.create(
+            Registries.BIOME, ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "abscess_caves"));
     private static final ResourceKey<Biome> CRYSTAL_CAVES_KEY = ResourceKey.create(
             Registries.BIOME, ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "crystal_caves"));
     private static final ResourceKey<Biome> ELDERWOODS_CAVE_KEY = ResourceKey.create(
@@ -89,6 +91,7 @@ public class ElderwoodsBiomeSource extends BiomeSource {
     private final Holder<Biome> scarletForestBiome;
     private final Holder<Biome> scarletKarstBiome;
     private final Holder<Biome> scarletCavesBiome;
+    private final Holder<Biome> abscessCavesBiome;
     private final Holder<Biome> crystalCavesBiome;
     private final Holder<Biome> elderwoodsCaveBiome;
     private final Holder<Biome> elysianAbyssBiome;
@@ -191,7 +194,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
 
     private static final int FLAT_BEACH_GRID = 16;
 
-    // Morphological opening parameters for micro-swamps and unified ~150-block minimum
+    // Morphological opening parameters for micro-swamps and unified ~150-block
+    // minimum
     // diameter macro land biome enforcement.
     private static final int MORPH_QUART_STEP = 4;
     private static final int SWAMP_CORE_RADIUS = 14;
@@ -202,8 +206,10 @@ public class ElderwoodsBiomeSource extends BiomeSource {
     private static final int[][] SWAMP_DILATE_OFFSETS = buildSortedQuartOffsets(SWAMP_DILATE_QUARTS);
     private static final int[][] SWAMP_CORE_PROBES = buildCoreProbes(SWAMP_CORE_RADIUS, false);
 
-    // Unified macro-region morphological filter (~150-block minimum diameter across all
-    // major land biomes: Elderwoods, Scarlet, Arid/Savanna/Desert, Vile Plains, Highlands).
+    // Unified macro-region morphological filter (~150-block minimum diameter across
+    // all
+    // major land biomes: Elderwoods, Scarlet, Arid/Savanna/Desert, Vile Plains,
+    // Highlands).
     private static final byte REGION_NONE = 0;
     private static final byte REGION_ELDERWOODS = 1;
     private static final byte REGION_SCARLET = 2;
@@ -214,13 +220,16 @@ public class ElderwoodsBiomeSource extends BiomeSource {
     private static final int MACRO_GRID_STEP = 16;
     private static final int MACRO_CORE_RADIUS = 72; // ~144-160 blocks minimum biome diameter
     private static final int[][] MACRO_CORE_PROBES = buildMacroCoreProbes(MACRO_CORE_RADIUS);
-    private static final int[][] MACRO_DILATE_OFFSETS = buildSortedCellOffsetsSq(6, 29); // sqrt(29)*16 = 86 blocks (>= 72 + diagonal)
-    private static final int[][] MACRO_FALLBACK_OFFSETS = buildSortedCellOffsetsSq(12, 144); // up to 192 blocks nearest-core search
+    private static final int[][] MACRO_DILATE_OFFSETS = buildSortedCellOffsetsSq(6, 29); // sqrt(29)*16 = 86 blocks (>=
+                                                                                         // 72 + diagonal)
+    private static final int[][] MACRO_FALLBACK_OFFSETS = buildSortedCellOffsetsSq(12, 144); // up to 192 blocks
+                                                                                             // nearest-core search
 
     private static final class MorphCoreCache {
         long seed = Long.MIN_VALUE;
         final long[] keys = new long[MORPH_CACHE_SIZE];
-        // 0 = empty, 1 = not core, 2 = core (or for macro caches: 0 = empty, 1 = none, 2..6 = region+1)
+        // 0 = empty, 1 = not core, 2 = core (or for macro caches: 0 = empty, 1 = none,
+        // 2..6 = region+1)
         final byte[] states = new byte[MORPH_CACHE_SIZE];
     }
 
@@ -379,6 +388,7 @@ public class ElderwoodsBiomeSource extends BiomeSource {
         this.scarletForestBiome = findBiome(SCARLET_FOREST_KEY);
         this.scarletKarstBiome = findBiome(SCARLET_KARST_KEY);
         this.scarletCavesBiome = findBiome(SCARLET_CAVES_KEY);
+        this.abscessCavesBiome = findBiome(ABSCESS_CAVES_KEY);
         this.crystalCavesBiome = findBiome(CRYSTAL_CAVES_KEY);
         this.elderwoodsCaveBiome = findBiome(ELDERWOODS_CAVE_KEY);
         this.elysianAbyssBiome = findBiome(ELYSIAN_ABYSS_KEY);
@@ -532,7 +542,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
     }
 
     /**
-     * Smoothly undulating lower boundary of Vile Caves deep inside the deepslate stratum.
+     * Smoothly undulating lower boundary of Vile Caves deep inside the deepslate
+     * stratum.
      */
     public static int getVileCaveBottomY(int x, int z) {
         double floorWave = net.ganyusbathwater.oririmod.util.FastNoise.fbm2D(
@@ -712,7 +723,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
     }
 
     /**
-     * Modulates high-altitude highland massifs by localized 2D peak isolation noise so
+     * Modulates high-altitude highland massifs by localized 2D peak isolation noise
+     * so
      * summits form compact alpine peaks surrounded by wide Forest and Meadow skirts
      * rather than spanning 1000+ block continuous plateaus.
      */
@@ -834,6 +846,31 @@ public class ElderwoodsBiomeSource extends BiomeSource {
     }
 
     /**
+     * Returns true strictly for 3D Abscess Cave pockets inside underground Scarlet
+     * territory
+     * (can occur shallow directly beneath the surface as well as deep underground).
+     */
+    public boolean isAbscessCaveAt(int x, int y, int z) {
+        ensureSeedSynced();
+        Holder<Biome> surfaceBiome = getSurfaceBiome(x, z);
+        if (isHighlandBiome(surfaceBiome) || isAridBiome(surfaceBiome) || surfaceBiome == vilePlainsBiome) {
+            return false;
+        }
+        int surfaceY = computeSurfaceHeight(x, z, surfaceBiome);
+        if (surfaceY < 58 || y >= surfaceY - AbscessCaveCarverHelper.SURFACE_COVER_DEPTH
+                || y < AbscessCaveCarverHelper.MIN_ABSCESS_Y) {
+            return false;
+        }
+        boolean isScarletSurface = surfaceBiome == scarletSwampBiome
+                || surfaceBiome == scarletForestBiome
+                || surfaceBiome == scarletKarstBiome;
+        if (!isScarletSurface && sampleHumidityNoise(x, z) <= 0.46) {
+            return false;
+        }
+        return AbscessCaveCarverHelper.isAbscessPocket(x, y, z, surfaceY, syncedSeed);
+    }
+
+    /**
      * Returns true strictly for underground points directly beneath Vile Plains
      * down to the undulating Vile Caves deepslate floor.
      */
@@ -910,7 +947,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
             }
         }
 
-        // Vile Plains & Vile Caves are strictly paired 1-to-1: never one without the other.
+        // Vile Plains & Vile Caves are strictly paired 1-to-1: never one without the
+        // other.
         if (col.surfaceBiome == vilePlainsBiome && y >= col.vileBottomY) {
             return vileCavesBiome;
         }
@@ -921,13 +959,19 @@ public class ElderwoodsBiomeSource extends BiomeSource {
         boolean isScarletSurface = col.surfaceBiome == scarletForestBiome
                 || col.surfaceBiome == scarletSwampBiome
                 || col.surfaceBiome == scarletKarstBiome;
+        if ((isScarletSurface || col.humNoise > 0.46)
+                && y >= AbscessCaveCarverHelper.MIN_ABSCESS_Y
+                && AbscessCaveCarverHelper.isAbscessPocket(x, y, z, col.surfaceY, syncedSeed)) {
+            return abscessCavesBiome;
+        }
         if ((isScarletSurface || col.humNoise > 0.46) && y >= col.scarletBottomY) {
             return scarletCavesBiome;
         }
         if (col.caveNoise > 0.20 && col.humNoise <= 0.44 && col.surfaceBiome != vilePlainsBiome) {
             return elysianAbyssBiome;
         }
-        if (col.caveNoise < -0.15 && col.caveNoise > -0.2 && col.humNoise <= 0.46 && col.surfaceBiome != vilePlainsBiome) {
+        if (col.caveNoise < -0.15 && col.caveNoise > -0.2 && col.humNoise <= 0.46
+                && col.surfaceBiome != vilePlainsBiome) {
             return crystalCavesBiome;
         }
         return elderwoodsCaveBiome;
@@ -975,7 +1019,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
 
     /**
      * Classifies the underlying raw macro land climate domain at (x, z), ignoring
-     * linear rivers (elder_valley) and coastal beach/lagoon strips so narrow hydrological
+     * linear rivers (elder_valley) and coastal beach/lagoon strips so narrow
+     * hydrological
      * features never fragment valid >=150-block continents.
      */
     private byte computeRawMacroRegion(int x, int z) {
@@ -1009,7 +1054,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
 
     /**
      * Returns the macro region ID (1..5) if cell (gx, gz) is the center of a solid
-     * ~150-block-diameter disk (radius 72 blocks) belonging to that single region, or 0 otherwise.
+     * ~150-block-diameter disk (radius 72 blocks) belonging to that single region,
+     * or 0 otherwise.
      */
     private byte getMacroCoreCellRegion(int gx, int gz, MorphCoreCache cache) {
         if (cache.seed != syncedSeed) {
@@ -1046,9 +1092,12 @@ public class ElderwoodsBiomeSource extends BiomeSource {
     }
 
     /**
-     * Resolves the winning >=150-block-diameter macro region for coarse grid cell (gx, gz):
-     * - If the cell's raw region has a confirmed 150-block core within dilation distance, keep it.
-     * - Otherwise (mini-biome < ~150 blocks across), adopt the nearest surviving 150-block core's region.
+     * Resolves the winning >=150-block-diameter macro region for coarse grid cell
+     * (gx, gz):
+     * - If the cell's raw region has a confirmed 150-block core within dilation
+     * distance, keep it.
+     * - Otherwise (mini-biome < ~150 blocks across), adopt the nearest surviving
+     * 150-block core's region.
      */
     private byte resolveMacroRegionAtCell(int gx, int gz, MorphCoreCache coreCache, MorphCoreCache resolvedCache) {
         if (resolvedCache.seed != syncedSeed) {
@@ -1068,7 +1117,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
         byte resolved = REGION_NONE;
 
         if (rawRegion != REGION_NONE) {
-            // 1. Dilation: keep rawRegion if a confirmed ~150-block core of rawRegion is within reach
+            // 1. Dilation: keep rawRegion if a confirmed ~150-block core of rawRegion is
+            // within reach
             boolean survived = false;
             for (int i = 0; i < MACRO_DILATE_OFFSETS.length; i++) {
                 int nx = gx + MACRO_DILATE_OFFSETS[i][0];
@@ -1078,7 +1128,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
                     int cz = nz * MACRO_GRID_STEP + (MACRO_GRID_STEP >> 1);
                     int dx = cx - bx;
                     int dz = cz - bz;
-                    if (dx * dx + dz * dz <= 256 || computeRawMacroRegion((bx + cx) >> 1, (bz + cz) >> 1) == rawRegion) {
+                    if (dx * dx + dz * dz <= 256
+                            || computeRawMacroRegion((bx + cx) >> 1, (bz + cz) >> 1) == rawRegion) {
                         survived = true;
                         break;
                     }
@@ -1111,8 +1162,10 @@ public class ElderwoodsBiomeSource extends BiomeSource {
     }
 
     /**
-     * Smoothly interpolates the 16-block macro region grid onto organic 1x1 block contours
-     * using low-frequency FBM domain warping and bilinear region weighting (zero grid blockiness).
+     * Smoothly interpolates the 16-block macro region grid onto organic 1x1 block
+     * contours
+     * using low-frequency FBM domain warping and bilinear region weighting (zero
+     * grid blockiness).
      */
     private static final ThreadLocal<double[]> MACRO_WEIGHTS_SCRATCH = ThreadLocal.withInitial(() -> new double[6]);
 
@@ -1123,10 +1176,22 @@ public class ElderwoodsBiomeSource extends BiomeSource {
 
         byte best = REGION_ELDERWOODS;
         double bestW = weights[REGION_ELDERWOODS];
-        if (weights[REGION_SCARLET] > bestW) { bestW = weights[REGION_SCARLET]; best = REGION_SCARLET; }
-        if (weights[REGION_ARID] > bestW) { bestW = weights[REGION_ARID]; best = REGION_ARID; }
-        if (weights[REGION_VILE] > bestW) { bestW = weights[REGION_VILE]; best = REGION_VILE; }
-        if (weights[REGION_HIGHLANDS] > bestW) { bestW = weights[REGION_HIGHLANDS]; best = REGION_HIGHLANDS; }
+        if (weights[REGION_SCARLET] > bestW) {
+            bestW = weights[REGION_SCARLET];
+            best = REGION_SCARLET;
+        }
+        if (weights[REGION_ARID] > bestW) {
+            bestW = weights[REGION_ARID];
+            best = REGION_ARID;
+        }
+        if (weights[REGION_VILE] > bestW) {
+            bestW = weights[REGION_VILE];
+            best = REGION_VILE;
+        }
+        if (weights[REGION_HIGHLANDS] > bestW) {
+            bestW = weights[REGION_HIGHLANDS];
+            best = REGION_HIGHLANDS;
+        }
         return bestW > 0.0 ? best : REGION_ELDERWOODS;
     }
 
@@ -1168,10 +1233,14 @@ public class ElderwoodsBiomeSource extends BiomeSource {
         double a01 = (1.0 - fx) * fz;
         double a11 = fx * fz;
 
-        if (r00 >= REGION_ELDERWOODS && r00 <= REGION_HIGHLANDS) weights[r00] += a00;
-        if (r10 >= REGION_ELDERWOODS && r10 <= REGION_HIGHLANDS) weights[r10] += a10;
-        if (r01 >= REGION_ELDERWOODS && r01 <= REGION_HIGHLANDS) weights[r01] += a01;
-        if (r11 >= REGION_ELDERWOODS && r11 <= REGION_HIGHLANDS) weights[r11] += a11;
+        if (r00 >= REGION_ELDERWOODS && r00 <= REGION_HIGHLANDS)
+            weights[r00] += a00;
+        if (r10 >= REGION_ELDERWOODS && r10 <= REGION_HIGHLANDS)
+            weights[r10] += a10;
+        if (r01 >= REGION_ELDERWOODS && r01 <= REGION_HIGHLANDS)
+            weights[r01] += a01;
+        if (r11 >= REGION_ELDERWOODS && r11 <= REGION_HIGHLANDS)
+            weights[r11] += a11;
     }
 
     private Holder<Biome> resolveSurfaceBiomeForMacroRegion(int x, int z, byte macroRegion) {
@@ -1206,7 +1275,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
                 if (contNoise >= 0.14 && humNoise > 0.72) {
                     final MorphCoreCache swampCache = swampCoreCache.get();
                     if (ElderCoastalHelper.hasSmoothMorphCore(x, z, MORPH_QUART_STEP, 0.055f,
-                            (cx, cz) -> hasMorphCoreNear(cx, cz, true, swampCache, SWAMP_DILATE_OFFSETS, SWAMP_CORE_PROBES))) {
+                            (cx, cz) -> hasMorphCoreNear(cx, cz, true, swampCache, SWAMP_DILATE_OFFSETS,
+                                    SWAMP_CORE_PROBES))) {
                         yield scarletSwampBiome;
                     }
                 }
@@ -1314,7 +1384,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
 
         double humNoise = sampleHumidityNoise(x, z);
 
-        // 2. Warm / Arid Climate: Golden Savanna, Golden Savanna Mesa & Golden Desert (T > 0.09)
+        // 2. Warm / Arid Climate: Golden Savanna, Golden Savanna Mesa & Golden Desert
+        // (T > 0.09)
         if (tempNoise > 0.09) {
             return resolveAridSurfaceBiome(x, z, contNoise, tempNoise, humNoise, surfaceY);
         }
@@ -1346,7 +1417,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
             return elderwoodsBiome;
         }
 
-        // 4. Lowland Woodland & Cold Vile Plains Biomes (Normalized macro Humidity & Temperature controlled;
+        // 4. Lowland Woodland & Cold Vile Plains Biomes (Normalized macro Humidity &
+        // Temperature controlled;
         // keep Scarlet Swamp deeply inland)
         if (contNoise >= 0.14 && humNoise > 0.72) {
             return scarletSwampBiome;
@@ -1625,13 +1697,15 @@ public class ElderwoodsBiomeSource extends BiomeSource {
         }
 
         // Blending weights centered on Biome thresholds; restrict Scarlet Swamp basin
-        // depression inland so coastal Scarlet rims form dry Scarlet Forest shelves right
+        // depression inland so coastal Scarlet rims form dry Scarlet Forest shelves
+        // right
         // onto the beach instead of leaking water steps.
         double warmWeight = net.minecraft.util.Mth.clamp((tempNoise - 0.04) / 0.10, 0.0, 1.0) * aridWeight;
         double desertBlend = net.minecraft.util.Mth.clamp((tempNoise - 0.16) / 0.08, 0.0, 1.0)
                 * net.minecraft.util.Mth.clamp((0.08 - humNoise) / 0.12, 0.0, 1.0);
         double swampInland = hermite01((contNoise - 0.105) / 0.055);
-        double swampWeight = net.minecraft.util.Mth.clamp((humNoise - 0.50) / 0.24, 0.0, 1.0) * swampInland * scarletWeight;
+        double swampWeight = net.minecraft.util.Mth.clamp((humNoise - 0.50) / 0.24, 0.0, 1.0) * swampInland
+                * scarletWeight;
 
         // Domain Warping for organic, non-symmetrical mountain and hill contours
         double wx = sampleWarpedX(x, z);
@@ -1640,7 +1714,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
         // 1. Base Rolling Hills (Elderwoods / Scarlet Forest)
         double nx = (wx + seedOffsetX) * 0.0021;
         double nz = (wz + seedOffsetZ) * 0.0021;
-        // Elevated baseline (range +1.0..+19.0) keeps inland forests naturally above sea level Y=72
+        // Elevated baseline (range +1.0..+19.0) keeps inland forests naturally above
+        // sea level Y=72
         double baseNoise = 10.0 + Math.sin(nx) * Math.cos(nz) * 6.5;
         baseNoise += Math.sin(nx * 0.5 + 2.0) * Math.cos(nz * 0.6 + 1.1) * 2.5;
 
@@ -1682,7 +1757,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
         // 3. Golden Savanna, Dunes & Stratified Mesa / Tablemountains
         double duneNoise = net.ganyusbathwater.oririmod.util.FastNoise.fbm2D(
                 (float) ((x + seedOffsetX) * 0.03), (float) ((z + seedOffsetZ) * 0.03), 2) * 5.0;
-        // Keep interior/coastal arid terrain safely above sea level so troughs never punch saltwater holes
+        // Keep interior/coastal arid terrain safely above sea level so troughs never
+        // punch saltwater holes
         double savannaBaseHeight = Math.max((terrainHeight * 0.55) + 3.5 + duneNoise * 0.70, 2.6);
         double desertHeight = Math.max((terrainHeight * 0.45) + 2.8 + duneNoise * 0.85, 2.4);
         double aridBaseNoise = net.minecraft.util.Mth.lerp(desertBlend, savannaBaseHeight, desertHeight);
@@ -1703,13 +1779,15 @@ public class ElderwoodsBiomeSource extends BiomeSource {
         }
 
         // 4. Elder Highlands Continental Mountain System (Topological concentric tiers:
-        // Wide Meadow Y~84-110 -> Broad Forest Slopes Y~110-150 -> Compact Central Summit Peaks Y~152-220+)
+        // Wide Meadow Y~84-110 -> Broad Forest Slopes Y~110-150 -> Compact Central
+        // Summit Peaks Y~152-220+)
         double effectiveHighland = computeEffectiveHighland(wx, wz, contNoise, tempNoise, humNoise) * highlandWeight;
 
         if (effectiveHighland > 0.01) {
             double smoothT = hermite01((effectiveHighland - 0.01) / 0.14);
 
-            // A. Lower Level — Expansive Highland Meadow Belt (effectiveHighland 0.02..0.42, Y ~ 84..110)
+            // A. Lower Level — Expansive Highland Meadow Belt (effectiveHighland
+            // 0.02..0.42, Y ~ 84..110)
             double meadowT = hermite01((effectiveHighland - 0.02) / 0.40);
             double baseLift = meadowT * 24.0;
 
@@ -1721,7 +1799,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
             double microRoughness = net.ganyusbathwater.oririmod.util.FastNoise.fbm2D(
                     (float) (x * 0.04f), (float) (z * 0.04f), 2) * 3.0;
 
-            // C. Mid Level — Broad Highland Forest Mountain Flanks (effectiveHighland 0.40..0.72, Y ~ 110..150)
+            // C. Mid Level — Broad Highland Forest Mountain Flanks (effectiveHighland
+            // 0.40..0.72, Y ~ 110..150)
             double forestT = hermite01((effectiveHighland - 0.40) / 0.32);
             double forestLift = forestT * 32.0;
 
@@ -1729,7 +1808,8 @@ public class ElderwoodsBiomeSource extends BiomeSource {
             double r1 = 1.0 - Math.abs(net.ganyusbathwater.oririmod.util.FastNoise.fbm2D(
                     (float) ((wx + ridgeOffsetX) * 0.0011f), (float) ((wz + ridgeOffsetZ) * 0.0011f), 2)) / 0.30;
             double r2 = 1.0 - Math.abs(net.ganyusbathwater.oririmod.util.FastNoise.fbm2D(
-                    (float) ((wx + ridgeOffsetX + 333) * 0.0022f), (float) ((wz + ridgeOffsetZ + 333) * 0.0022f), 2)) / 0.30;
+                    (float) ((wx + ridgeOffsetX + 333) * 0.0022f), (float) ((wz + ridgeOffsetZ + 333) * 0.0022f), 2))
+                    / 0.30;
             double ridgeCrest = net.minecraft.util.Mth.clamp(r1 * 0.72 + r2 * 0.28, 0.0, 1.0);
 
             double summitIntensity = computeSummitPeakIntensity(wx, wz, effectiveHighland);

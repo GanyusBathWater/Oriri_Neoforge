@@ -1,0 +1,37 @@
+{
+  "has_precipitation": false,
+  "temperature": 0.95,
+  "downfall": 0.0,
+  "effects": {
+    "sky_color": 6706716,
+    "fog_color": 7691032,
+    "water_color": 12495914,
+    "water_fog_color": 5718028,
+    "grass_color": 11598122,
+    "foliage_color": 11598122,
+    "particle": {
+      "options": {
+        "type": "oririmod:scarlet_cave_particle"
+      },
+      "probability": 0.011
+    }
+  },
+  "carvers": {
+    "air": []
+  },
+  "features": [
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    [],
+    []
+  ],
+  "spawn_costs": {},
+  "spawners": {}
+}

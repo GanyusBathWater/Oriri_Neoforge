@@ -28,6 +28,10 @@ public class ModItemGroups {
                         // -------------Items-------------
                         output.accept(ModItems.FIRE_CRYSTAL);
                         output.accept(ModItems.SCARLET_VIAL);
+                        output.accept(ModItems.SEPSIS_ORE);
+                        output.accept(ModItems.SEPSIS_INGOT);
+                        output.accept(ModItems.PUS_SAC);
+                        output.accept(ModItems.COOKED_PUS_SAC);
                         output.accept(ModItems.MANA_MANIFESTATION);
                         output.accept(ModItems.FLUORITE_CRYSTAL);
                         output.accept(ModItems.JADE);
@@ -55,6 +59,13 @@ public class ModItemGroups {
                         output.accept(ModItems.SOL_QUICKSAND_BUCKET);
                         output.accept(ModBlocks.BLOOD_SLUDGE.get());
                         output.accept(ModBlocks.PUS_SLUDGE.get());
+                        output.accept(ModBlocks.FLESH_STONE.get());
+                        output.accept(ModBlocks.NECROTIC_FLESH_STONE.get());
+                        output.accept(ModBlocks.SEPSIS_ORE_BLOCK.get());
+                        output.accept(ModBlocks.SEPSIS_INGOT_BLOCK.get());
+                        output.accept(ModBlocks.PURULENT_MEMBRANE.get());
+                        output.accept(ModBlocks.PUS_VEINS.get());
+                        output.accept(ModBlocks.PUS_SAC_BUSH.get());
 
                         // -------------Blocks------------
                         output.accept(ModBlocks.MANA_CRYSTAL_BLOCK);

@@ -26,6 +26,7 @@ public class ModBiomeTagsProvider extends BiomeTagsProvider {
                 .addOptional(ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "scarlet_swamp"))
                 .addOptional(ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "scarlet_forest"))
                 .addOptional(ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "scarlet_karst"))
-                .addOptional(ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "scarlet_caves"));
+                .addOptional(ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "scarlet_caves"))
+                .addOptional(ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "abscess_caves"));
     }
 }

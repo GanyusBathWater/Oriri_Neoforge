@@ -764,6 +764,63 @@ public class ModRecipeProvider extends RecipeProvider implements IConditionBuild
                                 .unlockedBy("has_pus_sludge", has(ModBlocks.PUS_SLUDGE.get()))
                                 .save(recipeOutput, "oririmod:slime_balls_from_pus_sludge");
 
+                // --- Sepsis Ore, Ingot & Block Recipes ---
+                SimpleCookingRecipeBuilder.smelting(
+                                Ingredient.of(ModItems.SEPSIS_ORE.get()),
+                                RecipeCategory.MISC, ModItems.SEPSIS_INGOT.get(), 1.2F, 200)
+                                .unlockedBy("has_sepsis_ore", has(ModItems.SEPSIS_ORE.get()))
+                                .save(recipeOutput, "oririmod:sepsis_ingot_from_smelting_sepsis_ore");
+
+                SimpleCookingRecipeBuilder.blasting(
+                                Ingredient.of(ModItems.SEPSIS_ORE.get()),
+                                RecipeCategory.MISC, ModItems.SEPSIS_INGOT.get(), 1.2F, 100)
+                                .unlockedBy("has_sepsis_ore", has(ModItems.SEPSIS_ORE.get()))
+                                .save(recipeOutput, "oririmod:sepsis_ingot_from_blasting_sepsis_ore");
+
+                SimpleCookingRecipeBuilder.smelting(
+                                Ingredient.of(ModBlocks.SEPSIS_ORE_BLOCK.get()),
+                                RecipeCategory.MISC, ModItems.SEPSIS_INGOT.get(), 1.2F, 200)
+                                .unlockedBy("has_sepsis_ore_block", has(ModBlocks.SEPSIS_ORE_BLOCK.get()))
+                                .save(recipeOutput, "oririmod:sepsis_ingot_from_smelting_sepsis_ore_block");
+
+                SimpleCookingRecipeBuilder.blasting(
+                                Ingredient.of(ModBlocks.SEPSIS_ORE_BLOCK.get()),
+                                RecipeCategory.MISC, ModItems.SEPSIS_INGOT.get(), 1.2F, 100)
+                                .unlockedBy("has_sepsis_ore_block", has(ModBlocks.SEPSIS_ORE_BLOCK.get()))
+                                .save(recipeOutput, "oririmod:sepsis_ingot_from_blasting_sepsis_ore_block");
+
+                ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModBlocks.SEPSIS_INGOT_BLOCK.get())
+                                .pattern("III")
+                                .pattern("III")
+                                .pattern("III")
+                                .define('I', ModItems.SEPSIS_INGOT.get())
+                                .unlockedBy("has_sepsis_ingot", has(ModItems.SEPSIS_INGOT.get()))
+                                .save(recipeOutput, "oririmod:sepsis_ingot_block_from_ingots");
+
+                ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.SEPSIS_INGOT.get(), 9)
+                                .requires(ModBlocks.SEPSIS_INGOT_BLOCK.get())
+                                .unlockedBy("has_sepsis_ingot_block", has(ModBlocks.SEPSIS_INGOT_BLOCK.get()))
+                                .save(recipeOutput, "oririmod:sepsis_ingots_from_block");
+
+                // --- Pus Sac Cooking Recipes (Furnace, Smoker, Campfire) ---
+                SimpleCookingRecipeBuilder.smelting(
+                                Ingredient.of(ModItems.PUS_SAC.get()),
+                                RecipeCategory.FOOD, ModItems.COOKED_PUS_SAC.get(), 0.35F, 200)
+                                .unlockedBy("has_pus_sac", has(ModItems.PUS_SAC.get()))
+                                .save(recipeOutput, "oririmod:cooked_pus_sac_from_smelting");
+
+                SimpleCookingRecipeBuilder.smoking(
+                                Ingredient.of(ModItems.PUS_SAC.get()),
+                                RecipeCategory.FOOD, ModItems.COOKED_PUS_SAC.get(), 0.35F, 100)
+                                .unlockedBy("has_pus_sac", has(ModItems.PUS_SAC.get()))
+                                .save(recipeOutput, "oririmod:cooked_pus_sac_from_smoking");
+
+                SimpleCookingRecipeBuilder.campfireCooking(
+                                Ingredient.of(ModItems.PUS_SAC.get()),
+                                RecipeCategory.FOOD, ModItems.COOKED_PUS_SAC.get(), 0.35F, 600)
+                                .unlockedBy("has_pus_sac", has(ModItems.PUS_SAC.get()))
+                                .save(recipeOutput, "oririmod:cooked_pus_sac_from_campfire");
+
                 /*
                  * ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.BISMUTH.get(),
                  * 9)

@@ -476,6 +476,10 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.SCARLET_STONE_SLAB.get())
                                 .add(ModBlocks.SCARLET_STONE_STAIRS.get())
                                 .add(ModBlocks.AETHER_MAGMA_BLOCK.get())
+                                .add(ModBlocks.FLESH_STONE.get())
+                                .add(ModBlocks.NECROTIC_FLESH_STONE.get())
+                                .add(ModBlocks.SEPSIS_ORE_BLOCK.get())
+                                .add(ModBlocks.SEPSIS_INGOT_BLOCK.get())
                                 .add(ModBlocks.TELEPORTER_BLOCK.get())
                                 .add(ModBlocks.CALICHE.get())
                                 .add(ModBlocks.CALICHE_STAIRS.get())
@@ -620,5 +624,13 @@ public class ModBlockTagProvider extends BlockTagsProvider {
 
                 tag(BlockTags.FLOWER_POTS)
                                 .add(ModBlocks.POTTED_SCARLET_PASSION_FLOWER.get());
+
+                // Sepsis Ore Block & Sepsis Ingot Block strictly require a Netherite Pickaxe
+                tag(net.neoforged.neoforge.common.Tags.Blocks.NEEDS_NETHERITE_TOOL)
+                                .add(ModBlocks.SEPSIS_ORE_BLOCK.get())
+                                .add(ModBlocks.SEPSIS_INGOT_BLOCK.get());
+                tag(BlockTags.INCORRECT_FOR_DIAMOND_TOOL)
+                                .add(ModBlocks.SEPSIS_ORE_BLOCK.get())
+                                .add(ModBlocks.SEPSIS_INGOT_BLOCK.get());
         }
 }

@@ -75,6 +75,23 @@ public class ModItems {
                         () -> new Item(new Item.Properties()));
         public static final DeferredItem<Item> SCARLET_VIAL = ITEMS.register("scarlet_vial",
                         () -> new ScarletVialItem(new Item.Properties().stacksTo(16)));
+        public static final DeferredItem<Item> SEPSIS_ORE = ITEMS.register("sepsis_ore",
+                        () -> new Item(new Item.Properties()));
+        public static final DeferredItem<Item> SEPSIS_INGOT = ITEMS.register("sepsis_ingot",
+                        () -> new Item(new Item.Properties()));
+        public static final DeferredItem<Item> PUS_SAC = ITEMS.register("pus_sac",
+                        () -> new PusSacItem(new Item.Properties().food(
+                                        new net.minecraft.world.food.FoodProperties.Builder()
+                                                        .nutrition(2)
+                                                        .saturationModifier(0.2F)
+                                                        .alwaysEdible()
+                                                        .build())));
+        public static final DeferredItem<Item> COOKED_PUS_SAC = ITEMS.register("cooked_pus_sac",
+                        () -> new Item(new Item.Properties().food(
+                                        new net.minecraft.world.food.FoodProperties.Builder()
+                                                        .nutrition(7)
+                                                        .saturationModifier(0.75F)
+                                                        .build())));
         public static final DeferredItem<Item> MERMAID_SCALE = ITEMS.register("mermaid_scale",
                         () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.MermaidScaleItem(new Item.Properties().stacksTo(1).component(net.minecraft.core.component.DataComponents.BASE_COLOR, net.minecraft.world.item.DyeColor.CYAN)));
         public static final DeferredItem<Item> KITSUNE_BELL = ITEMS.register("kitsune_bell",

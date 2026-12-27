@@ -66,6 +66,8 @@ public class ModPlacedFeatures {
                         "star_herb_patch_placed");
         public static final ResourceKey<PlacedFeature> SCARLET_PASSION_FLOWER_PLACED_KEY = registerKey(
                         "scarlet_passion_flower_placed");
+        public static final ResourceKey<PlacedFeature> ABSCESS_CAVE_DECORATION_PLACED_KEY = registerKey(
+                        "abscess_cave_decoration_placed");
         public static final ResourceKey<PlacedFeature> SCARLET_LILY_PATCH_PLACED_KEY = registerKey(
                         "scarlet_lily_patch_placed");
 
@@ -321,6 +323,17 @@ public class ModPlacedFeatures {
                                 RarityFilter.onAverageOnceEvery(4),
                                 InSquarePlacement.spread(),
                                 PlacementUtils.HEIGHTMAP_WORLD_SURFACE,
+                                BiomeFilter.biome()));
+
+                // Abscess Caves underground decoration (samples shallow and deep bands so every pocket decorates)
+                var configuredAbscessDecor = configuredFeatures
+                                .getOrThrow(ModConfiguredFeatures.ABSCESS_CAVE_DECORATION_KEY);
+                register(context, ABSCESS_CAVE_DECORATION_PLACED_KEY, configuredAbscessDecor, List.of(
+                                CountPlacement.of(3),
+                                InSquarePlacement.spread(),
+                                HeightRangePlacement.uniform(
+                                                net.minecraft.world.level.levelgen.VerticalAnchor.absolute(-84),
+                                                net.minecraft.world.level.levelgen.VerticalAnchor.absolute(52)),
                                 BiomeFilter.biome()));
 
                 // Scarlet Lily Patch - only on water

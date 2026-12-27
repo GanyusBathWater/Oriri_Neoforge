@@ -550,6 +550,55 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 slimeBlock(ModBlocks.BLOOD_SLUDGE);
                 slimeBlock(ModBlocks.PUS_SLUDGE);
 
+                // ===== ABSCESS CAVES BLOCKS =====
+                blockWithItem(ModBlocks.FLESH_STONE, 1);
+                blockWithItem(ModBlocks.NECROTIC_FLESH_STONE, 1);
+                blockWithItem(ModBlocks.SEPSIS_ORE_BLOCK, 1);
+                blockWithItem(ModBlocks.SEPSIS_INGOT_BLOCK, 1);
+
+                paneBlockWithRenderType(
+                                ((net.minecraft.world.level.block.IronBarsBlock) ModBlocks.PURULENT_MEMBRANE.get()),
+                                modLoc("block/purulent_membrane"),
+                                modLoc("block/purulent_membrane"),
+                                "minecraft:translucent");
+
+                // Pus Veins (MultifaceBlock, Glow-Lichen-style 6-face multipart)
+                net.neoforged.neoforge.client.model.generators.ModelFile pusVeinsFace = models()
+                                .withExistingParent("pus_veins", mcLoc("block/block"))
+                                .renderType("cutout")
+                                .ao(false)
+                                .texture("particle", modLoc("block/pus_veins"))
+                                .texture("veins", modLoc("block/pus_veins"))
+                                .element()
+                                .from(0.0F, 0.0F, 0.1F)
+                                .to(16.0F, 16.0F, 0.1F)
+                                .face(net.minecraft.core.Direction.NORTH).uvs(16, 0, 0, 16).texture("#veins").end()
+                                .face(net.minecraft.core.Direction.SOUTH).uvs(0, 0, 16, 16).texture("#veins").end()
+                                .end();
+
+                getMultipartBuilder(ModBlocks.PUS_VEINS.get())
+                                .part().modelFile(pusVeinsFace).addModel()
+                                .condition(net.minecraft.world.level.block.MultifaceBlock.getFaceProperty(net.minecraft.core.Direction.NORTH), true).end()
+                                .part().modelFile(pusVeinsFace).rotationY(90).uvLock(true).addModel()
+                                .condition(net.minecraft.world.level.block.MultifaceBlock.getFaceProperty(net.minecraft.core.Direction.EAST), true).end()
+                                .part().modelFile(pusVeinsFace).rotationY(180).uvLock(true).addModel()
+                                .condition(net.minecraft.world.level.block.MultifaceBlock.getFaceProperty(net.minecraft.core.Direction.SOUTH), true).end()
+                                .part().modelFile(pusVeinsFace).rotationY(270).uvLock(true).addModel()
+                                .condition(net.minecraft.world.level.block.MultifaceBlock.getFaceProperty(net.minecraft.core.Direction.WEST), true).end()
+                                .part().modelFile(pusVeinsFace).rotationX(270).uvLock(true).addModel()
+                                .condition(net.minecraft.world.level.block.MultifaceBlock.getFaceProperty(net.minecraft.core.Direction.UP), true).end()
+                                .part().modelFile(pusVeinsFace).rotationX(90).uvLock(true).addModel()
+                                .condition(net.minecraft.world.level.block.MultifaceBlock.getFaceProperty(net.minecraft.core.Direction.DOWN), true).end();
+
+                // Pus Sac Bush (3 growth stages, cross cutout)
+                getVariantBuilder(ModBlocks.PUS_SAC_BUSH.get()).forAllStates(state -> {
+                        int age = state.getValue(net.ganyusbathwater.oririmod.block.custom.PusSacBushBlock.AGE);
+                        String modelName = "pus_sac_bush_stage" + age;
+                        return net.neoforged.neoforge.client.model.generators.ConfiguredModel.builder()
+                                        .modelFile(models().cross(modelName, modLoc("block/" + modelName)).renderType("cutout"))
+                                        .build();
+                });
+
                 // ===== GLASS & PANES =====
                 blockWithItem(ModBlocks.SOL_GLASS, 2); // Cutout
 

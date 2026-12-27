@@ -73,6 +73,9 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
     // ===== ELYSIAN ABYSS BLOCKS =====
     private static BlockState AETHER_LIQUID;
     private static BlockState BLOOD_WATER;
+    private static BlockState SCARLET_PUS_LIQUID;
+    private static BlockState FLESH_STONE;
+    private static BlockState NECROTIC_FLESH_STONE;
 
     // ===== CACHED VANILLA / MOD SURFACE & LITHOLOGY BLOCKS (perf) =====
     private static final BlockState WATER_STATE = Blocks.WATER.defaultBlockState();
@@ -129,6 +132,8 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
             Registries.BIOME, ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "scarlet_karst"));
     private static final ResourceKey<Biome> SCARLET_CAVES_KEY = ResourceKey.create(
             Registries.BIOME, ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "scarlet_caves"));
+    public static final ResourceKey<Biome> ABSCESS_CAVES_KEY = ResourceKey.create(
+            Registries.BIOME, ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "abscess_caves"));
     private static final ResourceKey<Biome> CRYSTAL_CAVES_KEY = ResourceKey.create(
             Registries.BIOME, ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "crystal_caves"));
     private static final ResourceKey<Biome> ELYSIAN_ABYSS_KEY = ResourceKey.create(
@@ -252,6 +257,13 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
             if (BLOOD_WATER == null) {
                 BLOOD_WATER = net.ganyusbathwater.oririmod.fluid.ModFluids.BLOOD_WATER_BLOCK.get().defaultBlockState();
             }
+            if (SCARLET_PUS_LIQUID == null) {
+                SCARLET_PUS_LIQUID = net.ganyusbathwater.oririmod.fluid.ModFluids.SCARLET_PUS_BLOCK.get().defaultBlockState();
+            }
+            if (FLESH_STONE == null) {
+                FLESH_STONE = ModBlocks.FLESH_STONE.get().defaultBlockState();
+                NECROTIC_FLESH_STONE = ModBlocks.NECROTIC_FLESH_STONE.get().defaultBlockState();
+            }
 
             syncedSeed = seed;
             seedInitialized = true;
@@ -269,7 +281,8 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
         return biomeHolder.is(SCARLET_SWAMP_KEY) ||
                 biomeHolder.is(SCARLET_FOREST_KEY) ||
                 biomeHolder.is(SCARLET_KARST_KEY) ||
-                biomeHolder.is(SCARLET_CAVES_KEY);
+                biomeHolder.is(SCARLET_CAVES_KEY) ||
+                biomeHolder.is(ABSCESS_CAVES_KEY);
     }
 
     private boolean isScarletKarstBiome(Holder<Biome> biomeHolder) {
@@ -593,12 +606,16 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
         ElderwoodsCaveAquifer.Int3Predicate isScarletCaveFn = (this.biomeSourceReference instanceof ElderwoodsBiomeSource ebs)
                 ? ebs::isScarletCaveAt
                 : (x, y, z) -> false;
+        ElderwoodsCaveAquifer.Int3Predicate isAbscessCaveFn = (this.biomeSourceReference instanceof ElderwoodsBiomeSource ebs)
+                ? ebs::isAbscessCaveAt
+                : (x, y, z) -> false;
         return new ElderwoodsCaveAquifer(
                 seed,
                 chunkPos,
                 this::getSurfaceHeight,
                 this::getAbyssNoise,
                 isScarletCaveFn,
+                isAbscessCaveFn,
                 MIN_Y,
                 WORLD_HEIGHT);
     }
@@ -2265,6 +2282,7 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
             ElderwoodsCaveAquifer caveAquifer = createCaveAquifer(syncedSeed, chunk.getPos());
             ElderwoodsCaveAquifer.MutablePointContext aquiferPoint = new ElderwoodsCaveAquifer.MutablePointContext();
             ElderwoodsBiomeSource ebs = (this.biomeSourceReference instanceof ElderwoodsBiomeSource src) ? src : null;
+            AbscessCaveCarverHelper.ChunkBlisterSampler abscessSampler = null;
             Beardifier beardifier = hasVillageStructureInChunk(structureManager, chunk.getPos())
                     ? Beardifier.forStructuresInChunk(structureManager, chunk.getPos())
                     : null;
@@ -2549,6 +2567,52 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
                         }
 
                         boolean allowCaveAtY = !isRiverProtected || y < riverBedSafeMinY;
+
+                        // Abscess Caves: 3D Worley Cellular Blister & Scarlet Pus Cistern Carver
+                        if (allowCaveAtY
+                                && (scarletSolidBase || scarletBorderActive)
+                                && !isBeachColumn
+                                && surfaceY >= 58
+                                && y < surfaceY - AbscessCaveCarverHelper.SURFACE_COVER_DEPTH
+                                && y >= AbscessCaveCarverHelper.MIN_ABSCESS_Y
+                                && FLESH_STONE != null
+                                && NECROTIC_FLESH_STONE != null) {
+                            double abscessStrength = AbscessCaveCarverHelper.sampleAbscessPocketStrength(
+                                    worldX, y, worldZ, surfaceY, syncedSeed);
+                            if (abscessStrength > 0.08) {
+                                if (abscessSampler == null) {
+                                    abscessSampler = new AbscessCaveCarverHelper.ChunkBlisterSampler(
+                                            startX, startZ, AbscessCaveCarverHelper.MIN_ABSCESS_Y, 132, syncedSeed);
+                                }
+                                float blisterOpen = abscessSampler.sampleCavityOpenness(x, y, z, abscessStrength);
+                                int pusLevelY = abscessSampler.samplePusSurfaceY(x, y, z);
+
+                                if (blisterOpen > 0.0F) {
+                                    // Only place contained Scarlet Pus if the block directly below is solid or also inside this basin
+                                    boolean inContainedPool = pusLevelY != Integer.MIN_VALUE
+                                            && y <= pusLevelY
+                                            && y >= pusLevelY - 3
+                                            && SCARLET_PUS_LIQUID != null
+                                            && abscessSampler.sampleCavityOpenness(x, y - 3, z, abscessStrength) <= 0.05F;
+                                    if (inContainedPool) {
+                                        chunk.setBlockState(pos, SCARLET_PUS_LIQUID, false);
+                                    } else {
+                                        chunk.setBlockState(pos, AIR, false);
+                                        if (y <= BASE_HEIGHT - 4 && y <= surfaceY - 12) {
+                                            if (y < colMinAirY[colIdx]) colMinAirY[colIdx] = y;
+                                            if (y > colMaxAirY[colIdx]) colMaxAirY[colIdx] = y;
+                                        }
+                                    }
+                                    continue;
+                                } else {
+                                    int rawPusY = abscessSampler.sampleRawCellPusY(x, y, z);
+                                    boolean nearPus = rawPusY != Integer.MIN_VALUE
+                                            && y <= rawPusY + 4 && y >= rawPusY - 3;
+                                    chunk.setBlockState(pos, nearPus ? FLESH_STONE : NECROTIC_FLESH_STONE, false);
+                                    continue;
+                                }
+                            }
+                        }
 
                         double density = getElysianCavernDensity(worldX, y, worldZ, caveFloorSmooth, caveCeilingSmooth,
                                 abyssIntensity);

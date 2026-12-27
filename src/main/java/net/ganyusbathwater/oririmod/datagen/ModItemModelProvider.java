@@ -24,6 +24,10 @@ public class ModItemModelProvider extends ItemModelProvider {
 
                 basicItem(ModItems.FIRE_CRYSTAL.get());
                 basicItem(ModItems.SCARLET_VIAL.get());
+                basicItem(ModItems.SEPSIS_ORE.get());
+                basicItem(ModItems.SEPSIS_INGOT.get());
+                basicItem(ModItems.PUS_SAC.get());
+                basicItem(ModItems.COOKED_PUS_SAC.get());
                 basicItem(ModItems.MANA_MANIFESTATION.get());
                 basicItem(ModItems.MOON_STONE.get());
                 basicItem(ModItems.DAMNED_SOUL.get());
@@ -211,6 +215,14 @@ public class ModItemModelProvider extends ItemModelProvider {
                 // Blood Sludge & Pus Sludge
                 simpleBlockItem(ModBlocks.BLOOD_SLUDGE.get());
                 simpleBlockItem(ModBlocks.PUS_SLUDGE.get());
+
+                // Abscess Caves Block Items
+                withExistingParent(ModBlocks.PURULENT_MEMBRANE.getId().getPath(), mcLoc("item/generated"))
+                                .texture("layer0", modLoc("block/purulent_membrane"));
+                withExistingParent(ModBlocks.PUS_VEINS.getId().getPath(), mcLoc("item/generated"))
+                                .texture("layer0", modLoc("block/pus_veins"));
+                withExistingParent(ModBlocks.PUS_SAC_BUSH.getId().getPath(), mcLoc("item/generated"))
+                                .texture("layer0", modLoc("block/pus_sac_bush_stage2"));
 
                 // Glass & Panes
                 simpleBlockItem(ModBlocks.SOL_GLASS.get());

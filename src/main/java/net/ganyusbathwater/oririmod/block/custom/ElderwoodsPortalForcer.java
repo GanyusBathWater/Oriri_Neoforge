@@ -189,15 +189,24 @@ public class ElderwoodsPortalForcer {
         if (fallbackDock) {
             int fallbackX = clampToBorder(pos.getX(), worldBorder.getMinX(), worldBorder.getMaxX());
             int fallbackZ = clampToBorder(pos.getZ(), worldBorder.getMinZ(), worldBorder.getMaxZ());
-            int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, fallbackX, fallbackZ);
-            // Walk down past any existing portal frame/blocks so fallback portals never stack on top of old ones
-            BlockPos.MutableBlockPos scan = new BlockPos.MutableBlockPos(fallbackX, surfaceY - 1, fallbackZ);
-            while (scan.getY() > level.getSeaLevel() + 1 && (level.getBlockState(scan).isAir()
+            // Force-load the target chunk BEFORE querying heightmaps (otherwise Level.getHeight returns minBuildHeight!)
+            level.getChunk(fallbackX >> 4, fallbackZ >> 4);
+            int topWorldY = level.getHeight(Heightmap.Types.WORLD_SURFACE, fallbackX, fallbackZ);
+            int noLeavesY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, fallbackX, fallbackZ);
+            int genFloorY = level.getChunkSource().getGenerator().getBaseHeight(
+                    fallbackX, fallbackZ, Heightmap.Types.OCEAN_FLOOR_WG, level, level.getChunkSource().randomState());
+            int surfaceY = Math.max(noLeavesY, Math.max(genFloorY, level.getSeaLevel() + 1));
+            int scanTop = Math.min(level.getMaxBuildHeight() - 7, Math.max(topWorldY, surfaceY) - 1);
+            // Walk down past air/leaves/existing portal frame, NEVER descending below real terrain surface
+            int minFloorY = Math.max(level.getSeaLevel() + 1, genFloorY);
+            BlockPos.MutableBlockPos scan = new BlockPos.MutableBlockPos(fallbackX, scanTop, fallbackZ);
+            while (scan.getY() > minFloorY && (level.getBlockState(scan).isAir()
+                    || isCanopyOrFoliage(level.getBlockState(scan))
                     || level.getBlockState(scan).is(ModBlocks.MANA_CRYSTAL_BLOCK.get())
                     || level.getBlockState(scan).is(ModBlocks.ELDERWOODS_PORTAL_BLOCK.get()))) {
                 scan.move(Direction.DOWN);
             }
-            int safeY = Math.max(level.getSeaLevel() + 1, scan.getY() + 1);
+            int safeY = Math.max(minFloorY, scan.getY() + 1);
             safeY = Math.min(level.getMaxBuildHeight() - 7, safeY);
             targetPos = new BlockPos(fallbackX, safeY, fallbackZ);
         }
@@ -333,6 +342,8 @@ public class ElderwoodsPortalForcer {
      * logs, giant mushroom caps, shroomlights, or foliage to locate true non-aquatic terrain.
      */
     private OptionalInt findSolidGroundY(int x, int z, int seaLevel) {
+        // Force-load chunk before querying heightmaps; otherwise Level.getHeight returns minBuildHeight on unloaded chunks!
+        level.getChunk(x >> 4, z >> 4);
         int topSurfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, x, z);
         int startY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
         int scanStart = Math.min(level.getMaxBuildHeight() - 7, Math.max(topSurfaceY, startY));

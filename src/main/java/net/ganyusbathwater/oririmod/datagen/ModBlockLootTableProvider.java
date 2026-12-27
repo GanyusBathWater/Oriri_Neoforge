@@ -17,6 +17,25 @@ public class ModBlockLootTableProvider extends BlockLootSubProvider {
 
         dropSelf(ModBlocks.BLOOD_SLUDGE.get());
         dropSelf(ModBlocks.PUS_SLUDGE.get());
+        dropSelf(ModBlocks.FLESH_STONE.get());
+        dropSelf(ModBlocks.NECROTIC_FLESH_STONE.get());
+        dropSelf(ModBlocks.SEPSIS_INGOT_BLOCK.get());
+        dropSelf(ModBlocks.PURULENT_MEMBRANE.get());
+        add(ModBlocks.SEPSIS_ORE_BLOCK.get(), block -> createOreDrop(block, net.ganyusbathwater.oririmod.item.ModItems.SEPSIS_ORE.get()));
+        add(ModBlocks.PUS_VEINS.get(), block -> createMultifaceBlockDrops(block, HAS_SHEARS));
+        add(ModBlocks.PUS_SAC_BUSH.get(), block -> net.minecraft.world.level.storage.loot.LootTable.lootTable()
+                .withPool(net.minecraft.world.level.storage.loot.LootPool.lootPool()
+                        .setRolls(net.minecraft.world.level.storage.loot.providers.number.ConstantValue.exactly(1.0F))
+                        .add(net.minecraft.world.level.storage.loot.entries.LootItem.lootTableItem(ModBlocks.PUS_SAC_BUSH.get())))
+                .withPool(net.minecraft.world.level.storage.loot.LootPool.lootPool()
+                        .when(net.minecraft.world.level.storage.loot.predicates.LootItemBlockStatePropertyCondition
+                                .hasBlockStateProperties(block)
+                                .setProperties(net.minecraft.advancements.critereon.StatePropertiesPredicate.Builder.properties()
+                                        .hasProperty(net.ganyusbathwater.oririmod.block.custom.PusSacBushBlock.AGE,
+                                                net.ganyusbathwater.oririmod.block.custom.PusSacBushBlock.MAX_AGE)))
+                        .add(net.minecraft.world.level.storage.loot.entries.LootItem.lootTableItem(net.ganyusbathwater.oririmod.item.ModItems.PUS_SAC.get())
+                                .apply(net.minecraft.world.level.storage.loot.functions.SetItemCountFunction
+                                        .setCount(net.minecraft.world.level.storage.loot.providers.number.UniformGenerator.between(1.0F, 2.0F))))));
         dropSelf(ModBlocks.STAR_SKY_BLOCK.get());
         add(ModBlocks.ELDERBUSH_BLOCK.get(), block -> createSilkTouchOrShearsDispatchTable(
                 block,
