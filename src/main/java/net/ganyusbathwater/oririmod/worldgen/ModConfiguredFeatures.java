@@ -75,6 +75,8 @@ public class ModConfiguredFeatures {
                         "scarlet_tooth_leaves_patch");
         public static final ResourceKey<ConfiguredFeature<?, ?>> STAR_HERB_PATCH_KEY = registerKey(
                         "star_herb_patch");
+        public static final ResourceKey<ConfiguredFeature<?, ?>> SCARLET_PASSION_FLOWER_KEY = registerKey(
+                        "scarlet_passion_flower");
         public static final ResourceKey<ConfiguredFeature<?, ?>> SCARLET_LILY_PATCH_KEY = registerKey(
                         "scarlet_lily_patch");
 
@@ -293,6 +295,9 @@ public class ModConfiguredFeatures {
                                                 PlacementUtils.onlyWhenEmpty(Feature.SIMPLE_BLOCK,
                                                                 new SimpleBlockConfiguration(BlockStateProvider
                                                                                 .simple(ModBlocks.STAR_HERB.get())))));
+
+                register(context, SCARLET_PASSION_FLOWER_KEY, ModFeatures.SCARLET_PASSION_FLOWER.get(),
+                                NoneFeatureConfiguration.INSTANCE);
 
                 register(context, FALLEN_LOGS_KEY, ModFeatures.FALLEN_LOGS.get(),
                                 new BlockStateConfiguration(ModBlocks.ELDER_LOG_BLOCK.get().defaultBlockState()));

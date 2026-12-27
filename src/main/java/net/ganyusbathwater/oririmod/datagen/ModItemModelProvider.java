@@ -74,7 +74,9 @@ public class ModItemModelProvider extends ItemModelProvider {
                 simpleBlockItem(ModBlocks.ELDER_PLANKS.get());
                 simpleBlockItem(ModBlocks.ELDER_LEAVES.get());
                 saplingItem(ModBlocks.ELDER_SAPLING);
-                saplingItem(ModBlocks.STAR_HERB);
+                withExistingParent(ModBlocks.STAR_HERB.getId().getPath(), mcLoc("item/generated"))
+                                .texture("layer0", modLoc("block/star_herb"))
+                                .texture("layer1", modLoc("block/star_herb_emissive"));
                 simpleBlockItem(ModBlocks.ELDER_STEM_BLOCK.get());
                 simpleBlockItem(ModBlocks.STRIPPED_ELDER_STEM_BLOCK.get());
                 simpleBlockItem(ModBlocks.MANA_CRYSTAL_BLOCK.get());
@@ -206,8 +208,9 @@ public class ModItemModelProvider extends ItemModelProvider {
                 simpleBlockItem(ModBlocks.CRACKED_SOL_SANDSTONE_BRICKS.get());
                 simpleBlockItem(ModBlocks.CHISELED_SOL_SANDSTONE_BRICKS.get());
 
-                // Blood Sludge
+                // Blood Sludge & Pus Sludge
                 simpleBlockItem(ModBlocks.BLOOD_SLUDGE.get());
+                simpleBlockItem(ModBlocks.PUS_SLUDGE.get());
 
                 // Glass & Panes
                 simpleBlockItem(ModBlocks.SOL_GLASS.get());
@@ -397,6 +400,7 @@ public class ModItemModelProvider extends ItemModelProvider {
                 withExistingParent(ModBlocks.UPGRADED_ABYSS_CROWN_SAPLING.getId().getPath(), ResourceLocation.parse("item/generated")).texture("layer0", modLoc("block/abyss_crown_sapling"));
                 withExistingParent(ModBlocks.UPGRADED_EPOCH_SAPLING.getId().getPath(), ResourceLocation.parse("item/generated")).texture("layer0", modLoc("block/epoch_sapling"));
                 saplingItem(ModBlocks.SCARLET_TOOTH_LEAVES);
+                saplingItem(ModBlocks.SCARLET_PASSION_FLOWER);
                 simpleBlockItem(ModBlocks.SCARLET_LILY.get());
 
                 saplingItem(ModBlocks.HANGING_ELDER_MOSS);
@@ -405,7 +409,6 @@ public class ModItemModelProvider extends ItemModelProvider {
                                 ResourceLocation.withDefaultNamespace("item/generated"))
                                 .texture("layer0", ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID,
                                                 "block/pointed_scarlet_stone_up_tip"));
-                saplingItem(ModBlocks.STAR_HERB);
                 saplingItem(ModBlocks.SCARLET_VINE);
                 saplingItem(ModBlocks.DRAGONFRUIT_PLANT);
 
@@ -563,6 +566,7 @@ public class ModItemModelProvider extends ItemModelProvider {
                 basicItem(ModItems.PRISMARINE_BOOTS.get());
 
                 basicItem(ModFluids.BLOOD_WATER_BUCKET.get());
+                basicItem(ModFluids.SCARLET_PUS_BUCKET.get());
                 basicItem(ModItems.SOL_QUICKSAND_BUCKET.get());
 
                 // -------------Arkana-------------

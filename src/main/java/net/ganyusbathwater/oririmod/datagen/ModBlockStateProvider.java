@@ -127,6 +127,10 @@ public class ModBlockStateProvider extends BlockStateProvider {
 
                 saplingBlock(ModBlocks.ELDER_SAPLING);
                 saplingBlock(ModBlocks.STAR_HERB);
+                saplingBlock(ModBlocks.SCARLET_PASSION_FLOWER);
+                simpleBlock(ModBlocks.POTTED_SCARLET_PASSION_FLOWER.get(),
+                                models().withExistingParent("potted_scarlet_passion_flower", mcLoc("block/flower_pot_cross"))
+                                                .texture("plant", modLoc("block/scarlet_passion_flower")).renderType("cutout"));
 
                 // Scarlet Blocks
                 blockWithItem(ModBlocks.SCARLET_LEAVES, 3); // Cutout Mipped
@@ -218,6 +222,10 @@ public class ModBlockStateProvider extends BlockStateProvider {
                 simpleBlock(ModFluids.BLOOD_WATER_BLOCK.get(),
                                 models().getBuilder("blood_water_block").texture("particle",
                                                 modLoc("block/blood_water_still")));
+
+                simpleBlock(ModFluids.SCARLET_PUS_BLOCK.get(),
+                                models().getBuilder("scarlet_pus_block").texture("particle",
+                                                modLoc("block/scarlet_pus_still")));
 
                 // Saplings
                 simpleBlockWithItem(ModBlocks.SCARLET_SAPLING.get(),
@@ -538,8 +546,9 @@ public class ModBlockStateProvider extends BlockStateProvider {
                                                 modLoc("block/equinox_table_bottom"),
                                                 modLoc("block/equinox_table_top")));
 
-                // ===== BLOOD SLUDGE =====
+                // ===== BLOOD SLUDGE & PUS SLUDGE =====
                 slimeBlock(ModBlocks.BLOOD_SLUDGE);
+                slimeBlock(ModBlocks.PUS_SLUDGE);
 
                 // ===== GLASS & PANES =====
                 blockWithItem(ModBlocks.SOL_GLASS, 2); // Cutout

@@ -3,19 +3,34 @@ package net.ganyusbathwater.oririmod.scarlet;
 import net.ganyusbathwater.oririmod.OririMod;
 import net.ganyusbathwater.oririmod.effect.ModEffects;
 import net.ganyusbathwater.oririmod.effect.ScarletSicknessEffect;
+import net.ganyusbathwater.oririmod.fluid.ModFluids;
 import net.ganyusbathwater.oririmod.item.ModItems;
 import net.ganyusbathwater.oririmod.item.custom.ScarletVialItem;
 import net.ganyusbathwater.oririmod.util.ModTags;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.stats.Stats;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.MobSpawnType;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUtils;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.gameevent.GameEvent;
+import net.minecraft.world.level.material.FluidState;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.event.entity.EntityJoinLevelEvent;
@@ -132,6 +147,58 @@ public final class ScarletInfectionEvents {
                 event.setCancellationResult(result);
             }
         }
+    }
+
+    /**
+     * Intercepts right-clicking Scarlet Pus with an empty Glass Bottle BEFORE vanilla BottleItem turns it into water.
+     * Consumes the Scarlet Pus source block and 1 Glass Bottle, giving the player a Scarlet Vial.
+     */
+    @SubscribeEvent
+    public static void onRightClickItem(PlayerInteractEvent.RightClickItem event) {
+        ItemStack stack = event.getItemStack();
+        if (!stack.is(Items.GLASS_BOTTLE)) {
+            return;
+        }
+
+        Player player = event.getEntity();
+        Level level = event.getLevel();
+        Vec3 eyePos = player.getEyePosition();
+        Vec3 endPos = eyePos.add(player.getViewVector(1.0F).scale(player.blockInteractionRange()));
+        BlockHitResult hit = level.clip(new ClipContext(
+                eyePos, endPos, ClipContext.Block.OUTLINE, ClipContext.Fluid.SOURCE_ONLY, player
+        ));
+
+        if (hit.getType() != HitResult.Type.BLOCK) {
+            return;
+        }
+
+        BlockPos pos = hit.getBlockPos();
+        if (!level.mayInteract(player, pos)) {
+            return;
+        }
+
+        FluidState fluidState = level.getFluidState(pos);
+        if (fluidState.getType() != ModFluids.SCARLET_PUS_SOURCE.get()) {
+            return;
+        }
+
+        if (!level.isClientSide) {
+            // Consume the Scarlet Pus source block
+            level.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+            level.playSound(null, pos, SoundEvents.BOTTLE_FILL, SoundSource.NEUTRAL, 1.0F, 0.85F);
+            level.gameEvent(player, GameEvent.FLUID_PICKUP, pos);
+            player.awardStat(Stats.ITEM_USED.get(Items.GLASS_BOTTLE));
+
+            ItemStack result = ItemUtils.createFilledResult(
+                    stack,
+                    player,
+                    new ItemStack(ModItems.SCARLET_VIAL.get())
+            );
+            player.setItemInHand(event.getHand(), result);
+        }
+
+        event.setCanceled(true);
+        event.setCancellationResult(InteractionResult.sidedSuccess(level.isClientSide));
     }
 
     /**

@@ -49,6 +49,8 @@ public abstract class LiquidBlockMixin {
         boolean hereAether = (here == ModFluids.AETHER_SOURCE.get() || here == ModFluids.AETHER_FLOWING.get());
         boolean hereBloodWater = (here == ModFluids.BLOOD_WATER_SOURCE.get()
                 || here == ModFluids.BLOOD_WATER_FLOWING.get());
+        boolean hereScarletPus = (here == ModFluids.SCARLET_PUS_SOURCE.get()
+                || here == ModFluids.SCARLET_PUS_FLOWING.get());
         boolean hereWater = (here == Fluids.WATER || here == Fluids.FLOWING_WATER);
         boolean hereLava = (here == Fluids.LAVA || here == Fluids.FLOWING_LAVA);
 
@@ -63,6 +65,8 @@ public abstract class LiquidBlockMixin {
             boolean otherAether = (other == ModFluids.AETHER_SOURCE.get() || other == ModFluids.AETHER_FLOWING.get());
             boolean otherBloodWater = (other == ModFluids.BLOOD_WATER_SOURCE.get()
                     || other == ModFluids.BLOOD_WATER_FLOWING.get());
+            boolean otherScarletPus = (other == ModFluids.SCARLET_PUS_SOURCE.get()
+                    || other == ModFluids.SCARLET_PUS_FLOWING.get());
             boolean otherWater = (other == Fluids.WATER || other == Fluids.FLOWING_WATER);
             boolean otherLava = (other == Fluids.LAVA || other == Fluids.FLOWING_LAVA);
 
@@ -89,15 +93,27 @@ public abstract class LiquidBlockMixin {
                 return;
             }
 
+            // When Blood Water + Scarlet Pus meet -> Blood Sludge
+            if (hereBloodWater && otherScarletPus) {
+                level.setBlock(otherPos,
+                        net.ganyusbathwater.oririmod.block.ModBlocks.BLOOD_SLUDGE.get().defaultBlockState(), 3);
+                level.levelEvent(1501, otherPos, 0);
+                return;
+            }
+            if (otherBloodWater && hereScarletPus) {
+                level.setBlock(pos,
+                        net.ganyusbathwater.oririmod.block.ModBlocks.BLOOD_SLUDGE.get().defaultBlockState(), 3);
+                level.levelEvent(1501, pos, 0);
+                return;
+            }
+
             // When Blood Water is involved
             if (hereBloodWater && otherLava) {
                 if (dir == Direction.UP) {
-                    // Lava directly above Blood Water -> Blood Water turns into Scarlet Stone
                     BlockState scarletStone = net.ganyusbathwater.oririmod.block.ModBlocks.SCARLET_STONE.get().defaultBlockState();
                     level.setBlock(pos, net.neoforged.neoforge.event.EventHooks.fireFluidPlaceBlockEvent(level, pos, otherPos, scarletStone), 3);
                     level.levelEvent(1501, pos, 0);
                 } else {
-                    // Blood Water above or beside Lava -> Lava source turns to Obsidian, flowing Lava to Cobbled Scarlet Deepslate
                     BlockState result = fsOther.isSource()
                             ? Blocks.OBSIDIAN.defaultBlockState()
                             : net.ganyusbathwater.oririmod.block.ModBlocks.COBBLED_SCARLET_DEEPSLATE.get().defaultBlockState();
@@ -108,12 +124,10 @@ public abstract class LiquidBlockMixin {
             }
             if (otherBloodWater && hereLava) {
                 if (dir == Direction.DOWN) {
-                    // Blood Water directly below Lava -> Blood Water turns into Scarlet Stone
                     BlockState scarletStone = net.ganyusbathwater.oririmod.block.ModBlocks.SCARLET_STONE.get().defaultBlockState();
                     level.setBlock(otherPos, net.neoforged.neoforge.event.EventHooks.fireFluidPlaceBlockEvent(level, otherPos, pos, scarletStone), 3);
                     level.levelEvent(1501, otherPos, 0);
                 } else {
-                    // Blood Water above or beside Lava -> Lava source turns to Obsidian, flowing Lava to Cobbled Scarlet Deepslate
                     BlockState result = fsHere.isSource()
                             ? Blocks.OBSIDIAN.defaultBlockState()
                             : net.ganyusbathwater.oririmod.block.ModBlocks.COBBLED_SCARLET_DEEPSLATE.get().defaultBlockState();
@@ -145,14 +159,68 @@ public abstract class LiquidBlockMixin {
                 return;
             }
 
+            // When Scarlet Pus is involved
+            if (hereScarletPus && otherLava) {
+                if (dir == Direction.UP) {
+                    BlockState scarletStone = net.ganyusbathwater.oririmod.block.ModBlocks.SCARLET_STONE.get().defaultBlockState();
+                    level.setBlock(pos, net.neoforged.neoforge.event.EventHooks.fireFluidPlaceBlockEvent(level, pos, otherPos, scarletStone), 3);
+                    level.levelEvent(1501, pos, 0);
+                } else {
+                    BlockState result = fsOther.isSource()
+                            ? Blocks.OBSIDIAN.defaultBlockState()
+                            : net.ganyusbathwater.oririmod.block.ModBlocks.COBBLED_SCARLET_DEEPSLATE.get().defaultBlockState();
+                    level.setBlock(otherPos, net.neoforged.neoforge.event.EventHooks.fireFluidPlaceBlockEvent(level, otherPos, pos, result), 3);
+                    level.levelEvent(1501, otherPos, 0);
+                }
+                return;
+            }
+            if (otherScarletPus && hereLava) {
+                if (dir == Direction.DOWN) {
+                    BlockState scarletStone = net.ganyusbathwater.oririmod.block.ModBlocks.SCARLET_STONE.get().defaultBlockState();
+                    level.setBlock(otherPos, net.neoforged.neoforge.event.EventHooks.fireFluidPlaceBlockEvent(level, otherPos, pos, scarletStone), 3);
+                    level.levelEvent(1501, otherPos, 0);
+                } else {
+                    BlockState result = fsHere.isSource()
+                            ? Blocks.OBSIDIAN.defaultBlockState()
+                            : net.ganyusbathwater.oririmod.block.ModBlocks.COBBLED_SCARLET_DEEPSLATE.get().defaultBlockState();
+                    level.setBlock(pos, net.neoforged.neoforge.event.EventHooks.fireFluidPlaceBlockEvent(level, pos, otherPos, result), 3);
+                    level.levelEvent(1501, pos, 0);
+                }
+                return;
+            }
+            if (hereScarletPus && otherWater) {
+                level.setBlock(otherPos,
+                        net.ganyusbathwater.oririmod.block.ModBlocks.PUS_SLUDGE.get().defaultBlockState(), 3);
+                level.levelEvent(1501, otherPos, 0);
+                return;
+            }
+            if (otherScarletPus && hereWater) {
+                level.setBlock(pos,
+                        net.ganyusbathwater.oririmod.block.ModBlocks.PUS_SLUDGE.get().defaultBlockState(), 3);
+                level.levelEvent(1501, pos, 0);
+                return;
+            }
+            if (hereScarletPus && otherAether) {
+                level.setBlock(otherPos, Blocks.BLACKSTONE.defaultBlockState(), 3);
+                level.levelEvent(1501, otherPos, 0);
+                return;
+            }
+            if (otherScarletPus && hereAether) {
+                level.setBlock(pos, Blocks.BLACKSTONE.defaultBlockState(), 3);
+                level.levelEvent(1501, pos, 0);
+                return;
+            }
+
             // ------ FAILSAFE RULES FOR UNKNOWN FLUIDS ------
-            // Check if "here" is Aether or Blood water and "other" is unknown
-            if (hereAether && !(otherWater || otherLava || otherBloodWater || otherAether)) {
+            boolean otherKnown = otherWater || otherLava || otherBloodWater || otherAether || otherScarletPus;
+            boolean hereKnown = hereWater || hereLava || hereBloodWater || hereAether || hereScarletPus;
+
+            if (hereAether && !otherKnown) {
                 level.setBlock(otherPos, Blocks.COBBLESTONE.defaultBlockState(), 3);
                 level.levelEvent(1501, otherPos, 0);
                 return;
             }
-            if (hereBloodWater && !(otherWater || otherLava || otherAether || otherBloodWater)) {
+            if (hereBloodWater && !otherKnown) {
                 FluidType type = other.getFluidType();
                 if (other.is(net.minecraft.tags.FluidTags.WATER) || type.getTemperature() <= 500) {
                     level.setBlock(otherPos,
@@ -165,18 +233,43 @@ public abstract class LiquidBlockMixin {
                     return;
                 }
             }
+            if (hereScarletPus && !otherKnown) {
+                FluidType type = other.getFluidType();
+                if (other.is(net.minecraft.tags.FluidTags.WATER) || type.getTemperature() <= 500) {
+                    level.setBlock(otherPos,
+                            net.ganyusbathwater.oririmod.block.ModBlocks.PUS_SLUDGE.get().defaultBlockState(), 3);
+                    level.levelEvent(1501, otherPos, 0);
+                    return;
+                } else if (other.is(net.minecraft.tags.FluidTags.LAVA) || type.getTemperature() > 500) {
+                    level.setBlock(otherPos, Blocks.COBBLESTONE.defaultBlockState(), 3);
+                    level.levelEvent(1501, otherPos, 0);
+                    return;
+                }
+            }
 
-            // Symmetrical: Check if "other" is Aether or Blood water and "here" is unknown
-            if (otherAether && !(hereWater || hereLava || hereBloodWater || hereAether)) {
+            if (otherAether && !hereKnown) {
                 level.setBlock(pos, Blocks.COBBLESTONE.defaultBlockState(), 3);
                 level.levelEvent(1501, pos, 0);
                 return;
             }
-            if (otherBloodWater && !(hereWater || hereLava || hereAether || hereBloodWater)) {
+            if (otherBloodWater && !hereKnown) {
                 FluidType type = here.getFluidType();
                 if (here.is(net.minecraft.tags.FluidTags.WATER) || type.getTemperature() <= 500) {
                     level.setBlock(pos,
                             net.ganyusbathwater.oririmod.block.ModBlocks.BLOOD_SLUDGE.get().defaultBlockState(), 3);
+                    level.levelEvent(1501, pos, 0);
+                    return;
+                } else if (here.is(net.minecraft.tags.FluidTags.LAVA) || type.getTemperature() > 500) {
+                    level.setBlock(pos, Blocks.COBBLESTONE.defaultBlockState(), 3);
+                    level.levelEvent(1501, pos, 0);
+                    return;
+                }
+            }
+            if (otherScarletPus && !hereKnown) {
+                FluidType type = here.getFluidType();
+                if (here.is(net.minecraft.tags.FluidTags.WATER) || type.getTemperature() <= 500) {
+                    level.setBlock(pos,
+                            net.ganyusbathwater.oririmod.block.ModBlocks.PUS_SLUDGE.get().defaultBlockState(), 3);
                     level.levelEvent(1501, pos, 0);
                     return;
                 } else if (here.is(net.minecraft.tags.FluidTags.LAVA) || type.getTemperature() > 500) {

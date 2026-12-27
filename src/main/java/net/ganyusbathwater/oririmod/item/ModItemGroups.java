@@ -51,8 +51,10 @@ public class ModItemGroups {
                         output.accept(ModItems.MAGIC_UPGRADE_TEMPLATE);
                         output.accept(ModFluids.AETHER_BUCKET.get());
                         output.accept(ModFluids.BLOOD_WATER_BUCKET.get());
+                        output.accept(ModFluids.SCARLET_PUS_BUCKET.get());
                         output.accept(ModItems.SOL_QUICKSAND_BUCKET);
                         output.accept(ModBlocks.BLOOD_SLUDGE.get());
+                        output.accept(ModBlocks.PUS_SLUDGE.get());
 
                         // -------------Blocks------------
                         output.accept(ModBlocks.MANA_CRYSTAL_BLOCK);
@@ -398,6 +400,7 @@ public class ModItemGroups {
                         output.accept(ModBlocks.UPGRADED_WARPED_FUNGUS);
 
                         output.accept(ModBlocks.STAR_HERB);
+                        output.accept(ModBlocks.SCARLET_PASSION_FLOWER);
 
                         // -------------Foods-------------
                         output.accept(ModItems.ELDERBERRY);

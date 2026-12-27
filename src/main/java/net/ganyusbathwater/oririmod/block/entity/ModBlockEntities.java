@@ -94,6 +94,12 @@ public class ModBlockEntities {
             () -> BlockEntityType.Builder.of(StarSkyBlockEntity::new,
                     ModBlocks.STAR_SKY_BLOCK.get()).build(null));
 
+    public static final Supplier<BlockEntityType<StarHerbBlockEntity>> STAR_HERB_BE = BLOCK_ENTITIES.register(
+            "star_herb",
+            () -> BlockEntityType.Builder.of(StarHerbBlockEntity::new,
+                    ModBlocks.STAR_HERB.get(),
+                    ModBlocks.POTTED_STAR_HERB.get()).build(null));
+
     public static void register(IEventBus eventBus) {
         BLOCK_ENTITIES.register(eventBus);
     }

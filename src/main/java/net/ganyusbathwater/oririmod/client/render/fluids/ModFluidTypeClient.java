@@ -61,5 +61,27 @@ public final class ModFluidTypeClient {
                 return 0xFF3E0505; // Deep red color tint
             }
         }, ModFluidTypes.BLOOD_WATER_TYPE.get());
+
+        event.registerFluidType(new IClientFluidTypeExtensions() {
+            @Override
+            public ResourceLocation getStillTexture() {
+                return ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "block/scarlet_pus_still");
+            }
+
+            @Override
+            public ResourceLocation getFlowingTexture() {
+                return ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "block/scarlet_pus_flow");
+            }
+
+            @Override
+            public ResourceLocation getOverlayTexture() {
+                return ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "block/scarlet_pus_flow");
+            }
+
+            @Override
+            public int getTintColor() {
+                return 0xFFFFFFFF; // Preserve exact texture colors
+            }
+        }, ModFluidTypes.SCARLET_PUS_TYPE.get());
     }
 }

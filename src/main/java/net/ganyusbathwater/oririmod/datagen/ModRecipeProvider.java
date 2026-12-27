@@ -753,11 +753,16 @@ public class ModRecipeProvider extends RecipeProvider implements IConditionBuild
                                 .unlockedBy("has_tilted_broken_sword_block", has(ModBlocks.TILTED_BROKEN_SWORD_BLOCK))
                                 .save(recipeOutput, "oririmod:broken_sword_block_from_tilted");
 
-                // --- Blood Sludge Conversions ---
+                // --- Blood Sludge & Pus Sludge Conversions ---
                 ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, Items.SLIME_BALL, 4)
                                 .requires(ModBlocks.BLOOD_SLUDGE.get())
                                 .unlockedBy("has_blood_sludge", has(ModBlocks.BLOOD_SLUDGE.get()))
                                 .save(recipeOutput, "oririmod:slime_balls_from_blood_sludge");
+
+                ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, Items.SLIME_BALL, 4)
+                                .requires(ModBlocks.PUS_SLUDGE.get())
+                                .unlockedBy("has_pus_sludge", has(ModBlocks.PUS_SLUDGE.get()))
+                                .save(recipeOutput, "oririmod:slime_balls_from_pus_sludge");
 
                 /*
                  * ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.BISMUTH.get(),

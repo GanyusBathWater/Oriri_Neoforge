@@ -16,6 +16,7 @@ public class ModBlockLootTableProvider extends BlockLootSubProvider {
     protected void generate() {
 
         dropSelf(ModBlocks.BLOOD_SLUDGE.get());
+        dropSelf(ModBlocks.PUS_SLUDGE.get());
         dropSelf(ModBlocks.STAR_SKY_BLOCK.get());
         add(ModBlocks.ELDERBUSH_BLOCK.get(), block -> createSilkTouchOrShearsDispatchTable(
                 block,
@@ -136,6 +137,7 @@ public class ModBlockLootTableProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.SCARLET_MOSS.get());
         add(ModBlocks.SCARLET_VINE.get(), block -> createShearsOnlyDrop(block));
         dropSelf(ModBlocks.STAR_HERB.get());
+        dropSelf(ModBlocks.SCARLET_PASSION_FLOWER.get());
         dropSelf(ModBlocks.SCARLET_STEM.get());
         dropSelf(ModBlocks.STRIPPED_SCARLET_STEM.get());
         dropSelf(ModBlocks.SCARLET_TOOTH_LEAVES.get());
@@ -211,6 +213,7 @@ public class ModBlockLootTableProvider extends BlockLootSubProvider {
         dropPottedContents(ModBlocks.POTTED_UPGRADED_SCARLET_SAPLING.get());
         dropPottedContents(ModBlocks.POTTED_STAR_HERB.get());
         dropPottedContents(ModBlocks.POTTED_SCARLET_TOOTH_LEAVES.get());
+        dropPottedContents(ModBlocks.POTTED_SCARLET_PASSION_FLOWER.get());
         dropPottedContents(ModBlocks.POTTED_UPGRADED_OAK_SAPLING.get());
         dropPottedContents(ModBlocks.POTTED_UPGRADED_SPRUCE_SAPLING.get());
         dropPottedContents(ModBlocks.POTTED_UPGRADED_BIRCH_SAPLING.get());

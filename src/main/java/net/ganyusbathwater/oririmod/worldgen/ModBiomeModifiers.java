@@ -277,6 +277,8 @@ public class ModBiomeModifiers {
                                                                 placedFeatures.getOrThrow(
                                                                                 ModPlacedFeatures.SCARLET_LILY_PATCH_PLACED_KEY),
                                                                 placedFeatures.getOrThrow(
+                                                                                ModPlacedFeatures.SCARLET_PASSION_FLOWER_PLACED_KEY),
+                                                                placedFeatures.getOrThrow(
                                                                                 ModPlacedFeatures.BLOOD_CAP_PLACED_KEY)),
                                                 GenerationStep.Decoration.VEGETAL_DECORATION));
 

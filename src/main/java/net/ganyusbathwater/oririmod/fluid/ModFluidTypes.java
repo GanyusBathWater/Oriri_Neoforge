@@ -45,6 +45,21 @@ public final class ModFluidTypes {
                                         .canHydrate(false)
                                         .pathType(null)));
 
+        public static final DeferredHolder<FluidType, FluidType> SCARLET_PUS_TYPE = FLUID_TYPES.register("scarlet_pus",
+                        () -> new FluidType(FluidType.Properties.create()
+                                        .lightLevel(6)
+                                        .viscosity(1000)
+                                        .density(1000)
+                                        .canExtinguish(true)
+                                        .supportsBoating(true)
+                                        .canDrown(true)
+                                        .canSwim(true)
+                                        .motionScale(0.014D)
+                                        .canHydrate(false)
+                                        .pathType(null)
+                                        .sound(SoundActions.BUCKET_FILL, SoundEvents.BUCKET_FILL)
+                                        .sound(SoundActions.BUCKET_EMPTY, SoundEvents.BUCKET_EMPTY)));
+
         public static void register(IEventBus bus) {
                 FLUID_TYPES.register(bus);
         }

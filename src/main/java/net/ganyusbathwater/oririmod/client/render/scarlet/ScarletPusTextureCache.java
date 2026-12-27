@@ -10,6 +10,7 @@ import org.jetbrains.annotations.Nullable;
 
 import java.io.InputStream;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -17,8 +18,9 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Lazily reads each mob's active base texture NativeImage to:
- * 1) Build an exact per-pixel AlphaMask (for UV-alpha verification of 3D pus blobs).
+ * Lazily reads each mob's active texture NativeImage(s) to:
+ * 1) Build an exact per-pixel AlphaMask (supporting composite multi-layer textures like Lamia scales/hair,
+ *    Mermaid fins/hair, Silent Nereid scales, Fairy hair/wings, Rex Aranea clothes/hair).
  * 2) Synthesize and cache a DynamicTexture containing yellow pus staining strictly over opaque texels
  *    (zero alpha-leak onto transparent regions such as Warden tendrils or Bee wings).
  * Cleared cleanly on client resource pack reloads (F3+T).
@@ -30,7 +32,7 @@ public final class ScarletPusTextureCache {
 
     private static final int ALPHA_THRESHOLD = 128;
 
-    private static final Map<ResourceLocation, Entry> CACHE = new ConcurrentHashMap<>();
+    private static final Map<List<ResourceLocation>, Entry> CACHE = new ConcurrentHashMap<>();
     private static final AtomicInteger DYNAMIC_ID = new AtomicInteger(0);
 
     @Nullable
@@ -58,7 +60,15 @@ public final class ScarletPusTextureCache {
     }
 
     public static Entry getOrCreate(ResourceLocation baseTexture) {
-        return CACHE.computeIfAbsent(baseTexture, ScarletPusTextureCache::buildEntry);
+        return getOrCreateComposite(Collections.singletonList(baseTexture));
+    }
+
+    public static Entry getOrCreateComposite(List<ResourceLocation> textures) {
+        if (textures == null || textures.isEmpty()) {
+            return new Entry(null, null, null);
+        }
+        List<ResourceLocation> key = List.copyOf(textures);
+        return CACHE.computeIfAbsent(key, ScarletPusTextureCache::buildCompositeEntry);
     }
 
     public static void clear() {
@@ -78,6 +88,7 @@ public final class ScarletPusTextureCache {
             }
         }
         ScarletPusBlobGeometry.clearCache();
+        ScarletGeoTextureResolver.clearCache();
     }
 
     private static void ensurePusPaletteLoaded() {
@@ -106,7 +117,6 @@ public final class ScarletPusTextureCache {
             OririMod.LOGGER.warn("[ScarletInfection] Failed to load pus palette texture {}, using fallback colors.", PUS_BLOB_TEXTURE, e);
         }
 
-        // Fallback ABGR warm yellow pus palette if texture could not be read
         pusPaletteWidth = 4;
         pusPaletteHeight = 4;
         pusPaletteAbgr = new int[] {
@@ -117,69 +127,90 @@ public final class ScarletPusTextureCache {
         };
     }
 
-    private static Entry buildEntry(ResourceLocation baseTexture) {
+    private static Entry buildCompositeEntry(List<ResourceLocation> textures) {
         ensurePusPaletteLoaded();
         Minecraft mc = Minecraft.getInstance();
         if (mc == null || mc.getResourceManager() == null) {
             return new Entry(null, null, null);
         }
 
+        List<NativeImage> loaded = new ArrayList<>(textures.size());
         try {
-            Optional<Resource> resourceOpt = mc.getResourceManager().getResource(baseTexture);
-            if (resourceOpt.isEmpty()) {
+            int maxW = 0;
+            int maxH = 0;
+            for (ResourceLocation loc : textures) {
+                if (loc == null) continue;
+                Optional<Resource> resOpt = mc.getResourceManager().getResource(loc);
+                if (resOpt.isEmpty()) continue;
+                try (InputStream stream = resOpt.get().open()) {
+                    NativeImage img = NativeImage.read(stream);
+                    loaded.add(img);
+                    if (img.getWidth() > maxW) maxW = img.getWidth();
+                    if (img.getHeight() > maxH) maxH = img.getHeight();
+                } catch (Exception ignored) {
+                }
+            }
+
+            if (loaded.isEmpty() || maxW <= 0 || maxH <= 0) {
                 return new Entry(null, null, null);
             }
 
-            try (InputStream stream = resourceOpt.get().open(); NativeImage src = NativeImage.read(stream)) {
-                int w = src.getWidth();
-                int h = src.getHeight();
-                boolean[] opaque = new boolean[w * h];
+            boolean[] opaque = new boolean[maxW * maxH];
+            NativeImage maskImg = new NativeImage(NativeImage.Format.RGBA, maxW, maxH, true);
+            int seed = textures.get(0).toString().hashCode();
 
-                NativeImage maskImg = new NativeImage(NativeImage.Format.RGBA, w, h, true);
-                int seed = baseTexture.toString().hashCode();
-
-                for (int y = 0; y < h; y++) {
-                    for (int x = 0; x < w; x++) {
-                        int abgr = src.getPixelRGBA(x, y);
-                        int alpha = (abgr >>> 24) & 0xFF;
-                        boolean isOpaque = alpha >= ALPHA_THRESHOLD;
-                        opaque[y * w + x] = isOpaque;
-
-                        if (!isOpaque) {
-                            // STRICT INVARIANT: never dye transparent texels (e.g. Warden tendrils, Bee wings)
-                            maskImg.setPixelRGBA(x, y, 0x00000000);
-                            continue;
-                        }
-
-                        // Multi-scale smooth organic pus-patch field in texel space
-                        float coarse = valueNoise2D(x * 0.24F, y * 0.24F, seed);
-                        float fine = valueNoise2D(x * 0.62F, y * 0.62F, seed ^ 0x9E3779B9);
-                        float combined = coarse * 0.72F + fine * 0.28F;
-
-                        if (combined > 0.64F) {
-                            int palColor = samplePalette(x, y);
-                            // Slightly darken outer rim of each pus stain so it looks embedded & organic
-                            float edgeFactor = combined < 0.71F ? 0.78F : 0.94F;
-                            int stained = tintAndSetAlpha(palColor, edgeFactor, 255);
-                            maskImg.setPixelRGBA(x, y, stained);
-                        } else {
-                            maskImg.setPixelRGBA(x, y, 0x00000000);
+            for (int y = 0; y < maxH; y++) {
+                for (int x = 0; x < maxW; x++) {
+                    boolean isOpaque = false;
+                    for (int i = 0, len = loaded.size(); i < len; i++) {
+                        NativeImage src = loaded.get(i);
+                        int sx = (src.getWidth() == maxW) ? x : (x * src.getWidth()) / maxW;
+                        int sy = (src.getHeight() == maxH) ? y : (y * src.getHeight()) / maxH;
+                        int alpha = (src.getPixelRGBA(sx, sy) >>> 24) & 0xFF;
+                        if (alpha >= ALPHA_THRESHOLD) {
+                            isOpaque = true;
+                            break;
                         }
                     }
+
+                    opaque[y * maxW + x] = isOpaque;
+                    if (!isOpaque) {
+                        // STRICT INVARIANT: never dye transparent texels (e.g. Warden tendrils, Bee wings)
+                        maskImg.setPixelRGBA(x, y, 0x00000000);
+                        continue;
+                    }
+
+                    // Multi-scale smooth organic pus-patch field in texel space
+                    float coarse = valueNoise2D(x * 0.24F, y * 0.24F, seed);
+                    float fine = valueNoise2D(x * 0.62F, y * 0.62F, seed ^ 0x9E3779B9);
+                    float combined = coarse * 0.72F + fine * 0.28F;
+
+                    if (combined > 0.64F) {
+                        int palColor = samplePalette(x, y);
+                        float edgeFactor = combined < 0.71F ? 0.78F : 0.94F;
+                        int stained = tintAndSetAlpha(palColor, edgeFactor, 255);
+                        maskImg.setPixelRGBA(x, y, stained);
+                    } else {
+                        maskImg.setPixelRGBA(x, y, 0x00000000);
+                    }
                 }
-
-                DynamicTexture dynTex = new DynamicTexture(maskImg);
-                ResourceLocation maskId = ResourceLocation.fromNamespaceAndPath(
-                        OririMod.MOD_ID,
-                        "scarlet_pus_mask/" + DYNAMIC_ID.incrementAndGet()
-                );
-                mc.getTextureManager().register(maskId, dynTex);
-
-                return new Entry(maskId, dynTex, new AlphaMask(w, h, opaque));
             }
+
+            DynamicTexture dynTex = new DynamicTexture(maskImg);
+            ResourceLocation maskId = ResourceLocation.fromNamespaceAndPath(
+                    OririMod.MOD_ID,
+                    "scarlet_pus_mask/" + DYNAMIC_ID.incrementAndGet()
+            );
+            mc.getTextureManager().register(maskId, dynTex);
+
+            return new Entry(maskId, dynTex, new AlphaMask(maxW, maxH, opaque));
         } catch (Exception e) {
-            OririMod.LOGGER.debug("[ScarletInfection] Could not synthesize pus mask for {}: {}", baseTexture, e.getMessage());
+            OririMod.LOGGER.debug("[ScarletInfection] Could not synthesize composite pus mask for {}: {}", textures, e.getMessage());
             return new Entry(null, null, null);
+        } finally {
+            for (NativeImage img : loaded) {
+                img.close();
+            }
         }
     }
 

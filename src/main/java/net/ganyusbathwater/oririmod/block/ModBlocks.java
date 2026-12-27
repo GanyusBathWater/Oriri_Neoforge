@@ -35,6 +35,9 @@ public class ModBlocks {
         public static final DeferredBlock<Block> BLOOD_SLUDGE = registerBlock("blood_sludge",
                         () -> new SlimeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.SLIME_BLOCK)));
 
+        public static final DeferredBlock<Block> PUS_SLUDGE = registerBlock("pus_sludge",
+                        () -> new SlimeBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.SLIME_BLOCK)));
+
         public static final DeferredBlock<Block> ELDERBUSH_BLOCK = registerBlock("elderbush_block",
                         () -> new ElderBerryBush(BlockBehaviour.Properties.of().noOcclusion()
                                         .sound(SoundType.GRASS).isViewBlocking((s, g, p) -> false)));
@@ -313,13 +316,15 @@ public class ModBlocks {
                         () -> new VineBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.VINE)));
 
         public static final DeferredBlock<Block> STAR_HERB = registerBlock("star_herb",
-                        () -> new FlowerBlock(SuspiciousStewEffects.EMPTY,
+                        () -> new StarHerbBlock(SuspiciousStewEffects.EMPTY,
                                         BlockBehaviour.Properties.ofFullCopy(Blocks.DANDELION).lightLevel(state -> 7)));
 
         public static final DeferredBlock<Block> BLOOD_CAP_BLOCK = registerBlock("blood_cap",
                         () -> new BloodCapBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.BROWN_MUSHROOM).noCollission().instabreak()));
 
-        public static final DeferredBlock<Block> POTTED_STAR_HERB = registerPottedBlock("potted_star_herb", STAR_HERB);
+        public static final DeferredBlock<Block> POTTED_STAR_HERB = BLOCKS.register("potted_star_herb",
+                        () -> new PottedStarHerbBlock(() -> (FlowerPotBlock) Blocks.FLOWER_POT, STAR_HERB,
+                                        BlockBehaviour.Properties.ofFullCopy(Blocks.POTTED_DANDELION).noOcclusion().lightLevel(state -> 7)));
 
         // ===== NEW SCARLET BLOCKS =====
         public static final DeferredBlock<Block> SCARLET_STEM = registerBlock("scarlet_stem",
@@ -336,6 +341,13 @@ public class ModBlocks {
 
         public static final DeferredBlock<Block> POTTED_SCARLET_TOOTH_LEAVES = registerPottedBlock(
                         "potted_scarlet_tooth_leaves", SCARLET_TOOTH_LEAVES);
+
+        public static final DeferredBlock<Block> SCARLET_PASSION_FLOWER = registerBlock("scarlet_passion_flower",
+                        () -> new FlowerBlock(SuspiciousStewEffects.EMPTY,
+                                        BlockBehaviour.Properties.ofFullCopy(Blocks.DANDELION)));
+
+        public static final DeferredBlock<Block> POTTED_SCARLET_PASSION_FLOWER = registerPottedBlock(
+                        "potted_scarlet_passion_flower", SCARLET_PASSION_FLOWER);
 
         public static final DeferredBlock<Block> SCARLET_LILY = registerBlock("scarlet_lily",
                         () -> new ScarletLilyBlock(BlockBehaviour.Properties.ofFullCopy(Blocks.LILY_PAD)));
@@ -1264,6 +1276,7 @@ public class ModBlocks {
                 pot.addPlant(UPGRADED_SCARLET_SAPLING.getId(), POTTED_UPGRADED_SCARLET_SAPLING);
                 pot.addPlant(STAR_HERB.getId(), POTTED_STAR_HERB);
                 pot.addPlant(SCARLET_TOOTH_LEAVES.getId(), POTTED_SCARLET_TOOTH_LEAVES);
+                pot.addPlant(SCARLET_PASSION_FLOWER.getId(), POTTED_SCARLET_PASSION_FLOWER);
                 pot.addPlant(UPGRADED_OAK_SAPLING.getId(), POTTED_UPGRADED_OAK_SAPLING);
                 pot.addPlant(UPGRADED_SPRUCE_SAPLING.getId(), POTTED_UPGRADED_SPRUCE_SAPLING);
                 pot.addPlant(UPGRADED_BIRCH_SAPLING.getId(), POTTED_UPGRADED_BIRCH_SAPLING);

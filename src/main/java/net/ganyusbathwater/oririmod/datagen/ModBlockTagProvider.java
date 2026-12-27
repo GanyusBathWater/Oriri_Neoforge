@@ -526,6 +526,7 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.SOL_SAND.get())
                                 .add(ModBlocks.ABYSS_SAND.get())
                                 .add(ModBlocks.BLOOD_SLUDGE.get())
+                                .add(ModBlocks.PUS_SLUDGE.get())
                                 .add(ModBlocks.SOL_QUICKSAND.get());
 
                 tag(BlockTags.MINEABLE_WITH_HOE)
@@ -613,5 +614,11 @@ public class ModBlockTagProvider extends BlockTagsProvider {
 
                 tag(BlockTags.FALL_DAMAGE_RESETTING)
                                 .add(ModBlocks.SCARLET_VINE.get());
+
+                tag(BlockTags.SMALL_FLOWERS)
+                                .add(ModBlocks.SCARLET_PASSION_FLOWER.get());
+
+                tag(BlockTags.FLOWER_POTS)
+                                .add(ModBlocks.POTTED_SCARLET_PASSION_FLOWER.get());
         }
 }

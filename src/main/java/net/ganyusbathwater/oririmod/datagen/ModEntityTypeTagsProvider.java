@@ -88,16 +88,13 @@ public class ModEntityTypeTagsProvider extends EntityTypeTagsProvider {
                 .add(EntityType.ENDER_DRAGON)
                 .add(EntityType.WITHER)
                 .add(EntityType.ELDER_GUARDIAN)
-                .add(ModEntities.REX_ARANEA.get())
-                .add(ModEntities.NOXUS_GENERAL.get())
-                .add(ModEntities.NOXUS_PALADIN.get())
-                .add(ModEntities.DUNGEON_KEEPER.get())
                 .addOptionalTag(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES.location());
 
-        // Immune to becoming a Scarlet-infected variant (bosses/minibosses + robots/golems + non-biological armor stands)
+        // Immune to becoming a Scarlet-infected variant (bosses/minibosses + robots/golems + non-biological/NPC entities)
         this.tag(ModTags.Entities.SCARLET_VARIANT_IMMUNE)
                 .addTag(ModTags.Entities.SCARLET_BOSS_OR_MINIBOSS)
                 .addTag(ModTags.Entities.MACHINES)
+                .add(ModEntities.DUNGEON_KEEPER.get())
                 .add(EntityType.IRON_GOLEM)
                 .add(EntityType.SNOW_GOLEM)
                 .add(EntityType.ARMOR_STAND);

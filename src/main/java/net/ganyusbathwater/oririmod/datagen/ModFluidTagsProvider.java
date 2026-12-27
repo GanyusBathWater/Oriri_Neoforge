@@ -20,6 +20,8 @@ public class ModFluidTagsProvider extends FluidTagsProvider {
     protected void addTags(HolderLookup.Provider provider) {
         tag(FluidTags.WATER)
                 .add(ModFluids.BLOOD_WATER_SOURCE.get())
-                .add(ModFluids.BLOOD_WATER_FLOWING.get());
+                .add(ModFluids.BLOOD_WATER_FLOWING.get())
+                .add(ModFluids.SCARLET_PUS_SOURCE.get())
+                .add(ModFluids.SCARLET_PUS_FLOWING.get());
     }
 }

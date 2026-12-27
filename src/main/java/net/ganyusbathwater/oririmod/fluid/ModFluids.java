@@ -5,6 +5,8 @@ import net.ganyusbathwater.oririmod.block.custom.AetherLiquidBlock;
 import net.ganyusbathwater.oririmod.fluid.custom.AetherFlowingFluid;
 import net.ganyusbathwater.oririmod.fluid.custom.BloodWaterBlock;
 import net.ganyusbathwater.oririmod.fluid.custom.BloodWaterFlowingFluid;
+import net.ganyusbathwater.oririmod.fluid.custom.ScarletPusBlock;
+import net.ganyusbathwater.oririmod.fluid.custom.ScarletPusFlowingFluid;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.BucketItem;
 import net.minecraft.world.item.Item;
@@ -89,6 +91,39 @@ public final class ModFluids {
                                 .tickRate(30) // Slower tick (lava-like)
                                 .levelDecreasePerBlock(2) // Flows less distance
                                 .slopeFindDistance(2);
+        }
+
+        // ===== SCARLET PUS FLUID =====
+        public static final DeferredHolder<Fluid, BaseFlowingFluid> SCARLET_PUS_SOURCE = FLUIDS.register("scarlet_pus",
+                        () -> new ScarletPusFlowingFluid.Source(makeScarletPusProperties()));
+
+        public static final DeferredHolder<Fluid, BaseFlowingFluid> SCARLET_PUS_FLOWING = FLUIDS.register(
+                        "scarlet_pus_flowing", () -> new ScarletPusFlowingFluid.Flowing(makeScarletPusProperties()));
+
+        public static final DeferredHolder<Block, LiquidBlock> SCARLET_PUS_BLOCK = BLOCKS.register("scarlet_pus_block",
+                        () -> new ScarletPusBlock(
+                                        SCARLET_PUS_SOURCE.get(),
+                                        BlockBehaviour.Properties.ofFullCopy(Blocks.WATER)
+                                                        .lightLevel(state -> 6)
+                                                        .noLootTable()));
+
+        public static final DeferredHolder<Item, BucketItem> SCARLET_PUS_BUCKET = ITEMS.register("scarlet_pus_bucket",
+                        () -> new BucketItem(
+                                        SCARLET_PUS_SOURCE.get(),
+                                        new Item.Properties()
+                                                        .stacksTo(1)
+                                                        .craftRemainder(Items.BUCKET)));
+
+        private static BaseFlowingFluid.Properties makeScarletPusProperties() {
+                return new BaseFlowingFluid.Properties(
+                                ModFluidTypes.SCARLET_PUS_TYPE,
+                                SCARLET_PUS_SOURCE,
+                                SCARLET_PUS_FLOWING)
+                                .block(SCARLET_PUS_BLOCK)
+                                .bucket(SCARLET_PUS_BUCKET)
+                                .tickRate(5) // Water-like flow speed
+                                .levelDecreasePerBlock(1) // Flows full 8 blocks like normal water
+                                .slopeFindDistance(4);
         }
 
         public static void register(IEventBus bus) {

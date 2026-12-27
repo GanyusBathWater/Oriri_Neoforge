@@ -64,6 +64,8 @@ public class ModPlacedFeatures {
                         "scarlet_tooth_leaves_patch_placed");
         public static final ResourceKey<PlacedFeature> STAR_HERB_PATCH_PLACED_KEY = registerKey(
                         "star_herb_patch_placed");
+        public static final ResourceKey<PlacedFeature> SCARLET_PASSION_FLOWER_PLACED_KEY = registerKey(
+                        "scarlet_passion_flower_placed");
         public static final ResourceKey<PlacedFeature> SCARLET_LILY_PATCH_PLACED_KEY = registerKey(
                         "scarlet_lily_patch_placed");
 
@@ -308,6 +310,15 @@ public class ModPlacedFeatures {
                                 .getOrThrow(ModConfiguredFeatures.STAR_HERB_PATCH_KEY);
                 register(context, STAR_HERB_PATCH_PLACED_KEY, configuredStarHerb, List.of(
                                 RarityFilter.onAverageOnceEvery(8),
+                                InSquarePlacement.spread(),
+                                PlacementUtils.HEIGHTMAP_WORLD_SURFACE,
+                                BiomeFilter.biome()));
+
+                // Scarlet Passion Flower - rare on upper high dirt/grass patches of Scarlet Karst
+                var configuredScarletPassionFlower = configuredFeatures
+                                .getOrThrow(ModConfiguredFeatures.SCARLET_PASSION_FLOWER_KEY);
+                register(context, SCARLET_PASSION_FLOWER_PLACED_KEY, configuredScarletPassionFlower, List.of(
+                                RarityFilter.onAverageOnceEvery(4),
                                 InSquarePlacement.spread(),
                                 PlacementUtils.HEIGHTMAP_WORLD_SURFACE,
                                 BiomeFilter.biome()));

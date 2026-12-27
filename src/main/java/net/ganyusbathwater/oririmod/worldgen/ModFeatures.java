@@ -42,6 +42,11 @@ public class ModFeatures {
                                         () -> new net.ganyusbathwater.oririmod.worldgen.feature.ScarletKarstPondFeature.CliffSpringFeature(
                                                         net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration.CODEC));
 
+        public static final DeferredHolder<Feature<?>, net.ganyusbathwater.oririmod.worldgen.feature.ScarletPassionFlowerFeature> SCARLET_PASSION_FLOWER = FEATURES
+                        .register("scarlet_passion_flower",
+                                        () -> new net.ganyusbathwater.oririmod.worldgen.feature.ScarletPassionFlowerFeature(
+                                                        net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration.CODEC));
+
         public static final DeferredHolder<Feature<?>, net.ganyusbathwater.oririmod.worldgen.feature.HighlandsBoulderFeature> HIGHLANDS_BOULDER = FEATURES
                         .register("highlands_boulder",
                                         () -> new net.ganyusbathwater.oririmod.worldgen.feature.HighlandsBoulderFeature(
