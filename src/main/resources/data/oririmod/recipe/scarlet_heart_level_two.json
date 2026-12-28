@@ -1,0 +1,27 @@
+{
+    "type": "oririmod:magic_equinox_upgrade",
+    "top": {
+        "item": "oririmod:tortured_soul"
+    },
+    "left": {
+        "item": "oririmod:sepsis_ingot"
+    },
+    "center": {
+        "item": "oririmod:scarlet_heart"
+    },
+    "right": {
+        "item": "oririmod:sepsis_ingot"
+    },
+    "bottom": {
+        "item": "oririmod:pus_sludge"
+    },
+    "template": {
+        "item": "oririmod:magic_upgrade_template"
+    },
+    "result": {
+        "id": "oririmod:scarlet_heart",
+        "count": 1
+    },
+    "mana_cost": 175,
+    "required_level": 1
+}

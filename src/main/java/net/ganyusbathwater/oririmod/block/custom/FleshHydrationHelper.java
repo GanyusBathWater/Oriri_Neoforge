@@ -1,15 +1,20 @@
 package net.ganyusbathwater.oririmod.block.custom;
 
 import net.ganyusbathwater.oririmod.fluid.ModFluids;
+import net.ganyusbathwater.oririmod.scarlet.AbscessCoreSavedData;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 
 /**
- * Shared hydration check for Flesh Stone, Necrotic Flesh Stone, and Sepsis Ore Block.
- * A block is hydrated if Scarlet Pus or Blood Water exists within 4 blocks horizontally
- * (matching vanilla farmland) and within [-2, +2] vertically.
+ * Shared Hybrid life-support check for Flesh Stone, Necrotic Flesh Stone, and Sepsis Ore Block:
+ * 1) Living Core: while inside an Abscess Cave pocket whose central Abscess Heart miniboss is alive,
+ *    the entire biome pocket stays lush living Flesh Stone & viable Sepsis Ore.
+ * 2) Local Liquid Hydration: Scarlet Pus or Blood Water within 4 blocks horizontally and [-2, +2] vertically
+ *    also keeps Flesh Stone & Sepsis Ore alive (and rehydrates Necrotic Flesh Stone), even after the Core
+ *    dies or when built by players outside Abscess Caves.
  */
 public final class FleshHydrationHelper {
 
@@ -17,6 +22,17 @@ public final class FleshHydrationHelper {
     public static final int VERTICAL_RADIUS = 2;
 
     private FleshHydrationHelper() {
+    }
+
+    /**
+     * Hybrid sustainability check: returns true if sustained by a living Abscess Heart Core OR local Scarlet liquid.
+     */
+    public static boolean isSustained(LevelReader level, BlockPos pos) {
+        if (level instanceof ServerLevel serverLevel
+                && AbscessCoreSavedData.isSustainedByLivingCore(serverLevel, pos)) {
+            return true;
+        }
+        return isHydrated(level, pos);
     }
 
     public static boolean isHydrated(LevelReader level, BlockPos pos) {

@@ -392,25 +392,29 @@ public final class ScarletPusBlobGeometry {
     // -------------------------------------------------------------------------
 
     /**
-     * Emits all blobs for a bone into two batched VertexConsumers:
-     * - bigGlowConsumer: full-bright emissive RenderType for 2x2x2 blobs
-     * - smallLitConsumer: standard lit RenderType for 1x1x1 blobs
+     * Emits blobs for a bone into a single VertexConsumer, filtered by {@code glowingBigPass}.
+     * Splitting big-glow and small-lit into two sequential passes ensures compatibility with vanilla
+     * MultiBufferSource.BufferSource (e.g. Inventory/Curios GUI rendering) where only one non-fixed
+     * shared BufferBuilder can be active at a time.
      */
-    public static void emitBlobs(
+    public static void emitBlobsPass(
             PoseStack.Pose pose,
             List<BakedPusBlob> blobs,
-            VertexConsumer bigGlowConsumer,
-            VertexConsumer smallLitConsumer,
+            VertexConsumer consumer,
+            boolean glowingBigPass,
             int entityPackedLight,
             int packedOverlay,
             float ageInTicks
     ) {
+        int light = glowingBigPass ? LightTexture.FULL_BRIGHT : entityPackedLight;
+        int overlay = glowingBigPass ? OverlayTexture.NO_OVERLAY : packedOverlay;
+        int color = glowingBigPass ? BIG_BLOB_COLOR : SMALL_BLOB_COLOR;
+
         for (int i = 0, len = blobs.size(); i < len; i++) {
             BakedPusBlob blob = blobs.get(i);
-            VertexConsumer consumer = blob.glowingBig() ? bigGlowConsumer : smallLitConsumer;
-            int light = blob.glowingBig() ? LightTexture.FULL_BRIGHT : entityPackedLight;
-            int overlay = blob.glowingBig() ? OverlayTexture.NO_OVERLAY : packedOverlay;
-            int color = blob.glowingBig() ? BIG_BLOB_COLOR : SMALL_BLOB_COLOR;
+            if (blob.glowingBig() != glowingBigPass) {
+                continue;
+            }
 
             // Gentle organic pulse
             float pulse = 1.0F + 0.10F * Mth.sin(ageInTicks * blob.pulseSpeed() + blob.pulsePhase());

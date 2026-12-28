@@ -3,6 +3,7 @@ package net.ganyusbathwater.oririmod.entity.ai;
 import net.ganyusbathwater.oririmod.entity.custom.DeviartrasEntity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.ai.util.LandRandomPos;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
@@ -68,16 +69,19 @@ public class DeviartrasFleeGoal extends Goal {
         LivingEntity target = boss.getTarget();
         if (target == null) return;
 
-        // Calculate a direction vector pointing AWAY from the target
-        Vec3 awayDir = boss.position()
-                .subtract(target.position())
-                .normalize();
-
-        // Move the boss in that direction using the navigation system
-        Vec3 fleeTarget = boss.position().add(awayDir.scale(8.0));
-        boss.getNavigation().moveTo(
-                fleeTarget.x, fleeTarget.y, fleeTarget.z,
-                SPRINT_SPEED);
+        // Prefer dry, fast walkable flee terrain using LandRandomPos (respects NoxusPathNavigation malus)
+        if (fleeTicks == 1 || boss.getNavigation().isDone() || fleeTicks % 15 == 0) {
+            Vec3 fleeTarget = LandRandomPos.getPosAway(boss, 12, 4, target.position());
+            if (fleeTarget == null) {
+                Vec3 awayDir = boss.position().subtract(target.position()).multiply(1.0, 0.0, 1.0);
+                if (awayDir.lengthSqr() > 1.0E-4D) {
+                    fleeTarget = boss.position().add(awayDir.normalize().scale(8.0));
+                }
+            }
+            if (fleeTarget != null) {
+                boss.getNavigation().moveTo(fleeTarget.x, fleeTarget.y, fleeTarget.z, SPRINT_SPEED);
+            }
+        }
 
         // Keep facing the target even while running away
         boss.getLookControl().setLookAt(target, 30.0f, 30.0f);

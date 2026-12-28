@@ -77,7 +77,7 @@ public enum ElementalMagicCircleType {
             case ENDER, SONIC -> DARKNESS;
             case BLAZE, EXPLOSIVE, METEOR,
                  AMATEUR_FIREBALL, APPRENTICE_FIREBALL, JOURNEYMAN_FIREBALL, WISE_FIREBALL -> FIRE;
-            case NORMAL -> LIGHT;
+            case NORMAL, SEPSIS -> LIGHT;
         };
     }
 

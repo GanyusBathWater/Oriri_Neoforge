@@ -1,5 +1,6 @@
 package net.ganyusbathwater.oririmod.block.custom;
 
+import net.ganyusbathwater.oririmod.events.AetherDamageTracker;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.particles.ParticleTypes;
@@ -16,16 +17,8 @@ import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.level.material.Fluids;
 
-import java.util.Map;
-import java.util.WeakHashMap;
-
 public final class AetherLiquidBlock extends LiquidBlock {
-    private static final float BASE_DAMAGE = 4.0F;
     private static final int DAMAGE_INTERVAL_TICKS = 10;
-    private static final int RESET_AFTER_TICKS = 100;
-
-    private static final Map<Entity, Float> NEXT_DAMAGE = new WeakHashMap<>();
-    private static final Map<Entity, Integer> LAST_HIT_TICK = new WeakHashMap<>();
 
     public AetherLiquidBlock(FlowingFluid fluid, Properties properties) {
         super(fluid, properties);
@@ -116,23 +109,7 @@ public final class AetherLiquidBlock extends LiquidBlock {
     @Override
     public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         super.entityInside(state, level, pos, entity);
-
-        if (level.isClientSide || !entity.isAlive()) return;
-
-        final int now = entity.tickCount;
-
-        Integer last = LAST_HIT_TICK.get(entity);
-        if (last != null && now - last > RESET_AFTER_TICKS) {
-            NEXT_DAMAGE.put(entity, BASE_DAMAGE);
-        }
-
-        if (now % DAMAGE_INTERVAL_TICKS != 0) return;
-
-        float damage = NEXT_DAMAGE.getOrDefault(entity, BASE_DAMAGE);
-        entity.hurt(level.damageSources().generic(), damage);
-
-        LAST_HIT_TICK.put(entity, now);
-        NEXT_DAMAGE.put(entity, damage * 1.15F);
+        AetherDamageTracker.onAetherContact(level, entity, DAMAGE_INTERVAL_TICKS);
     }
 
     @Override

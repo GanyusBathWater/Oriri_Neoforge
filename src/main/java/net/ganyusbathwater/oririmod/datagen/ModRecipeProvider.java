@@ -821,6 +821,61 @@ public class ModRecipeProvider extends RecipeProvider implements IConditionBuild
                                 .unlockedBy("has_pus_sac", has(ModItems.PUS_SAC.get()))
                                 .save(recipeOutput, "oririmod:cooked_pus_sac_from_campfire");
 
+                // --- Blood Ball & Pus Ball <-> Sludge Block (2x2 <-> 4 balls) ---
+                ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModBlocks.BLOOD_SLUDGE.get())
+                                .pattern("BB")
+                                .pattern("BB")
+                                .define('B', ModItems.BLOOD_BALL.get())
+                                .unlockedBy("has_blood_ball", has(ModItems.BLOOD_BALL.get()))
+                                .save(recipeOutput, "oririmod:blood_sludge_from_blood_balls");
+
+                ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.BLOOD_BALL.get(), 4)
+                                .requires(ModBlocks.BLOOD_SLUDGE.get())
+                                .unlockedBy("has_blood_sludge", has(ModBlocks.BLOOD_SLUDGE.get()))
+                                .save(recipeOutput, "oririmod:blood_balls_from_blood_sludge");
+
+                ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModBlocks.PUS_SLUDGE.get())
+                                .pattern("PP")
+                                .pattern("PP")
+                                .define('P', ModItems.PUS_BALL.get())
+                                .unlockedBy("has_pus_ball", has(ModItems.PUS_BALL.get()))
+                                .save(recipeOutput, "oririmod:pus_sludge_from_pus_balls");
+
+                ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.PUS_BALL.get(), 4)
+                                .requires(ModBlocks.PUS_SLUDGE.get())
+                                .unlockedBy("has_pus_sludge", has(ModBlocks.PUS_SLUDGE.get()))
+                                .save(recipeOutput, "oririmod:pus_balls_from_pus_sludge");
+
+                // --- Abscess Cave Block Recipes ---
+                ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModBlocks.FLESH_STONE.get(), 8)
+                                .pattern("SSS")
+                                .pattern("SBS")
+                                .pattern("SSS")
+                                .define('S', ModBlocks.SCARLET_STONE.get())
+                                .define('B', ModBlocks.BLOOD_SLUDGE.get())
+                                .unlockedBy("has_blood_sludge", has(ModBlocks.BLOOD_SLUDGE.get()))
+                                .save(recipeOutput, "oririmod:flesh_stone_from_scarlet_stone");
+
+                SimpleCookingRecipeBuilder.smelting(
+                                Ingredient.of(ModBlocks.FLESH_STONE.get()),
+                                RecipeCategory.BUILDING_BLOCKS, ModBlocks.NECROTIC_FLESH_STONE.get(), 0.1F, 200)
+                                .unlockedBy("has_flesh_stone", has(ModBlocks.FLESH_STONE.get()))
+                                .save(recipeOutput, "oririmod:necrotic_flesh_stone_from_smelting");
+
+                ShapedRecipeBuilder.shaped(RecipeCategory.DECORATIONS, ModBlocks.PURULENT_MEMBRANE.get(), 8)
+                                .pattern("PBP")
+                                .pattern("BPB")
+                                .define('P', ModItems.PUS_BALL.get())
+                                .define('B', ModItems.BLOOD_BALL.get())
+                                .unlockedBy("has_pus_ball", has(ModItems.PUS_BALL.get()))
+                                .save(recipeOutput, "oririmod:purulent_membrane_from_balls");
+
+                ShapelessRecipeBuilder.shapeless(RecipeCategory.DECORATIONS, ModBlocks.PUS_VEINS.get(), 1)
+                                .requires(ModBlocks.SCARLET_VINE.get())
+                                .requires(ModItems.PUS_BALL.get())
+                                .unlockedBy("has_pus_ball", has(ModItems.PUS_BALL.get()))
+                                .save(recipeOutput, "oririmod:pus_veins_from_scarlet_vine");
+
                 /*
                  * ShapelessRecipeBuilder.shapeless(RecipeCategory.MISC, ModItems.BISMUTH.get(),
                  * 9)

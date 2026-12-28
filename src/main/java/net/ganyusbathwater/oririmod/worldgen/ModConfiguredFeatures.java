@@ -79,6 +79,8 @@ public class ModConfiguredFeatures {
                         "scarlet_passion_flower");
         public static final ResourceKey<ConfiguredFeature<?, ?>> ABSCESS_CAVE_DECORATION_KEY = registerKey(
                         "abscess_cave_decoration");
+        public static final ResourceKey<ConfiguredFeature<?, ?>> GROTESQUE_TREE_KEY = registerKey(
+                        "grotesque_tree");
         public static final ResourceKey<ConfiguredFeature<?, ?>> SCARLET_LILY_PATCH_KEY = registerKey(
                         "scarlet_lily_patch");
 
@@ -302,6 +304,9 @@ public class ModConfiguredFeatures {
                                 NoneFeatureConfiguration.INSTANCE);
 
                 register(context, ABSCESS_CAVE_DECORATION_KEY, ModFeatures.ABSCESS_CAVE_DECORATION.get(),
+                                NoneFeatureConfiguration.INSTANCE);
+
+                register(context, GROTESQUE_TREE_KEY, ModFeatures.GROTESQUE_TREE.get(),
                                 NoneFeatureConfiguration.INSTANCE);
 
                 register(context, FALLEN_LOGS_KEY, ModFeatures.FALLEN_LOGS.get(),

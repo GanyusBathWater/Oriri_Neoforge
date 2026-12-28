@@ -1,6 +1,7 @@
 package net.ganyusbathwater.oririmod.entity.custom;
 
 import net.ganyusbathwater.oririmod.client.render.AoEIndicatorClientState;
+import net.ganyusbathwater.oririmod.damage.ModDamageTypes;
 import net.ganyusbathwater.oririmod.entity.ModEntities;
 import net.ganyusbathwater.oririmod.network.NetworkHandler;
 import net.ganyusbathwater.oririmod.util.ElementalMagicCircleType;
@@ -622,6 +623,26 @@ public class PlanetaryEntity extends Entity {
                     sl.sendParticles(ParticleTypes.END_ROD, this.getX(), this.getY(), this.getZ(), 55, 2.5, 2.5, 2.5, 0.42);
                     sl.sendParticles(ParticleTypes.FLAME, this.getX(), this.getY(), this.getZ(), 45, 2.2, 2.2, 2.2, 0.30);
                     sl.sendParticles(ParticleTypes.CAMPFIRE_COSY_SMOKE, this.getX(), this.getY(), this.getZ(), 24, 2.5, 1.8, 2.5, 0.14);
+
+                    // Hawking collapse shockwave burst damage
+                    double burstR = 16.0;
+                    List<LivingEntity> burstVictims = sl.getEntitiesOfClass(LivingEntity.class,
+                            this.getBoundingBox().inflate(burstR));
+                    for (LivingEntity victim : burstVictims) {
+                        if (this.ownerUuid != null && this.ownerUuid.equals(victim.getUUID())) continue;
+                        if (victim instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
+                        double d = Math.hypot(victim.getX() - this.getX(), victim.getZ() - this.getZ());
+                        if (d <= burstR && Math.abs(victim.getY() - this.getGroundY()) <= 12.0) {
+                            victim.invulnerableTime = 0;
+                            victim.hurt(ModDamageTypes.getSingularityDamage(sl, this), 12.0f);
+                            Vec3 push = new Vec3(victim.getX() - this.getX(), 0.0, victim.getZ() - this.getZ());
+                            if (push.lengthSqr() > 1e-4) {
+                                push = push.normalize().scale(1.1);
+                                victim.setDeltaMovement(victim.getDeltaMovement().add(push.x, 0.45, push.z));
+                                victim.hurtMarked = true;
+                            }
+                        }
+                    }
                 }
                 float evap = (cAge - 15) / 15.0f;
                 this.setCurrentRadius(Math.max(0.18f, Mth.lerp(evap, 1.05f, 0.18f)));
@@ -681,8 +702,15 @@ public class PlanetaryEntity extends Entity {
                 }
             }
 
-            if (isServer && dist < this.getCurrentRadius() * 0.95 && this.tickCount % 8 == 0) {
-                e.hurt(this.damageSources().magic(), 4.0f);
+            // Constant armor/Prot-piercing damage while trapped inside the Vortex core
+            double coreDamageRadius = Math.max(this.getCurrentRadius() * 1.45, 7.2);
+            if (isServer && e instanceof LivingEntity living
+                    && horizDist <= coreDamageRadius
+                    && Math.abs(dy) <= 8.0
+                    && this.tickCount % 10 == 0) {
+                living.invulnerableTime = 0;
+                float coreDmg = (this.getShatterProgress() > 0.0f) ? 5.0f : 4.0f;
+                living.hurt(ModDamageTypes.getSingularityDamage(this.level(), this), coreDmg);
             }
         }
     }
@@ -747,18 +775,31 @@ public class PlanetaryEntity extends Entity {
                 SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 5.0f, 0.35f);
         NetworkHandler.sendBossImpactEffect(sl, this.position(), 88.0f, 180, 3.2f, 440);
 
-        List<LivingEntity> victims = sl.getEntitiesOfClass(LivingEntity.class, this.getBoundingBox().inflate(blastRadius));
+        double cx = this.getX();
+        double cz = this.getZ();
+        double groundY = this.getGroundY();
+        List<LivingEntity> victims = sl.getEntitiesOfClass(LivingEntity.class,
+                new AABB(cx - blastRadius - 2, groundY - 12, cz - blastRadius - 2,
+                         cx + blastRadius + 2, this.getY() + blastRadius, cz + blastRadius + 2));
         for (LivingEntity victim : victims) {
             if (this.ownerUuid != null && this.ownerUuid.equals(victim.getUUID())) continue;
             if (victim instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
-            double dist = victim.distanceTo(this);
-            if (dist <= blastRadius) {
-                float falloff = 1.0f - (float) (dist / blastRadius);
-                victim.hurt(this.damageSources().inFire(), 12.0f + 18.0f * falloff);
-                victim.igniteForSeconds(6);
-                Vec3 push = victim.position().subtract(this.position()).normalize().scale(1.9 * falloff);
-                victim.setDeltaMovement(victim.getDeltaMovement().add(push.x, 0.7 * falloff, push.z));
-                victim.hurtMarked = true;
+            // Use horizontal distance to ground detonation center so elevated sphere height (~14b) never neuters damage
+            double horizDist = Math.hypot(victim.getX() - cx, victim.getZ() - cz);
+            double vertDist = Math.abs(victim.getY() - groundY);
+            if (horizDist <= blastRadius && vertDist <= 38.0) {
+                float falloff = Mth.clamp(1.0f - (float) (horizDist / blastRadius), 0.0f, 1.0f);
+                // Very dangerous supernova explosion (40 HP at ground zero -> 14 HP at rim), piercing armor/Prot/Fire Res
+                float damage = 14.0f + 26.0f * falloff;
+                victim.invulnerableTime = 0;
+                victim.hurt(ModDamageTypes.getSingularityDamage(sl, this), damage);
+                victim.igniteForSeconds(8);
+                Vec3 push = new Vec3(victim.getX() - cx, 0.0, victim.getZ() - cz);
+                if (push.lengthSqr() > 1e-4) {
+                    push = push.normalize().scale(2.1 * Math.max(0.35f, falloff));
+                    victim.setDeltaMovement(victim.getDeltaMovement().add(push.x, 0.75 * Math.max(0.35f, falloff), push.z));
+                    victim.hurtMarked = true;
+                }
             }
         }
     }
@@ -832,16 +873,20 @@ public class PlanetaryEntity extends Entity {
 
     private void damageRingBand(ServerLevel sl, double cx, double cz, float innerR, float outerR, double groundY, float damage) {
         List<LivingEntity> victims = sl.getEntitiesOfClass(LivingEntity.class,
-                new AABB(cx - outerR - 2, groundY - 4, cz - outerR - 2,
-                         cx + outerR + 2, groundY + 9, cz + outerR + 2));
+                new AABB(cx - outerR - 3, groundY - 6, cz - outerR - 3,
+                         cx + outerR + 3, groundY + 12, cz + outerR + 3));
         for (LivingEntity victim : victims) {
             if (this.ownerUuid != null && this.ownerUuid.equals(victim.getUUID())) continue;
             if (victim instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
             double dx = victim.getX() - cx;
             double dz = victim.getZ() - cz;
             double horizDist = Math.sqrt(dx * dx + dz * dz);
-            if (horizDist >= innerR && horizDist <= outerR) {
-                victim.hurt(this.damageSources().explosion(this, null), damage);
+            double halfW = victim.getBbWidth() * 0.5;
+            if (horizDist + halfW >= innerR && horizDist - halfW <= outerR) {
+                if (victim.invulnerableTime <= 14) {
+                    victim.invulnerableTime = 0;
+                }
+                victim.hurt(ModDamageTypes.getSingularityDamage(sl, this), damage);
                 Vec3 push = new Vec3(dx, 0, dz);
                 if (push.lengthSqr() > 1e-4) {
                     push = push.normalize().scale(0.9);
@@ -865,18 +910,19 @@ public class PlanetaryEntity extends Entity {
                 ElementalMagicCircleType.WATER, ElementalMagicCircleType.Mode.SHOCKWAVE_RING,
                 16.0f, 18, 4);
 
-        // Deal heavy glacial impact damage inside the tripled 19.5-block impact zone (zero knockback!)
+        // Deal strong glacial burst damage inside the 19.5-block impact zone (zero knockback!)
         float impactRadius = 19.5f;
         List<LivingEntity> victims = sl.getEntitiesOfClass(LivingEntity.class,
-                new AABB(cx - impactRadius - 1, groundY - 4, cz - impactRadius - 1,
-                         cx + impactRadius + 1, groundY + 9, cz + impactRadius + 1));
+                new AABB(cx - impactRadius - 2, groundY - 8, cz - impactRadius - 2,
+                         cx + impactRadius + 2, groundY + 14, cz + impactRadius + 2));
         for (LivingEntity victim : victims) {
             if (this.ownerUuid != null && this.ownerUuid.equals(victim.getUUID())) continue;
             if (victim instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
             double dx = victim.getX() - cx;
             double dz = victim.getZ() - cz;
             if (dx * dx + dz * dz <= impactRadius * impactRadius) {
-                victim.hurt(this.damageSources().magic(), 14.0f);
+                victim.invulnerableTime = 0;
+                victim.hurt(ModDamageTypes.getSingularityDamage(sl, this), 16.0f);
                 victim.addEffect(new net.minecraft.world.effect.MobEffectInstance(
                         net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 80, 2));
                 victim.setTicksFrozen(Math.min(victim.getTicksRequiredToFreeze() + 100, victim.getTicksFrozen() + 120));
@@ -914,10 +960,24 @@ public class PlanetaryEntity extends Entity {
     }
 
     private void triggerVortexImpact(ServerLevel sl, double groundY) {
-        // NO magic circle! Clean dark explosion sound & impact shake only.
+        // NO magic circle! Clean dark explosion sound & impact shake + initial core impact hit.
         this.level().playSound(null, this.getX(), groundY, this.getZ(),
                 SoundEvents.GENERIC_EXPLODE.value(), SoundSource.HOSTILE, 3.5f, 0.4f);
         NetworkHandler.sendBossImpactEffect(sl, new Vec3(this.getX(), groundY + 2.0, this.getZ()), 30.0f, 110, 1.8f, 260);
+
+        double impactR = 14.0;
+        List<LivingEntity> victims = sl.getEntitiesOfClass(LivingEntity.class,
+                new AABB(this.getX() - impactR - 1, groundY - 6, this.getZ() - impactR - 1,
+                         this.getX() + impactR + 1, groundY + 12, this.getZ() + impactR + 1));
+        for (LivingEntity victim : victims) {
+            if (this.ownerUuid != null && this.ownerUuid.equals(victim.getUUID())) continue;
+            if (victim instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
+            double d = Math.hypot(victim.getX() - this.getX(), victim.getZ() - this.getZ());
+            if (d <= impactR) {
+                victim.invulnerableTime = 0;
+                victim.hurt(ModDamageTypes.getSingularityDamage(sl, this), 10.0f);
+            }
+        }
     }
 
     /**

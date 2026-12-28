@@ -22,11 +22,13 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.ganyusbathwater.oririmod.entity.ai.NoxusPathNavigation;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
 import net.minecraft.world.entity.ai.goal.MeleeAttackGoal;
-import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
@@ -63,6 +65,12 @@ public class NoxusKnightEntity extends Monster {
 
     public NoxusKnightEntity(EntityType<? extends Monster> entityType, Level level) {
         super(entityType, level);
+        NoxusPathNavigation.applyPathfindingMalus(this);
+    }
+
+    @Override
+    protected PathNavigation createNavigation(Level level) {
+        return new NoxusPathNavigation(this, level);
     }
 
     @Override
@@ -75,7 +83,7 @@ public class NoxusKnightEntity extends Monster {
                 return !NoxusKnightEntity.this.isRaisingShield() && super.canPerformAttack(target);
             }
         });
-        this.goalSelector.addGoal(3, new RandomStrollGoal(this, 1.0D));
+        this.goalSelector.addGoal(3, new WaterAvoidingRandomStrollGoal(this, 1.0D));
         this.goalSelector.addGoal(4, new LookAtPlayerGoal(this, Player.class, 8.0F));
 
         this.targetSelector.addGoal(1, new HurtByTargetGoal(this));

@@ -22,7 +22,7 @@ public class FleshStoneBlock extends Block {
         if (!level.isAreaLoaded(pos, FleshHydrationHelper.HORIZONTAL_RADIUS)) {
             return;
         }
-        if (!FleshHydrationHelper.isHydrated(level, pos)) {
+        if (!FleshHydrationHelper.isSustained(level, pos)) {
             level.setBlock(pos, ModBlocks.NECROTIC_FLESH_STONE.get().defaultBlockState(), Block.UPDATE_CLIENTS);
         }
     }

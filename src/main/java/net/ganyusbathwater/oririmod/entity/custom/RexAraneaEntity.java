@@ -64,6 +64,8 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
     private boolean fallingFromCeiling = false;
     private int ambushPounceTicks = 0;
     private int webVibrationCooldown = 0;
+    private int wallLatchTicks = 0;
+    private boolean activelyClimbingAmbush = false;
     
     // Custom logic state
     public int eatTimer = 0;
@@ -157,11 +159,18 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
                 this.clientEatTimer = 0;
             }
         } else {
-            // Physical climbing is now based on horizontal collision directly in onClimbable.
-            // Visual climbing (DATA_IS_WALL_CLIMBING) only triggers if off-ground and moving vertically, avoiding rotation when just pushed.
-            if (this.horizontalCollision && !this.onGround() && Math.abs(this.getDeltaMovement().y) > 0.05) {
+            // Latch wall contact for a few ticks so single-tick gaps don't drop her mid-climb
+            if (this.horizontalCollision) {
+                this.wallLatchTicks = 5;
+            } else if (this.wallLatchTicks > 0) {
+                this.wallLatchTicks--;
+            }
+
+            boolean ceilingClingNow = this.entityData.get(DATA_IS_CEILING_CLINGING);
+            // Visual climbing (DATA_IS_WALL_CLIMBING) only triggers if off-ground, not already on ceiling, and moving vertically.
+            if (!ceilingClingNow && (this.horizontalCollision || this.activelyClimbingAmbush) && !this.onGround() && Math.abs(this.getDeltaMovement().y) > 0.04) {
                 this.wallClimbTimer++;
-                if (this.wallClimbTimer > 3) {
+                if (this.wallClimbTimer > 2) {
                     this.entityData.set(DATA_IS_WALL_CLIMBING, true);
                 }
             } else {
@@ -295,7 +304,8 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
 
     @Override
     public boolean onClimbable() {
-        return this.horizontalCollision;
+        return !this.entityData.get(DATA_IS_CEILING_CLINGING)
+                && (this.horizontalCollision || this.wallLatchTicks > 0 || this.activelyClimbingAmbush);
     }
 
     @Override
@@ -309,6 +319,14 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
     public void travel(Vec3 travelVector) {
         if (this.entityData.get(DATA_ATTACK_STATE) != ATTACK_NONE) {
             super.travel(Vec3.ZERO);
+            return;
+        }
+        if (this.entityData.get(DATA_IS_CEILING_CLINGING)) {
+            // Move cleanly along ceiling without gravity yanking her off every tick
+            this.setNoGravity(true);
+            this.move(net.minecraft.world.entity.MoverType.SELF, this.getDeltaMovement());
+            this.setDeltaMovement(this.getDeltaMovement().multiply(0.75D, 1.0D, 0.75D));
+            this.calculateEntityAnimation(false);
             return;
         }
         super.travel(travelVector);
@@ -363,21 +381,19 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
     }
 
     private void handleCustomPhysics() {
-        // Wall climbing checks handled by Vanilla through onClimbable, 
-        // we just sync it to client for rendering.
-        // Ceiling cling checks
-        boolean isCollidingAbove = this.verticalCollision && this.getDeltaMovement().y > 0;
-        // Or if there's a block directly above the AABB
-        boolean blockAbove = !this.level().noCollision(this.getBoundingBox().move(0, 0.1, 0));
-
         boolean wasClinging = this.entityData.get(DATA_IS_CEILING_CLINGING);
-        boolean shouldCling = false;
+        // Use a forgiving probe when already clinging so 1-tick micro-gaps don't snap her off the ceiling
+        double probeUp = wasClinging ? 0.35D : 0.22D;
+        boolean blockAbove = !this.level().noCollision(this.getBoundingBox().move(0.0D, probeUp, 0.0D));
 
-        if (blockAbove || wasClinging) {
-            // Check clearance if we weren't just climbing a wall
+        boolean shouldCling = false;
+        if (blockAbove) {
             double distanceToFloor = getDistanceToFloor();
-            if (this.horizontalCollision || distanceToFloor >= 4.0 || wasClinging) {
-                shouldCling = blockAbove; 
+            // Rex Aranea is 2.25 blocks tall, so in a 4-block room her feet are ~1.75 blocks above the floor when her head reaches the ceiling.
+            boolean highEnough = distanceToFloor >= 1.5D;
+            boolean reachingCeiling = this.horizontalCollision || this.wallLatchTicks > 0 || this.activelyClimbingAmbush || !this.onGround();
+            if (wasClinging || (highEnough && reachingCeiling)) {
+                shouldCling = true;
             }
         }
 
@@ -396,8 +412,11 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
         this.entityData.set(DATA_IS_CEILING_CLINGING, shouldCling);
 
         if (shouldCling) {
+            this.activelyClimbingAmbush = false;
+            this.entityData.set(DATA_IS_WALL_CLIMBING, false);
             Vec3 motion = this.getDeltaMovement();
-            this.setDeltaMovement(motion.x, 0.08D, motion.z); // Constant upward velocity to stick
+            // Gentle upward press to stay flush against the ceiling without jittering
+            this.setDeltaMovement(motion.x, 0.04D, motion.z);
             this.setNoGravity(true);
         } else {
             this.setNoGravity(false);
@@ -415,15 +434,16 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
 
     private double getDistanceToFloor() {
         BlockPos current = this.blockPosition();
-        int y = current.getY();
-        while (y > this.level().getMinBuildHeight()) {
+        int y = current.getY() - 1;
+        int minY = Math.max(this.level().getMinBuildHeight(), current.getY() - 16);
+        while (y >= minY) {
             BlockPos p = new BlockPos(current.getX(), y, current.getZ());
             if (!this.level().getBlockState(p).getCollisionShape(this.level(), p).isEmpty()) {
-                break;
+                return Math.max(0.0D, this.getY() - (y + 1.0D));
             }
             y--;
         }
-        return this.getY() - y;
+        return 16.0D;
     }
 
     @Override
@@ -551,8 +571,13 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
      */
     class RexAraneaAmbushGoal extends Goal {
         private final RexAraneaEntity mob;
-        private BlockPos perchWallPos;
+        private BlockPos perchAirPos;
+        private net.minecraft.core.Direction wallDir;
         private int rescanCooldown;
+        private int climbTicks;
+        private int approachTicks;
+        private double lastClimbY;
+        private int stuckClimbTicks;
 
         public RexAraneaAmbushGoal(RexAraneaEntity mob) {
             this.mob = mob;
@@ -571,9 +596,9 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
                 this.rescanCooldown--;
                 return false;
             }
-            this.perchWallPos = findNearbyAmbushWall();
-            this.rescanCooldown = 60;
-            return this.perchWallPos != null;
+            boolean found = findNearbyAmbushWall();
+            this.rescanCooldown = found ? 80 : 60;
+            return found;
         }
 
         @Override
@@ -584,16 +609,28 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
             if (this.mob.entityData.get(DATA_IS_CEILING_CLINGING)) {
                 return true;
             }
-            return this.perchWallPos != null && this.mob.distanceToSqr(Vec3.atCenterOf(this.perchWallPos)) <= 144.0;
+            if (this.perchAirPos == null || this.wallDir == null) {
+                return false;
+            }
+            if (this.climbTicks > 100 || this.approachTicks > 160 || this.stuckClimbTicks > 20) {
+                return false;
+            }
+            double dx = this.mob.getX() - (this.perchAirPos.getX() + 0.5D);
+            double dz = this.mob.getZ() - (this.perchAirPos.getZ() + 0.5D);
+            return (dx * dx + dz * dz) <= 169.0D;
         }
 
         @Override
         public void start() {
-            if (!this.mob.entityData.get(DATA_IS_CEILING_CLINGING) && this.perchWallPos != null) {
+            this.climbTicks = 0;
+            this.approachTicks = 0;
+            this.stuckClimbTicks = 0;
+            this.lastClimbY = this.mob.getY();
+            if (!this.mob.entityData.get(DATA_IS_CEILING_CLINGING) && this.perchAirPos != null) {
                 this.mob.getNavigation().moveTo(
-                        this.perchWallPos.getX() + 0.5,
-                        this.perchWallPos.getY(),
-                        this.perchWallPos.getZ() + 0.5,
+                        this.perchAirPos.getX() + 0.5D,
+                        this.perchAirPos.getY(),
+                        this.perchAirPos.getZ() + 0.5D,
                         1.0D);
             }
         }
@@ -602,67 +639,136 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
         public void tick() {
             if (this.mob.entityData.get(DATA_IS_CEILING_CLINGING)) {
                 // Lie completely motionless in ambush on the ceiling
+                this.mob.activelyClimbingAmbush = false;
                 this.mob.getNavigation().stop();
-                this.mob.setDeltaMovement(0.0, this.mob.getDeltaMovement().y, 0.0);
+                this.mob.setDeltaMovement(0.0D, 0.04D, 0.0D);
                 return;
             }
-            if (this.perchWallPos != null) {
-                double distSq = this.mob.distanceToSqr(Vec3.atCenterOf(this.perchWallPos));
-                if (distSq <= 4.0) {
-                    // Push into the wall to climb upward toward the ceiling overhang
-                    Vec3 toward = Vec3.atCenterOf(this.perchWallPos).subtract(this.mob.position());
-                    double len = Math.max(0.01, Math.hypot(toward.x, toward.z));
-                    this.mob.setDeltaMovement((toward.x / len) * 0.22, 0.25, (toward.z / len) * 0.22);
-                } else if (this.mob.getNavigation().isDone()) {
-                    this.perchWallPos = null;
+            if (this.perchAirPos == null || this.wallDir == null) {
+                return;
+            }
+
+            // Use horizontal distance to the climb column (NOT 3D distance, which previously broke as she climbed up!)
+            double targetX = this.perchAirPos.getX() + 0.5D + this.wallDir.getStepX() * 0.35D;
+            double targetZ = this.perchAirPos.getZ() + 0.5D + this.wallDir.getStepZ() * 0.35D;
+            double dx = targetX - this.mob.getX();
+            double dz = targetZ - this.mob.getZ();
+            double horizDistSq = dx * dx + dz * dz;
+
+            if (horizDistSq <= 1.8D * 1.8D || this.mob.activelyClimbingAmbush) {
+                // Stop ground navigation so MoveControl/JumpControl never fights our smooth wall climb
+                this.mob.getNavigation().stop();
+                this.mob.activelyClimbingAmbush = true;
+                this.climbTicks++;
+
+                // Smoothly align horizontally toward the solid wall face without overshooting side-to-side
+                double pressX = this.wallDir.getStepX() * 0.10D;
+                double pressZ = this.wallDir.getStepZ() * 0.10D;
+                // Gentle lateral centering perpendicular to the wall normal
+                double perpX = (this.wallDir.getStepX() == 0) ? net.minecraft.util.Mth.clamp(dx * 0.18D, -0.08D, 0.08D) : 0.0D;
+                double perpZ = (this.wallDir.getStepZ() == 0) ? net.minecraft.util.Mth.clamp(dz * 0.18D, -0.08D, 0.08D) : 0.0D;
+
+                this.mob.setDeltaMovement(pressX + perpX, 0.22D, pressZ + perpZ);
+                float faceYaw = this.wallDir.toYRot();
+                this.mob.setYRot(faceYaw);
+                this.mob.yBodyRot = faceYaw;
+
+                if (this.mob.getY() > this.lastClimbY + 0.05D) {
+                    this.lastClimbY = this.mob.getY();
+                    this.stuckClimbTicks = 0;
+                } else {
+                    this.stuckClimbTicks++;
+                }
+            } else {
+                this.approachTicks++;
+                if (this.mob.getNavigation().isDone()) {
+                    // Re-issue path once if stopped early, else abandon
+                    if (this.approachTicks < 40) {
+                        this.mob.getNavigation().moveTo(
+                                this.perchAirPos.getX() + 0.5D,
+                                this.perchAirPos.getY(),
+                                this.perchAirPos.getZ() + 0.5D,
+                                1.0D);
+                    } else {
+                        this.perchAirPos = null;
+                        this.wallDir = null;
+                    }
                 }
             }
         }
 
         @Override
         public void stop() {
-            this.perchWallPos = null;
+            this.mob.activelyClimbingAmbush = false;
+            this.perchAirPos = null;
+            this.wallDir = null;
+            this.climbTicks = 0;
+            this.approachTicks = 0;
+            this.stuckClimbTicks = 0;
         }
 
-        private BlockPos findNearbyAmbushWall() {
+        private boolean findNearbyAmbushWall() {
             BlockPos origin = this.mob.blockPosition();
             Level level = this.mob.level();
-            BlockPos best = null;
+            BlockPos bestPos = null;
+            net.minecraft.core.Direction bestDir = null;
             double bestDistSq = Double.MAX_VALUE;
+            net.minecraft.core.Direction[] horizDirs = {
+                    net.minecraft.core.Direction.NORTH,
+                    net.minecraft.core.Direction.SOUTH,
+                    net.minecraft.core.Direction.EAST,
+                    net.minecraft.core.Direction.WEST
+            };
 
-            // Sample up to 12 nearby candidates for a climbable wall with a solid ceiling 4-8 blocks above
-            for (int attempt = 0; attempt < 12; attempt++) {
+            // Sample nearby candidates for a climbable wall with clear headroom and a solid ceiling 4-9 blocks above
+            for (int attempt = 0; attempt < 20; attempt++) {
                 int dx = this.mob.random.nextInt(15) - 7;
                 int dz = this.mob.random.nextInt(15) - 7;
                 if (dx == 0 && dz == 0) continue;
                 BlockPos base = origin.offset(dx, 0, dz);
-                if (!level.isEmptyBlock(base) || !level.isEmptyBlock(base.above())) continue;
+                // Must have solid floor below base and open air at base + base.above() + base.above(2)
+                if (level.getBlockState(base.below()).getCollisionShape(level, base.below()).isEmpty()) continue;
+                if (!level.getBlockState(base).getCollisionShape(level, base).isEmpty()) continue;
+                if (!level.getBlockState(base.above()).getCollisionShape(level, base.above()).isEmpty()) continue;
+                if (!level.getBlockState(base.above(2)).getCollisionShape(level, base.above(2)).isEmpty()) continue;
 
-                // Must have a solid wall adjacent to climb
-                boolean hasAdjacentWall = !level.getBlockState(base.north()).isAir()
-                        || !level.getBlockState(base.south()).isAir()
-                        || !level.getBlockState(base.east()).isAir()
-                        || !level.getBlockState(base.west()).isAir();
-                if (!hasAdjacentWall) continue;
-
-                // Check for a solid ceiling overhang 4 to 8 blocks above
-                boolean hasCeiling = false;
-                for (int dy = 4; dy <= 8; dy++) {
+                // Find the lowest solid ceiling above base (must be 4..9 blocks above base)
+                int ceilingDy = -1;
+                for (int dy = 3; dy <= 9; dy++) {
                     BlockPos check = base.above(dy);
                     if (!level.getBlockState(check).getCollisionShape(level, check).isEmpty()) {
-                        hasCeiling = true;
+                        ceilingDy = dy;
                         break;
                     }
                 }
-                if (!hasCeiling) continue;
+                if (ceilingDy < 4) continue;
 
-                double dSq = base.distSqr(origin);
-                if (dSq < bestDistSq) {
-                    bestDistSq = dSq;
-                    best = base;
+                // Check each horizontal direction for a continuous climbable solid wall up toward the ceiling
+                for (net.minecraft.core.Direction dir : horizDirs) {
+                    int wallSolidCount = 0;
+                    for (int wy = 0; wy < ceilingDy; wy++) {
+                        BlockPos wallPos = base.above(wy).relative(dir);
+                        if (!level.getBlockState(wallPos).getCollisionShape(level, wallPos).isEmpty()) {
+                            wallSolidCount++;
+                        }
+                    }
+                    // Require a continuous wall (at least ceilingDy - 1 solid blocks)
+                    if (wallSolidCount < ceilingDy - 1) continue;
+
+                    double dSq = base.distSqr(origin);
+                    if (dSq < bestDistSq) {
+                        bestDistSq = dSq;
+                        bestPos = base;
+                        bestDir = dir;
+                    }
                 }
             }
-            return best;
+            if (bestPos != null && bestDir != null) {
+                this.perchAirPos = bestPos;
+                this.wallDir = bestDir;
+                return true;
+            }
+            return false;
         }
     }
 
@@ -687,13 +793,24 @@ public class RexAraneaEntity extends net.minecraft.world.entity.PathfinderMob im
                 double dZ = target.getZ() - this.mob.getZ();
                 double dist = Math.sqrt(dX * dX + dZ * dZ);
                 
-                if (dist > 1.0) {
-                    double speed = this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED);
-                    this.mob.setDeltaMovement(this.mob.getDeltaMovement().add(dX / dist * speed * 0.2, 0, dZ / dist * speed * 0.2));
+                if (dist > 1.0D) {
+                    double speed = Math.min(0.22D, this.mob.getAttributeValue(Attributes.MOVEMENT_SPEED) * 0.75D);
+                    double vx = (dX / dist) * speed;
+                    double vz = (dZ / dist) * speed;
+                    // Verify there is still a solid ceiling ahead before crawling onto it
+                    boolean ceilingAhead = !this.mob.level().noCollision(
+                            this.mob.getBoundingBox().move(vx * 3.0D, 0.4D, vz * 3.0D));
+                    if (ceilingAhead) {
+                        this.mob.setDeltaMovement(vx, 0.04D, vz);
+                    } else {
+                        this.mob.setDeltaMovement(0.0D, 0.04D, 0.0D);
+                    }
                     
                     float yaw = (float) (Math.atan2(dZ, dX) * (180.0 / Math.PI)) - 90.0f;
                     this.mob.setYRot(yaw);
                     this.mob.yBodyRot = yaw;
+                } else {
+                    this.mob.setDeltaMovement(0.0D, 0.04D, 0.0D);
                 }
             }
         }

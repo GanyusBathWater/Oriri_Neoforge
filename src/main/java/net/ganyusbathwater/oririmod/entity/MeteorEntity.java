@@ -496,21 +496,28 @@ public class MeteorEntity extends Projectile {
             double surfaceY = Math.max(getY(), !targetBlock.equals(BlockPos.ZERO) ? targetBlock.getY() : getY());
 
             float power = this.entityData.get(EXPLOSION_POWER);
-            int particleCount = (int) (10 * power); // Scale count by power
-            float speedScale = power / 15.0f; // Baseline 15 radius = 1x speed
+            // Ground-hugging shockwave smoke: keeps the floor obscured without rising up to block the mushroom or sky
+            int particleCount = net.minecraft.util.Mth.clamp((int) (2.2f * power), 8, 52);
+            float speedScale = Math.min(2.2f, power / 15.0f);
 
             for (int i = 0; i < particleCount; i++) {
                 double angle = this.random.nextDouble() * 2 * Math.PI;
-                // Scale spread velocity with explosion power
-                double speed = (1.0 + this.random.nextDouble() * 4.0) * speedScale;
-                double py = surfaceY + this.random.nextDouble() * (3.0 * speedScale);
+                double speed = (0.7 + this.random.nextDouble() * 2.4) * speedScale;
+                double py = surfaceY + this.random.nextDouble() * 0.85;
 
-                // Massive, lingering dark smoke core
-                this.level().addParticle(ParticleTypes.CAMPFIRE_SIGNAL_SMOKE, getX(), py, getZ(), Math.cos(angle) * speed * 0.8, 0.1, Math.sin(angle) * speed * 0.8);
-                // Faster, medium grey smoke
-                this.level().addParticle(ParticleTypes.LARGE_SMOKE, getX(), py, getZ(), Math.cos(angle) * speed, 0.2, Math.sin(angle) * speed);
-                // Extremely fast, sharp white dust shooting out in front
-                this.level().addParticle(ParticleTypes.POOF, getX(), py, getZ(), Math.cos(angle) * speed * 1.4, 0.3, Math.sin(angle) * speed * 1.4);
+                // Low ground-skimming smoke (replaces massive rising CAMPFIRE_SIGNAL_SMOKE that blocked the sky)
+                if (i % 3 == 0) {
+                    this.level().addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, getX(), py, getZ(),
+                            Math.cos(angle) * speed * 0.65, 0.015, Math.sin(angle) * speed * 0.65);
+                }
+                // Low radial grey dust ring
+                this.level().addParticle(ParticleTypes.LARGE_SMOKE, getX(), py, getZ(),
+                        Math.cos(angle) * speed * 0.85, 0.04, Math.sin(angle) * speed * 0.85);
+                // Fast ground-level shockwave poof
+                if (i % 2 == 0) {
+                    this.level().addParticle(ParticleTypes.POOF, getX(), py, getZ(),
+                            Math.cos(angle) * speed * 1.15, 0.05, Math.sin(angle) * speed * 1.15);
+                }
             }
 
             if (this.level().isClientSide && this.hasVisualOverhaul()) {

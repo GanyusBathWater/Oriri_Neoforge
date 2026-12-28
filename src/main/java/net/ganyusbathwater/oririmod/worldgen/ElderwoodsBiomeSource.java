@@ -529,6 +529,9 @@ public class ElderwoodsBiomeSource extends BiomeSource {
     public static final int SCARLET_CAVE_BASE_BOTTOM_Y = -56;
     public static final int VILE_CAVE_BASE_BOTTOM_Y = -68;
     public static final double VILE_TEMP_THRESHOLD = -0.14;
+    // Climate separation: Elysian Abyss only forms in low/moderate humidity (<= 0.08),
+    // leaving a wide ~200+ block natural Elderwoods Cave buffer before Scarlet (humidity > 0.46).
+    public static final double ELYSIAN_MAX_HUMIDITY = 0.08;
 
     /**
      * Smoothly undulating lower boundary of Scarlet Caves, keeping them safely
@@ -847,27 +850,63 @@ public class ElderwoodsBiomeSource extends BiomeSource {
 
     /**
      * Returns true strictly for 3D Abscess Cave pockets inside underground Scarlet
-     * territory
+    /**
+     * Purely continuous [0..1] Scarlet climate interior factor with ZERO hard biome-border jumps.
+     * Used by ElderwoodsChunkGenerator and Abscess Caves to blend Scarlet/Abscess terrain naturally
+     * into surrounding stone without ever creating flat vertical walls.
+     */
+    public double sampleScarletClimateFactor(int x, int z) {
+        ensureSeedSynced();
+        double cont = sampleContinentalness(x, z);
+        double temp = sampleTemperatureNoise(x, z);
+        double hum = sampleHumidityNoise(x, z);
+        double wx = sampleWarpedX(x, z);
+        double wz = sampleWarpedZ(x, z);
+        double effHighland = computeEffectiveHighland(wx, wz, cont, temp, hum);
+
+        double humFade = hermite01((hum - 0.44) / 0.14);
+        double tempFade = hermite01((0.09 - temp) / 0.09);
+        double contFade = hermite01((cont - 0.04) / 0.10);
+        // effHighland is clamped >= 0.0 (0.0 in all lowlands/Scarlet), so 1.0 at effHighland <= 0 and 0.0 at >= 0.08
+        double highlandFade = hermite01((0.08 - effHighland) / 0.08);
+        return humFade * tempFade * contFade * highlandFade;
+    }
+
+    /**
+     * Validates that a candidate Abscess pocket center (coreX, coreZ) sits cleanly inside Scarlet territory
+     * so every single generated Abscess Cave biome is 100% guaranteed to have its central Heart Chamber and Heart.
+     */
+    public boolean isValidAbscessCoreSite(int coreX, int coreZ) {
+        ensureSeedSynced();
+        if (sampleScarletClimateFactor(coreX, coreZ) < 0.45) {
+            return false;
+        }
+        Holder<Biome> surf = getSurfaceBiome(coreX, coreZ);
+        return surf == scarletSwampBiome || surf == scarletForestBiome || surf == scarletKarstBiome;
+    }
+
+    /**
+     * Returns true strictly for underground points inside an Abscess Cave pocket in Scarlet territory
      * (can occur shallow directly beneath the surface as well as deep underground).
      */
     public boolean isAbscessCaveAt(int x, int y, int z) {
         ensureSeedSynced();
-        Holder<Biome> surfaceBiome = getSurfaceBiome(x, z);
-        if (isHighlandBiome(surfaceBiome) || isAridBiome(surfaceBiome) || surfaceBiome == vilePlainsBiome) {
+        double scarletClimate = sampleScarletClimateFactor(x, z);
+        if (scarletClimate <= 0.12) {
             return false;
         }
+        Holder<Biome> surfaceBiome = getSurfaceBiome(x, z);
         int surfaceY = computeSurfaceHeight(x, z, surfaceBiome);
-        if (surfaceY < 58 || y >= surfaceY - AbscessCaveCarverHelper.SURFACE_COVER_DEPTH
+        int scarletBottomY = getScarletCaveBottomY(x, z);
+        if (surfaceY < 58
+                || y > surfaceY
+                || y < scarletBottomY
                 || y < AbscessCaveCarverHelper.MIN_ABSCESS_Y) {
             return false;
         }
-        boolean isScarletSurface = surfaceBiome == scarletSwampBiome
-                || surfaceBiome == scarletForestBiome
-                || surfaceBiome == scarletKarstBiome;
-        if (!isScarletSurface && sampleHumidityNoise(x, z) <= 0.46) {
-            return false;
-        }
-        return AbscessCaveCarverHelper.isAbscessPocket(x, y, z, surfaceY, syncedSeed);
+        double raw = AbscessCaveCarverHelper.sampleAbscessPocketStrength(
+                x, y, z, surfaceY, syncedSeed, this::isValidAbscessCoreSite);
+        return raw * scarletClimate > 0.08;
     }
 
     /**
@@ -911,26 +950,42 @@ public class ElderwoodsBiomeSource extends BiomeSource {
             col.isHighland = isHighlandBiome(col.surfaceBiome);
             if (col.surfaceY >= 58) {
                 col.caveNoise = sampleCaveNoise(x, z);
+                // ALWAYS sample real continuous humidity (never force -2.0 on Highland/Arid/Vile!)
+                // so Elysian Abyss stays cleanly separated in low-humidity zones with zero flat walls.
+                col.humNoise = sampleHumidityNoise(x, z);
                 boolean eligibleScarlet = !col.isHighland
                         && !isAridBiome(col.surfaceBiome)
                         && col.surfaceBiome != vilePlainsBiome
                         && col.contNoise >= 0.0;
-                if (eligibleScarlet) {
-                    col.humNoise = sampleHumidityNoise(x, z);
-                    col.scarletBottomY = getScarletCaveBottomY(x, z);
-                } else {
-                    col.humNoise = -2.0;
-                    col.scarletBottomY = Integer.MAX_VALUE;
-                }
+                col.scarletBottomY = eligibleScarlet ? getScarletCaveBottomY(x, z) : Integer.MAX_VALUE;
                 col.vileBottomY = (col.surfaceBiome == vilePlainsBiome)
                         ? getVileCaveBottomY(x, z)
                         : Integer.MAX_VALUE;
             } else {
-                col.humNoise = -2.0;
+                col.humNoise = sampleHumidityNoise(x, z);
                 col.scarletBottomY = Integer.MAX_VALUE;
                 col.vileBottomY = Integer.MAX_VALUE;
             }
             col.valid = true;
+        }
+
+        // Check Abscess Caves BEFORE the surface-depth cap so Abscess Caves can breach up to dry surfaces
+        // (while staying sealed below Scarlet Swamp Blood Water ponds so ponds never float or lose swamp surface).
+        double scarletClimate = (col.surfaceY >= 58 && col.scarletBottomY != Integer.MAX_VALUE && col.humNoise > 0.42)
+                ? sampleScarletClimateFactor(x, z)
+                : 0.0;
+        boolean swampBloodWaterProtected = col.surfaceBiome == scarletSwampBiome && col.surfaceY <= 74;
+        int abscessMaxBiomeY = swampBloodWaterProtected ? (col.surfaceY - 6) : (col.surfaceY + 6);
+        if (scarletClimate > 0.14
+                && y >= col.scarletBottomY
+                && y >= AbscessCaveCarverHelper.MIN_ABSCESS_Y
+                && y <= abscessMaxBiomeY) {
+            int sampleY = Math.min(y, col.surfaceY);
+            double abscessStrength = AbscessCaveCarverHelper.sampleAbscessPocketStrength(
+                    x, sampleY, z, col.surfaceY, syncedSeed, this::isValidAbscessCoreSite) * scarletClimate;
+            if (abscessStrength > 0.12) {
+                return abscessCavesBiome;
+            }
         }
 
         if (y >= col.surfaceY - 16) {
@@ -953,24 +1008,18 @@ public class ElderwoodsBiomeSource extends BiomeSource {
             return vileCavesBiome;
         }
 
-        // Strictly zero Elysian Abyss or other biomes inside Scarlet Caves territory.
-        // Elysian Abyss caverns taper closed smoothly in rock before humNoise reaches
-        // 0.44.
+        // Smooth climate-gated Scarlet Caves
         boolean isScarletSurface = col.surfaceBiome == scarletForestBiome
                 || col.surfaceBiome == scarletSwampBiome
                 || col.surfaceBiome == scarletKarstBiome;
-        if ((isScarletSurface || col.humNoise > 0.46)
-                && y >= AbscessCaveCarverHelper.MIN_ABSCESS_Y
-                && AbscessCaveCarverHelper.isAbscessPocket(x, y, z, col.surfaceY, syncedSeed)) {
-            return abscessCavesBiome;
-        }
-        if ((isScarletSurface || col.humNoise > 0.46) && y >= col.scarletBottomY) {
+        if ((isScarletSurface || scarletClimate > 0.35) && col.scarletBottomY != Integer.MAX_VALUE && y >= col.scarletBottomY) {
             return scarletCavesBiome;
         }
-        if (col.caveNoise > 0.20 && col.humNoise <= 0.44 && col.surfaceBiome != vilePlainsBiome) {
+        // Elysian Abyss lives strictly in low/moderate humidity (<= 0.08), separated by a ~200+ block buffer from Scarlet
+        if (col.caveNoise > 0.20 && col.humNoise <= ELYSIAN_MAX_HUMIDITY && col.surfaceBiome != vilePlainsBiome) {
             return elysianAbyssBiome;
         }
-        if (col.caveNoise < -0.15 && col.caveNoise > -0.2 && col.humNoise <= 0.46
+        if (col.caveNoise < -0.15 && col.caveNoise > -0.2 && col.humNoise <= 0.35
                 && col.surfaceBiome != vilePlainsBiome) {
             return crystalCavesBiome;
         }

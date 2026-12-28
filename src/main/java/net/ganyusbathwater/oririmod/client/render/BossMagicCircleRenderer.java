@@ -96,9 +96,15 @@ public final class BossMagicCircleRenderer {
             if (distSq > MAX_RENDER_DIST_SQ || !isCircleVisible(frustum, cc.center, cc.radius)) continue;
             float elapsed = Math.max(0f, (gameTime - cc.startTick) + pt);
             boolean useLod = cc.radius < 4.0f || distSq > 28.0 * 28.0;
+            float chargeProgress = (cc.mode == ElementalMagicCircleType.Mode.AIM_RING && cc.requiredChargeTicks > 0)
+                    ? Mth.clamp((cc.usedTicks + pt) / (float) cc.requiredChargeTicks, 0.0f, 1.0f)
+                    : -1.0f;
+            int effectiveBuild = (cc.requiredChargeTicks > 0)
+                    ? Math.min(12, Math.max(2, cc.requiredChargeTicks))
+                    : 12;
             // Very large duration so charging circles stay active cleanly until released
             renderCircle(poseStack, buffers, cc.center, cc.normal, cc.element, cc.mode,
-                    cc.radius, elapsed, 100000, 12, useLod);
+                    cc.radius, elapsed, 100000, effectiveBuild, useLod, chargeProgress);
         }
 
         poseStack.popPose();
@@ -130,6 +136,15 @@ public final class BossMagicCircleRenderer {
                                     ElementalMagicCircleType el, ElementalMagicCircleType.Mode mode,
                                     float radius, float elapsedTicks, int durationTicks, int buildTicks,
                                     boolean useLod) {
+        renderCircle(poseStack, buffers, center, normal, el, mode, radius, elapsedTicks,
+                durationTicks, buildTicks, useLod, -1.0f);
+    }
+
+    public static void renderCircle(PoseStack poseStack, MultiBufferSource buffers,
+                                    Vec3 center, Vec3 normal,
+                                    ElementalMagicCircleType el, ElementalMagicCircleType.Mode mode,
+                                    float radius, float elapsedTicks, int durationTicks, int buildTicks,
+                                    boolean useLod, float chargeProgress) {
         Vec3 n = normal.lengthSqr() > 1e-6 ? normal.normalize() : new Vec3(0, 1, 0);
         Vec3 upRef = Math.abs(n.y) > 0.94 ? new Vec3(0, 0, 1) : new Vec3(0, 1, 0);
         Vec3 u = upRef.cross(n).normalize();
@@ -148,7 +163,7 @@ public final class BossMagicCircleRenderer {
 
         // Aiming reticle mode: hollow outer ring ONLY — completely unobstructed crosshair sightline!
         if (mode == ElementalMagicCircleType.Mode.AIM_RING) {
-            renderAimRing(buffers.getBuffer(ModRenderTypes.getAdditiveFlare()), mat, center, u, v, n, el, radius, elapsedTicks, buildTicks);
+            renderAimRing(buffers.getBuffer(ModRenderTypes.getAdditiveFlare()), mat, center, u, v, n, el, radius, elapsedTicks, buildTicks, chargeProgress);
             return;
         }
 
@@ -409,9 +424,10 @@ public final class BossMagicCircleRenderer {
     // ═════════════════════════════════════════════════════════════════════════
 
     private static void renderAimRing(VertexConsumer vc, Matrix4f mat, Vec3 center, Vec3 u, Vec3 v, Vec3 n,
-                                      ElementalMagicCircleType el, float radius, float elapsed, int buildTicks) {
+                                      ElementalMagicCircleType el, float radius, float elapsed, int buildTicks,
+                                      float chargeProgress) {
         float buildT = easeOutCubic(Mth.clamp(elapsed / Math.max(1f, buildTicks), 0f, 1f));
-        if (buildT <= 0.01f) return;
+        if (buildT <= 0.01f && chargeProgress < 0f) return;
 
         float pR = el.primaryR(),   pG = el.primaryG(),   pB = el.primaryB();
         float sR = el.secondaryR(), sG = el.secondaryG(), sB = el.secondaryB();
@@ -419,7 +435,7 @@ public final class BossMagicCircleRenderer {
 
         float w = Mth.clamp(radius * 0.013f, 0.010f, 0.024f);
         float spin = elapsed * 0.032f;
-        float sweep = PI * buildT;
+        float sweep = PI * Math.max(0.02f, buildT);
 
         // 1. Sleek twin-etched hollow outer ring + blazing core filament
         drawTwinSweepingRing(vc, mat, center, u, v, n, 0.0f, radius, w,
@@ -471,6 +487,39 @@ public final class BossMagicCircleRenderer {
                 drawDiamondFlare(vc, mat, center, u, v, n, 0.01f,
                         Mth.cos(a) * radius * 0.88f, Mth.sin(a) * radius * 0.88f,
                         w * 2.0f, cR, cG, cB, 0.75f * bT);
+            }
+        }
+
+        // 4. Clockwise 0° -> 360° charge-up progress circle (starts at 12 o'clock / +v, sweeps clockwise as viewed by player)
+        if (chargeProgress >= 0.0f) {
+            float chargeRad = radius * 0.78f;
+            float startAngle = PI * 0.5f; // +v = TOP (12 o'clock)
+            // Faint full-circle track so remaining charge angle is always readable
+            drawArcStrip(vc, mat, center, u, v, n, 0.008f, chargeRad, w * 0.65f,
+                    startAngle, startAngle + TWO_PI, 36,
+                    pR, pG, pB, sR, sG, sB, 0.16f);
+
+            float clamped = Mth.clamp(chargeProgress, 0.0f, 1.0f);
+            if (clamped > 0.005f) {
+                float endAngle = startAngle + TWO_PI * clamped;
+                int segs = Math.max(4, (int) Math.ceil(clamped * 40.0f));
+                boolean ready = clamped >= 0.999f;
+                float readyPulse = ready ? (0.88f + 0.12f * Mth.sin(elapsed * 0.45f)) : 1.0f;
+                float ringWidth = ready ? w * 1.25f : w * 1.05f;
+
+                // Outer elemental glow + crisp core filament
+                drawArcStrip(vc, mat, center, u, v, n, 0.012f, chargeRad, ringWidth,
+                        startAngle, endAngle, segs,
+                        ready ? cR : sR, ready ? cG : sG, ready ? cB : sB,
+                        cR, cG, cB, (ready ? 0.96f : 0.88f) * readyPulse);
+                drawArcStrip(vc, mat, center, u, v, n, 0.016f, chargeRad, ringWidth * 0.42f,
+                        startAngle, endAngle, segs,
+                        cR, cG, cB, cR, cG, cB, (ready ? 0.90f : 0.75f) * readyPulse);
+
+                // Leading tip diamond flare while drawing; top lock flare when full 360° is reached
+                drawDiamondFlare(vc, mat, center, u, v, n, 0.020f,
+                        Mth.cos(endAngle) * chargeRad, Mth.sin(endAngle) * chargeRad,
+                        w * (ready ? 3.2f : 2.8f), cR, cG, cB, 0.98f * readyPulse);
             }
         }
     }

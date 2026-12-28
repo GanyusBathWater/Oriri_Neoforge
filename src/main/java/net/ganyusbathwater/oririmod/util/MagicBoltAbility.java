@@ -11,7 +11,8 @@ public enum MagicBoltAbility {
     APPRENTICE_FIREBALL,
     JOURNEYMAN_FIREBALL,
     WISE_FIREBALL,
-    ETERNAL_ICE;
+    ETERNAL_ICE,
+    SEPSIS;
 
     public static MagicBoltAbility fromId(int id) {
         MagicBoltAbility[] vals = values();

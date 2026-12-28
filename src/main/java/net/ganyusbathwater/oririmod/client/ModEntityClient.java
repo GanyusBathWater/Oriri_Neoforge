@@ -168,5 +168,9 @@ public class ModEntityClient {
                                 net.minecraft.client.renderer.entity.NoopRenderer::new);
                 event.registerEntityRenderer(ModEntities.SATURN_RING_EXPLOSION.get(),
                                 net.ganyusbathwater.oririmod.client.render.planetary.SaturnRingExplosionRenderer::new);
+                event.registerEntityRenderer(ModEntities.ABSCESS_HEART.get(),
+                                net.ganyusbathwater.oririmod.client.render.scarlet.AbscessHeartRenderer::new);
+                event.registerEntityRenderer(ModEntities.PUS_MINE.get(),
+                                net.ganyusbathwater.oririmod.client.render.scarlet.PusMineRenderer::new);
         }
 }

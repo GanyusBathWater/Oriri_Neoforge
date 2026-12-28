@@ -3,12 +3,12 @@
   "temperature": 0.95,
   "downfall": 0.0,
   "effects": {
-    "sky_color": 6706716,
-    "fog_color": 7691032,
-    "water_color": 12495914,
-    "water_fog_color": 5718028,
-    "grass_color": 11598122,
-    "foliage_color": 11598122,
+    "sky_color": 7291702,
+    "fog_color": 8998730,
+    "water_color": 6250335,
+    "water_fog_color": 4337963,
+    "grass_color": 12387589,
+    "foliage_color": 12387589,
     "particle": {
       "options": {
         "type": "oririmod:scarlet_cave_particle"

@@ -28,6 +28,8 @@ public class ModItemModelProvider extends ItemModelProvider {
                 basicItem(ModItems.SEPSIS_INGOT.get());
                 basicItem(ModItems.PUS_SAC.get());
                 basicItem(ModItems.COOKED_PUS_SAC.get());
+                basicItem(ModItems.BLOOD_BALL.get());
+                basicItem(ModItems.PUS_BALL.get());
                 basicItem(ModItems.MANA_MANIFESTATION.get());
                 basicItem(ModItems.MOON_STONE.get());
                 basicItem(ModItems.DAMNED_SOUL.get());
@@ -446,6 +448,7 @@ public class ModItemModelProvider extends ItemModelProvider {
                 basicItem(ModItems.CRIT_GLOVE.get());
                 basicItem(ModItems.DUELLANT_CORTEX.get());
                 basicItem(ModItems.HEART_OF_THE_TANK.get());
+                basicItem(ModItems.SCARLET_HEART.get());
                 basicItem(ModItems.MINERS_LANTERN.get());
                 basicItem(ModItems.MIRROR_OF_THE_VOID.get());
                 basicItem(ModItems.PHOENIX_FEATHER.get());
@@ -519,6 +522,7 @@ public class ModItemModelProvider extends ItemModelProvider {
                 handheldItem(ModItems.STAFF_OF_HELL);
                 handheldItem(ModItems.STAFF_OF_VOID);
                 handheldItem(ModItems.STAFF_OF_ETERNAL_ICE);
+                handheldItem(ModItems.STAFF_OF_SEPSIS);
                 handheldItem(ModItems.DODOCO);
                 handheldItem(ModItems.ONE_THOUSAND_SCREAMS);
                 handheldItem(ModItems.BOOK_OF_AMATEUR);
@@ -711,6 +715,7 @@ public class ModItemModelProvider extends ItemModelProvider {
                 withExistingParent(ModItems.NOXUS_PALADIN_SPAWN_EGG.getId().getPath(), mcLoc("item/template_spawn_egg"));
                 withExistingParent(ModItems.NOXUS_CULTIST_SPAWN_EGG.getId().getPath(), mcLoc("item/template_spawn_egg"));
                 withExistingParent(ModItems.DUNGEON_KEEPER_SPAWN_EGG.getId().getPath(), mcLoc("item/template_spawn_egg"));
+                withExistingParent(ModItems.ABSCESS_HEART_SPAWN_EGG.getId().getPath(), mcLoc("item/template_spawn_egg"));
 
 
 

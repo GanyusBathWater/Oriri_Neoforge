@@ -59,6 +59,8 @@ public class ModBiomeModifiers {
                         "add_scarlet_cave_features");
         public static final ResourceKey<BiomeModifier> ADD_ABSCESS_CAVE_FEATURES = registerKey(
                         "add_abscess_cave_features");
+        public static final ResourceKey<BiomeModifier> ADD_ABSCESS_SURFACE_TREES = registerKey(
+                        "add_abscess_surface_trees");
         public static final ResourceKey<BiomeModifier> ADD_ABSCESS_CAVE_SPAWNS = registerKey(
                         "add_abscess_cave_spawns");
         public static final ResourceKey<BiomeModifier> ADD_ELDERWOODS_CAVE_FEATURES = registerKey(
@@ -359,6 +361,12 @@ public class ModBiomeModifiers {
                                                 HolderSet.direct(placedFeatures.getOrThrow(
                                                                 ModPlacedFeatures.ABSCESS_CAVE_DECORATION_PLACED_KEY)),
                                                 GenerationStep.Decoration.UNDERGROUND_DECORATION));
+                context.register(ADD_ABSCESS_SURFACE_TREES,
+                                new BiomeModifiers.AddFeaturesBiomeModifier(
+                                                abscessCaveBiomes,
+                                                HolderSet.direct(placedFeatures.getOrThrow(
+                                                                ModPlacedFeatures.GROTESQUE_TREE_PLACED_KEY)),
+                                                GenerationStep.Decoration.VEGETAL_DECORATION));
                 context.register(ADD_ABSCESS_CAVE_SPAWNS,
                                 new BiomeModifiers.AddSpawnsBiomeModifier(
                                                 abscessCaveBiomes,

@@ -43,5 +43,6 @@ public class ModEntityEvents {
         event.put(ModEntities.PANDEMONIA.get(), net.ganyusbathwater.oririmod.entity.custom.PandemoniaEntity.createAttributes().build());
         event.put(ModEntities.PANDEMONIA_EYE.get(), net.ganyusbathwater.oririmod.entity.custom.PandemoniaEyeEntity.createAttributes().build());
         event.put(ModEntities.PANDEMONIA_CRYSTAL.get(), net.ganyusbathwater.oririmod.entity.custom.PandemoniaCrystalEntity.createAttributes().build());
+        event.put(ModEntities.ABSCESS_HEART.get(), net.ganyusbathwater.oririmod.entity.custom.AbscessHeartEntity.createAttributes().build());
     }
 }

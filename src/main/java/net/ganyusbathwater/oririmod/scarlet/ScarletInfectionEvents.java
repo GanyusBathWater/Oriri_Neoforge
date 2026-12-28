@@ -101,15 +101,21 @@ public final class ScarletInfectionEvents {
     }
 
     /**
-     * Prevents Scarlet-infected mobs from targeting each other.
+     * Prevents Scarlet-infected mobs from targeting each other, and keeps them passive toward
+     * players wearing the Scarlet Heart vestige (Lv 1+) unless provoked.
      */
     @SubscribeEvent
     public static void onLivingChangeTarget(LivingChangeTargetEvent event) {
         LivingEntity attacker = event.getEntity();
         LivingEntity newTarget = event.getNewAboutToBeSetTarget();
-        if (newTarget != null
-                && ScarletInfectionManager.isInfected(attacker)
-                && ScarletInfectionManager.isInfected(newTarget)) {
+        if (newTarget == null || !ScarletInfectionManager.isInfected(attacker)) {
+            return;
+        }
+        if (ScarletInfectionManager.isInfected(newTarget)) {
+            event.setNewAboutToBeSetTarget(null);
+            return;
+        }
+        if (attacker instanceof Mob mob && ScarletInfectionManager.isPacifiedByScarletHeart(mob, newTarget)) {
             event.setNewAboutToBeSetTarget(null);
         }
     }
@@ -204,6 +210,7 @@ public final class ScarletInfectionEvents {
     /**
      * Every attack by a Scarlet-infected mob rolls to inflict Scarlet Sickness:
      * 5% chance on players, 15% chance on mobs.
+     * Also handles Scarlet Heart Vestige Lv 2+: 15% chance on player attacks to inflict Scarlet Sickness.
      */
     @SubscribeEvent
     public static void onLivingDamagePost(LivingDamageEvent.Post event) {
@@ -214,6 +221,13 @@ public final class ScarletInfectionEvents {
         Entity attacker = event.getSource().getEntity();
         if (attacker != null && ScarletInfectionManager.isInfected(attacker)) {
             ScarletInfectionManager.tryInflictScarletSickness(victim);
+        }
+        if (attacker instanceof Player player
+                && victim != player
+                && !ScarletInfectionManager.isInfected(victim)
+                && net.ganyusbathwater.oririmod.item.custom.vestiges.ScarletHeart.getEquippedLevel(player) >= 2
+                && player.getRandom().nextFloat() < 0.15F) {
+            ScarletInfectionManager.inflictScarletSickness(victim);
         }
     }
 
@@ -231,6 +245,16 @@ public final class ScarletInfectionEvents {
             return;
         }
         if (ScarletInfectionManager.isInfected(victimMob)) {
+            // 1 in 1000 drop chance for Staff of Sepsis from any Scarlet-infected mob (Abscess Heart uses its own 1 in 20 drop)
+            if (!(victimMob instanceof net.ganyusbathwater.oririmod.entity.custom.AbscessHeartEntity)
+                    && victimMob.getRandom().nextInt(1000) == 0) {
+                net.minecraft.world.item.ItemStack staffStack = new net.minecraft.world.item.ItemStack(ModItems.STAFF_OF_SEPSIS.get());
+                net.minecraft.nbt.CompoundTag lvlTag = new net.minecraft.nbt.CompoundTag();
+                lvlTag.putInt("oriri_level", 1);
+                staffStack.set(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
+                        net.minecraft.world.item.component.CustomData.of(lvlTag));
+                victimMob.spawnAtLocation(staffStack);
+            }
             return;
         }
         if (!victimMob.hasEffect(ModEffects.SCARLET_SICKNESS_EFFECT)) {
@@ -250,6 +274,7 @@ public final class ScarletInfectionEvents {
     /**
      * Scarlet Sickness healing reduction: -5% (Lv1), -10% (Lv2), -15% (Lv3),
      * and full cancel at Lv4 on non-boss/miniboss targets.
+     * With Scarlet Heart Vestige Level 3 equipped, this flips into +5% / +10% / +15% bonus healing!
      */
     @SubscribeEvent
     public static void onLivingHeal(LivingHealEvent event) {
@@ -259,12 +284,18 @@ public final class ScarletInfectionEvents {
             return;
         }
         int amp = sickness.getAmplifier();
+        float magnitude = (float) Math.abs(ScarletSicknessEffect.penaltyForAmplifier(amp));
+
+        if (net.ganyusbathwater.oririmod.item.custom.vestiges.ScarletHeart.getEquippedLevel(entity) >= 3) {
+            event.setAmount(event.getAmount() * (1.0F + magnitude));
+            return;
+        }
+
         if (amp >= ScarletSicknessEffect.MAX_AMPLIFIER && !ModTags.Entities.isScarletBossOrMiniboss(entity)) {
             event.setCanceled(true);
             return;
         }
-        float reduction = (float) Math.abs(ScarletSicknessEffect.penaltyForAmplifier(amp));
-        float newAmount = event.getAmount() * Math.max(0.0F, 1.0F - reduction);
+        float newAmount = event.getAmount() * Math.max(0.0F, 1.0F - magnitude);
         if (newAmount <= 0.0F) {
             event.setCanceled(true);
         } else {
@@ -326,14 +357,26 @@ public final class ScarletInfectionEvents {
                 sl.getServer().execute(() -> {
                     if (entity.isAlive() && !entity.isRemoved()
                             && entity.hasEffect(ModEffects.SCARLET_SICKNESS_EFFECT)) {
-                        entity.addEffect(new MobEffectInstance(
-                                ModEffects.ANTI_HEAL_EFFECT,
-                                duration,
-                                0,
-                                false,
-                                true,
-                                true
-                        ));
+                        if (net.ganyusbathwater.oririmod.item.custom.vestiges.ScarletHeart.getEquippedLevel(entity) >= 3) {
+                            entity.removeEffect(ModEffects.ANTI_HEAL_EFFECT);
+                            entity.addEffect(new MobEffectInstance(
+                                    net.minecraft.world.effect.MobEffects.REGENERATION,
+                                    duration,
+                                    0,
+                                    false,
+                                    true,
+                                    true
+                            ));
+                        } else {
+                            entity.addEffect(new MobEffectInstance(
+                                    ModEffects.ANTI_HEAL_EFFECT,
+                                    duration,
+                                    0,
+                                    false,
+                                    true,
+                                    true
+                            ));
+                        }
                     }
                 });
             }

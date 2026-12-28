@@ -79,19 +79,37 @@ public class ScarletSicknessEffect extends MobEffect {
             }
 
             // Level 4 (amp >= 3) continuously maintains Anti-Heal on non-boss/miniboss targets
+            // (or Regeneration I when wearing Scarlet Heart Vestige Level 3!)
             if (amplifier >= MAX_AMPLIFIER && !ModTags.Entities.isScarletBossOrMiniboss(entity)) {
                 MobEffectInstance sickness = entity.getEffect(ModEffects.SCARLET_SICKNESS_EFFECT);
                 int remaining = sickness != null ? sickness.getDuration() : 40;
-                MobEffectInstance existingAntiHeal = entity.getEffect(ModEffects.ANTI_HEAL_EFFECT);
-                if (existingAntiHeal == null || existingAntiHeal.getDuration() < Math.min(remaining, 40)) {
-                    entity.addEffect(new MobEffectInstance(
-                            ModEffects.ANTI_HEAL_EFFECT,
-                            Math.max(40, remaining),
-                            0,
-                            false,
-                            true,
-                            true
-                    ));
+                if (net.ganyusbathwater.oririmod.item.custom.vestiges.ScarletHeart.getEquippedLevel(entity) >= 3) {
+                    if (entity.hasEffect(ModEffects.ANTI_HEAL_EFFECT)) {
+                        entity.removeEffect(ModEffects.ANTI_HEAL_EFFECT);
+                    }
+                    MobEffectInstance existingRegen = entity.getEffect(net.minecraft.world.effect.MobEffects.REGENERATION);
+                    if (existingRegen == null || existingRegen.getDuration() < Math.min(remaining, 40)) {
+                        entity.addEffect(new MobEffectInstance(
+                                net.minecraft.world.effect.MobEffects.REGENERATION,
+                                Math.max(40, remaining),
+                                0,
+                                false,
+                                true,
+                                true
+                        ));
+                    }
+                } else {
+                    MobEffectInstance existingAntiHeal = entity.getEffect(ModEffects.ANTI_HEAL_EFFECT);
+                    if (existingAntiHeal == null || existingAntiHeal.getDuration() < Math.min(remaining, 40)) {
+                        entity.addEffect(new MobEffectInstance(
+                                ModEffects.ANTI_HEAL_EFFECT,
+                                Math.max(40, remaining),
+                                0,
+                                false,
+                                true,
+                                true
+                        ));
+                    }
                 }
             }
         }

@@ -1,5 +1,6 @@
 package net.ganyusbathwater.oririmod.entity.custom;
 
+import net.ganyusbathwater.oririmod.damage.ModDamageTypes;
 import net.ganyusbathwater.oririmod.entity.ModEntities;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.syncher.EntityDataAccessor;
@@ -75,7 +76,7 @@ public class PlanetaryDebrisEntity extends Entity {
         int targetId = this.entityData.get(DATA_TARGET_ENTITY_ID);
         Entity target = targetId >= 0 ? this.level().getEntity(targetId) : null;
 
-        if (target == null || !target.isAlive() || this.tickCount > 110) {
+        if (target == null || !target.isAlive() || this.tickCount > 220) {
             if (!this.level().isClientSide) {
                 this.discard();
             }
@@ -130,7 +131,7 @@ public class PlanetaryDebrisEntity extends Entity {
                 this.level().playSound(null, newPos.x, newPos.y, newPos.z,
                         net.minecraft.sounds.SoundEvents.STONE_BREAK, net.minecraft.sounds.SoundSource.HOSTILE, 1.4f, 0.7f);
                 for (LivingEntity hit : hits) {
-                    hit.hurt(this.damageSources().fallingBlock(this), 4.0f);
+                    hit.hurt(ModDamageTypes.getSingularityDamage(this.level(), this), 6.0f);
                     // Apply strong inward knockback AFTER hurt() so it reliably shoves the player back toward the black hole!
                     Vec3 inward = new Vec3(target.getX() - hit.getX(), 0.0, target.getZ() - hit.getZ());
                     if (inward.lengthSqr() > 1e-4) {

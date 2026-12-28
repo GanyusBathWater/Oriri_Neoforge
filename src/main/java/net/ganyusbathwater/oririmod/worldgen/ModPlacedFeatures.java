@@ -68,6 +68,8 @@ public class ModPlacedFeatures {
                         "scarlet_passion_flower_placed");
         public static final ResourceKey<PlacedFeature> ABSCESS_CAVE_DECORATION_PLACED_KEY = registerKey(
                         "abscess_cave_decoration_placed");
+        public static final ResourceKey<PlacedFeature> GROTESQUE_TREE_PLACED_KEY = registerKey(
+                        "grotesque_tree_placed");
         public static final ResourceKey<PlacedFeature> SCARLET_LILY_PATCH_PLACED_KEY = registerKey(
                         "scarlet_lily_patch_placed");
 
@@ -325,15 +327,26 @@ public class ModPlacedFeatures {
                                 PlacementUtils.HEIGHTMAP_WORLD_SURFACE,
                                 BiomeFilter.biome()));
 
-                // Abscess Caves underground decoration (samples shallow and deep bands so every pocket decorates)
+                // Abscess Caves decoration (samples deep underground all the way up to surface breaches)
                 var configuredAbscessDecor = configuredFeatures
                                 .getOrThrow(ModConfiguredFeatures.ABSCESS_CAVE_DECORATION_KEY);
                 register(context, ABSCESS_CAVE_DECORATION_PLACED_KEY, configuredAbscessDecor, List.of(
-                                CountPlacement.of(3),
+                                CountPlacement.of(4),
                                 InSquarePlacement.spread(),
                                 HeightRangePlacement.uniform(
                                                 net.minecraft.world.level.levelgen.VerticalAnchor.absolute(-84),
-                                                net.minecraft.world.level.levelgen.VerticalAnchor.absolute(52)),
+                                                net.minecraft.world.level.levelgen.VerticalAnchor.absolute(118)),
+                                BiomeFilter.biome()));
+
+                // Grotesque Trees (~9 blocks tall: Bone Block stems, Blood Sludge leaves, Membrane/Pus Vein vines)
+                // Generates strictly where Abscess Caves open directly onto the surface!
+                var configuredGrotesqueTree = configuredFeatures
+                                .getOrThrow(ModConfiguredFeatures.GROTESQUE_TREE_KEY);
+                register(context, GROTESQUE_TREE_PLACED_KEY, configuredGrotesqueTree, List.of(
+                                CountPlacement.of(5),
+                                InSquarePlacement.spread(),
+                                net.minecraft.world.level.levelgen.placement.HeightmapPlacement
+                                                .onHeightmap(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE_WG),
                                 BiomeFilter.biome()));
 
                 // Scarlet Lily Patch - only on water

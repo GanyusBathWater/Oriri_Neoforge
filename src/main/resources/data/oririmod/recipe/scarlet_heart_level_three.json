@@ -1,0 +1,27 @@
+{
+    "type": "oririmod:magic_equinox_upgrade",
+    "top": {
+        "item": "oririmod:power_soul"
+    },
+    "left": {
+        "item": "oririmod:sepsis_ingot_block"
+    },
+    "center": {
+        "item": "oririmod:scarlet_heart"
+    },
+    "right": {
+        "item": "oririmod:sepsis_ingot_block"
+    },
+    "bottom": {
+        "item": "oririmod:scarlet_passion_flower"
+    },
+    "template": {
+        "item": "oririmod:magic_upgrade_template"
+    },
+    "result": {
+        "id": "oririmod:scarlet_heart",
+        "count": 1
+    },
+    "mana_cost": 200,
+    "required_level": 2
+}

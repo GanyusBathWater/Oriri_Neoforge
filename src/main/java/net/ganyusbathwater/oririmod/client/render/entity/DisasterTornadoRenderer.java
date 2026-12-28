@@ -10,6 +10,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.LightTexture;
 import net.minecraft.client.renderer.MultiBufferSource;
 import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.entity.EntityRenderer;
 import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -20,17 +21,22 @@ import net.minecraft.tags.BiomeTags;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.AABB;
 import org.joml.Matrix4f;
 
 import java.util.Map;
 import java.util.WeakHashMap;
 
 /**
- * Procedural shader-compatible renderer for the Natural Disaster Tornado.
+ * High-FPS procedural shader-compatible renderer for the Natural Disaster Tornado.
  *
- * <p>Constructs dynamic swirling ribbon cylinders along a Perlin-bent spine curve.
- * Avoids rigid 3D models while remaining fully compatible with Iris/Sodium shaders,
- * fog, ambient sky lighting, and Bloom.
+ * <p>Optimizations:
+ * <ul>
+ *   <li>Frustum &amp; distance culling (no rendering behind camera or beyond 220 blocks).</li>
+ *   <li>Backface-culled, non-sorted {@link ModRenderTypes#getTornadoVortexCulled} (eliminates CPU quad sort and halves overdraw).</li>
+ *   <li>Distance-based cylinder &amp; orbiting-debris LOD + precomputed per-ring sin/cos tables (zero inner-loop trig).</li>
+ *   <li>Per-entity cached biome color lookup (updated every 20 ticks instead of every frame).</li>
+ * </ul>
  */
 public class DisasterTornadoRenderer extends EntityRenderer<DisasterTornadoEntity> {
 
@@ -39,19 +45,41 @@ public class DisasterTornadoRenderer extends EntityRenderer<DisasterTornadoEntit
     private static final ResourceLocation SMOKE_TEXTURE =
             ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "textures/entity/explosion_smoke.png");
 
-    private static final RenderType VORTEX_SHEATH_LAYER = ModRenderTypes.getTornadoVortex(BEAM_NOISE_TEXTURE);
-    private static final RenderType DUST_CORE_LAYER = ModRenderTypes.getTornadoVortex(SMOKE_TEXTURE);
+    private static final RenderType VORTEX_SHEATH_LAYER = ModRenderTypes.getTornadoVortexCulled(BEAM_NOISE_TEXTURE);
+    private static final RenderType DUST_CORE_LAYER = ModRenderTypes.getTornadoVortexCulled(SMOKE_TEXTURE);
 
-    // Smoothly interpolated per-entity color state: [coreR, coreG, coreB, sheathR, sheathG, sheathB]
-    private static final Map<DisasterTornadoEntity, float[]> SMOOTHED_COLORS = new WeakHashMap<>();
+    private static final double MAX_RENDER_DIST_SQ = 220.0 * 220.0;
+
+    private static final class CachedColorState {
+        final float[] current = new float[6];
+        final float[] target = new float[6];
+        int lastBiomeCheckBucket = Integer.MIN_VALUE;
+    }
+
+    private static final Map<DisasterTornadoEntity, CachedColorState> COLOR_CACHE = new WeakHashMap<>();
+
+    // Reusable scratch buffers (render thread only) to avoid per-frame allocations
+    private final float[] ringCos = new float[20];
+    private final float[] ringSin = new float[20];
 
     public DisasterTornadoRenderer(EntityRendererProvider.Context context) {
         super(context);
     }
 
     @Override
-    public boolean shouldRender(DisasterTornadoEntity livingEntity, net.minecraft.client.renderer.culling.Frustum camera, double camX, double camY, double camZ) {
-        return true;
+    public boolean shouldRender(DisasterTornadoEntity entity, Frustum camera, double camX, double camY, double camZ) {
+        double dx = entity.getX() - camX;
+        double dz = entity.getZ() - camZ;
+        if (dx * dx + dz * dz > MAX_RENDER_DIST_SQ) {
+            return false;
+        }
+        float topR = Math.max(16.0f, entity.getTopRadius() * 1.35f + 20.0f);
+        float height = Math.max(20.0f, entity.getFunnelHeight() + 8.0f);
+        float skirt = Math.max(6.0f, entity.getGroundSkirtDepth());
+        AABB cullBox = new AABB(
+                entity.getX() - topR, entity.getY() - skirt, entity.getZ() - topR,
+                entity.getX() + topR, entity.getY() + height, entity.getZ() + topR);
+        return camera.isVisible(cullBox);
     }
 
     @Override
@@ -68,85 +96,94 @@ public class DisasterTornadoRenderer extends EntityRenderer<DisasterTornadoEntit
 
         float time = entity.tickCount + partialTick;
 
-        // Resolve biome-based palette and smoothly morph color as the tornado moves between biomes
-        float[] targetColors = resolveBiomeColors(entity);
-        float[] currentColors = SMOOTHED_COLORS.computeIfAbsent(entity, e -> targetColors.clone());
+        // Cache biome palette lookup every 20 ticks instead of every frame
+        CachedColorState colorState = COLOR_CACHE.get(entity);
+        int bucket = entity.tickCount / 20;
+        if (colorState == null) {
+            colorState = new CachedColorState();
+            resolveBiomeColors(entity, colorState.target);
+            System.arraycopy(colorState.target, 0, colorState.current, 0, 6);
+            colorState.lastBiomeCheckBucket = bucket;
+            COLOR_CACHE.put(entity, colorState);
+        } else if (colorState.lastBiomeCheckBucket != bucket) {
+            resolveBiomeColors(entity, colorState.target);
+            colorState.lastBiomeCheckBucket = bucket;
+        }
+
         float lerpSpeed = 0.035f;
+        float[] currentColors = colorState.current;
+        float[] targetColors = colorState.target;
         for (int c = 0; c < 6; c++) {
             currentColors[c] = Mth.lerp(lerpSpeed, currentColors[c], targetColors[c]);
         }
 
+        // Distance-based LOD for cylinder tessellation and orbiting debris
+        double distSq = this.entityRenderDispatcher.distanceToSqr(entity);
+        boolean farLod = distSq > 85.0 * 85.0;
+        int coreSlices = farLod ? 11 : 18;
+        int coreSegs = farLod ? 10 : 14;
+        int sheathSlices = farLod ? 12 : 20;
+        int sheathSegs = farLod ? 12 : 16;
+
         poseStack.pushPose();
 
-        // 1. Render Inner Dust Core Cylinder (High resolution slices + seamless downward terrain skirt)
+        // 1. Render Inner Dust Core Cylinder (backface-culled, non-sorted, precomputed sin/cos)
         VertexConsumer coreConsumer = buffer.getBuffer(DUST_CORE_LAYER);
         renderVortexCylinder(poseStack, coreConsumer, time, totalHeight, skirtDepth,
-                baseRadius * 0.85f, topRadius * 0.82f, 36, 18,
-                currentColors[0], currentColors[1], currentColors[2], 0.84f, 0.06f, 0.035f, packedLight);
+                baseRadius * 0.85f, topRadius * 0.82f, coreSlices, coreSegs,
+                currentColors[0], currentColors[1], currentColors[2], 0.86f, 0.06f, 0.035f, packedLight);
 
-        // 2. Render Outer Swirling Wind Ribbons (Depth-writing emissive vortex + seamless downward terrain skirt)
+        // 2. Render Outer Swirling Wind Ribbons
         VertexConsumer sheathConsumer = buffer.getBuffer(VORTEX_SHEATH_LAYER);
         renderVortexCylinder(poseStack, sheathConsumer, time, totalHeight, skirtDepth,
-                baseRadius * 1.15f, topRadius * 1.05f, 40, 24,
+                baseRadius * 1.15f, topRadius * 1.05f, sheathSlices, sheathSegs,
                 currentColors[3], currentColors[4], currentColors[5], 0.68f, -0.09f, 0.055f, LightTexture.FULL_BRIGHT);
 
-        // 3. Render Orbiting 3D Debris Blocks Tumbling Up the Funnel Wall
-        renderOrbitingDebris(entity, poseStack, buffer, time, totalHeight, baseRadius, topRadius, packedLight);
+        // 3. Render Orbiting 3D Debris Blocks (distance-culled & LOD-capped to prevent draw-call explosion)
+        int debrisCount = distSq < 64.0 * 64.0 ? 12 : (distSq < 115.0 * 115.0 ? 6 : 0);
+        if (debrisCount > 0) {
+            renderOrbitingDebris(entity, poseStack, buffer, time, totalHeight, baseRadius, topRadius, packedLight, debrisCount);
+        }
 
         poseStack.popPose();
         super.render(entity, entityYaw, partialTick, poseStack, buffer, packedLight);
     }
 
-    /**
-     * Computes target [coreR, coreG, coreB, sheathR, sheathG, sheathB] based on the tornado's current biome.
-     */
-    private static float[] resolveBiomeColors(DisasterTornadoEntity entity) {
+    private static void resolveBiomeColors(DisasterTornadoEntity entity, float[] out) {
         Holder<Biome> biome = entity.level().getBiome(entity.blockPosition());
         String path = biome.unwrapKey()
                 .map(ResourceKey::location)
                 .map(ResourceLocation::getPath)
                 .orElse("");
 
-        // Scarlet biomes & Crimson Nether -> Deep Crimson Red
         if (path.contains("scarlet") || path.contains("crimson")) {
-            return new float[] { 0.56f, 0.10f, 0.12f, 0.95f, 0.24f, 0.26f };
-        }
-        // Vile Plains / Vile Caves -> Dark Violet-Purple
-        if (path.contains("vile") || path.contains("end_") || path.equals("the_end")) {
-            return new float[] { 0.38f, 0.15f, 0.54f, 0.78f, 0.40f, 0.98f };
-        }
-        // Desert / Golden Desert / Beach -> Golden-Yellow Sandstorm
-        if (path.contains("desert") || path.contains("beach") || biome.is(BiomeTags.IS_BEACH)) {
-            return new float[] { 0.78f, 0.64f, 0.26f, 0.98f, 0.88f, 0.44f };
-        }
-        // Golden Savanna / Mesa / Badlands -> Warm Terracotta-Amber Dust Devil
-        if (path.contains("mesa") || path.contains("savanna") || biome.is(BiomeTags.IS_BADLANDS) || biome.is(BiomeTags.IS_SAVANNA)) {
-            return new float[] { 0.72f, 0.46f, 0.22f, 0.96f, 0.72f, 0.38f };
-        }
-        // Snowy / Frozen / Alpine Summit -> Icy White-Cyan Blizzard Funnel
-        if (path.contains("snow") || path.contains("ice") || path.contains("frozen")
+            setColors(out, 0.56f, 0.10f, 0.12f, 0.95f, 0.24f, 0.26f);
+        } else if (path.contains("vile") || path.contains("end_") || path.equals("the_end")) {
+            setColors(out, 0.38f, 0.15f, 0.54f, 0.78f, 0.40f, 0.98f);
+        } else if (path.contains("desert") || path.contains("beach") || biome.is(BiomeTags.IS_BEACH)) {
+            setColors(out, 0.78f, 0.64f, 0.26f, 0.98f, 0.88f, 0.44f);
+        } else if (path.contains("mesa") || path.contains("savanna") || biome.is(BiomeTags.IS_BADLANDS) || biome.is(BiomeTags.IS_SAVANNA)) {
+            setColors(out, 0.72f, 0.46f, 0.22f, 0.96f, 0.72f, 0.38f);
+        } else if (path.contains("snow") || path.contains("ice") || path.contains("frozen")
                 || path.contains("glacier") || path.contains("summit") || biome.value().getBaseTemperature() <= 0.15f) {
-            return new float[] { 0.72f, 0.84f, 0.92f, 0.95f, 0.98f, 1.00f };
-        }
-        // Oceans / Silent Depths / Rivers / Lagoons -> Waterspout Teal-Blue
-        if (path.contains("silent_") || path.contains("lagoon") || path.contains("valley")
+            setColors(out, 0.72f, 0.84f, 0.92f, 0.95f, 0.98f, 1.00f);
+        } else if (path.contains("silent_") || path.contains("lagoon") || path.contains("valley")
                 || biome.is(BiomeTags.IS_OCEAN) || biome.is(BiomeTags.IS_DEEP_OCEAN) || biome.is(BiomeTags.IS_RIVER)) {
-            return new float[] { 0.16f, 0.40f, 0.54f, 0.56f, 0.86f, 0.98f };
+            setColors(out, 0.16f, 0.40f, 0.54f, 0.56f, 0.86f, 0.98f);
+        } else if (path.contains("elder")) {
+            setColors(out, 0.18f, 0.36f, 0.44f, 0.58f, 0.86f, 0.94f);
+        } else if (path.contains("swamp") || path.contains("mangrove") || biome.is(BiomeTags.IS_JUNGLE)) {
+            setColors(out, 0.24f, 0.36f, 0.20f, 0.62f, 0.80f, 0.54f);
+        } else if (path.contains("cherry")) {
+            setColors(out, 0.56f, 0.36f, 0.44f, 0.96f, 0.74f, 0.82f);
+        } else {
+            setColors(out, 0.24f, 0.22f, 0.20f, 0.88f, 0.88f, 0.92f);
         }
-        // Elderwoods / Elder Highlands -> Mystical Deep Cyan-Slate
-        if (path.contains("elder")) {
-            return new float[] { 0.18f, 0.36f, 0.44f, 0.58f, 0.86f, 0.94f };
-        }
-        // Swamp / Mangrove / Jungle -> Murky Mossy Green
-        if (path.contains("swamp") || path.contains("mangrove") || biome.is(BiomeTags.IS_JUNGLE)) {
-            return new float[] { 0.24f, 0.36f, 0.20f, 0.62f, 0.80f, 0.54f };
-        }
-        // Cherry / Flower biomes -> Soft Blossom Pink-Grey
-        if (path.contains("cherry")) {
-            return new float[] { 0.56f, 0.36f, 0.44f, 0.96f, 0.74f, 0.82f };
-        }
-        // Default (Plains, Forests, Hills, etc.) -> Classic Stormy Charcoal-Grey
-        return new float[] { 0.24f, 0.22f, 0.20f, 0.88f, 0.88f, 0.92f };
+    }
+
+    private static void setColors(float[] out, float cR, float cG, float cB, float sR, float sG, float sB) {
+        out[0] = cR; out[1] = cG; out[2] = cB;
+        out[3] = sR; out[4] = sG; out[5] = sB;
     }
 
     private void renderVortexCylinder(PoseStack poseStack, VertexConsumer consumer, float time,
@@ -154,94 +191,93 @@ public class DisasterTornadoRenderer extends EntityRenderer<DisasterTornadoEntit
                                       int radialSegments, float r, float g, float b, float alpha,
                                       float rotSpeed, float vSpeed, int light) {
         Matrix4f mat = poseStack.last().pose();
-        int skirtSlices = Math.max(4, Mth.ceil(skirtDepth / 2.5f));
+        int skirtSlices = Math.min(4, Math.max(2, Mth.ceil(skirtDepth / 6.0f)));
         int totalSlices = skirtSlices + verticalSlices;
+        float invSegs = 1.0f / radialSegments;
+        float invHeight = 1.0f / height;
+        float invSkirt = 1.0f / Math.max(1.0f, skirtDepth);
+
+        // Precompute cos/sin for each radial angle ONCE per cylinder (instead of 4x per quad!)
+        float baseAngle = time * rotSpeed;
+        float angleStep = ((float) Math.PI * 2.0f) * invSegs;
+        for (int j = 0; j <= radialSegments; j++) {
+            float ang = j * angleStep + baseAngle;
+            ringCos[j] = Mth.cos(ang);
+            ringSin[j] = Mth.sin(ang);
+        }
+
+        // Compute initial ring 0 values and carry forward slice-to-slice (halves pow & spine evaluations)
+        float y0 = -skirtDepth;
+        float t0 = y0 * invHeight;
+        float rad0 = rBase * 1.06f;
+        float offX0 = 0.0f;
+        float offZ0 = 0.0f;
+        float v0 = -(time * vSpeed + t0 * 3.0f);
 
         for (int i = 0; i < totalSlices; i++) {
-            float y0 = (i < skirtSlices)
-                    ? -skirtDepth + (i / (float) skirtSlices) * skirtDepth
-                    : ((i - skirtSlices) / (float) verticalSlices) * height;
             float y1 = (i + 1 <= skirtSlices)
                     ? -skirtDepth + ((i + 1) / (float) skirtSlices) * skirtDepth
                     : (((i + 1) - skirtSlices) / (float) verticalSlices) * height;
-
-            float t0 = y0 / height;
-            float t1 = y1 / height;
-
-            // Above ground: curved expansion (narrow ground spout, dramatic cloud-base trumpet).
-            // Below y=0 (terrain skirt): keep grounded at rBase with a gentle ground-hugging flare so
-            // the funnel bottom never visibly cuts off in midair on hills, slopes, or cliffs.
-            float rad0 = y0 >= 0.0f
-                    ? rBase + (rTop - rBase) * (float) Math.pow(t0, 1.55)
-                    : rBase * (1.0f + 0.06f * Mth.clamp(-y0 / Math.max(1.0f, skirtDepth), 0.0f, 1.0f));
+            float t1 = y1 * invHeight;
             float rad1 = y1 >= 0.0f
                     ? rBase + (rTop - rBase) * (float) Math.pow(t1, 1.55)
-                    : rBase * (1.0f + 0.06f * Mth.clamp(-y1 / Math.max(1.0f, skirtDepth), 0.0f, 1.0f));
-
-            // Bending spine offsets (anchored to 0 below y=0 so the terrain skirt plunges straight down)
-            float offX0 = getSpineOffsetX(time, y0);
-            float offZ0 = getSpineOffsetZ(time, y0);
+                    : rBase * (1.0f + 0.06f * Mth.clamp(-y1 * invSkirt, 0.0f, 1.0f));
             float offX1 = getSpineOffsetX(time, y1);
             float offZ1 = getSpineOffsetZ(time, y1);
-
-            float v0 = -(time * vSpeed + t0 * 3.0f);
             float v1 = -(time * vSpeed + t1 * 3.0f);
 
             for (int j = 0; j < radialSegments; j++) {
-                float angle0 = (j / (float) radialSegments) * ((float) Math.PI * 2.0f) + (time * rotSpeed);
-                float angle1 = ((j + 1) / (float) radialSegments) * ((float) Math.PI * 2.0f) + (time * rotSpeed);
+                float c0 = ringCos[j], s0 = ringSin[j];
+                float c1 = ringCos[j + 1], s1 = ringSin[j + 1];
+                float u0 = j * invSegs;
+                float u1 = (j + 1) * invSegs;
 
-                float u0 = j / (float) radialSegments;
-                float u1 = (j + 1) / (float) radialSegments;
+                float x00 = offX0 + c0 * rad0;
+                float z00 = offZ0 + s0 * rad0;
+                float x10 = offX0 + c1 * rad0;
+                float z10 = offZ0 + s1 * rad0;
+                float x01 = offX1 + c0 * rad1;
+                float z01 = offZ1 + s0 * rad1;
+                float x11 = offX1 + c1 * rad1;
+                float z11 = offZ1 + s1 * rad1;
 
-                float x00 = offX0 + (float) Math.cos(angle0) * rad0;
-                float z00 = offZ0 + (float) Math.sin(angle0) * rad0;
-
-                float x10 = offX0 + (float) Math.cos(angle1) * rad0;
-                float z10 = offZ0 + (float) Math.sin(angle1) * rad0;
-
-                float x01 = offX1 + (float) Math.cos(angle0) * rad1;
-                float z01 = offZ1 + (float) Math.sin(angle0) * rad1;
-
-                float x11 = offX1 + (float) Math.cos(angle1) * rad1;
-                float z11 = offZ1 + (float) Math.sin(angle1) * rad1;
-
-                // Quad vertex definitions
-                consumer.addVertex(mat, x00, y0, z00).setColor(r, g, b, alpha).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0.0f, 1.0f, 0.0f);
-                consumer.addVertex(mat, x10, y0, z10).setColor(r, g, b, alpha).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0.0f, 1.0f, 0.0f);
-                consumer.addVertex(mat, x11, y1, z11).setColor(r, g, b, alpha).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0.0f, 1.0f, 0.0f);
-                consumer.addVertex(mat, x01, y1, z01).setColor(r, g, b, alpha).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(0.0f, 1.0f, 0.0f);
+                // Counter-clockwise outward-facing winding so CULL properly culls hidden backfaces
+                consumer.addVertex(mat, x00, y0, z00).setColor(r, g, b, alpha).setUv(u0, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(c0, 0.15f, s0);
+                consumer.addVertex(mat, x01, y1, z01).setColor(r, g, b, alpha).setUv(u0, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(c0, 0.15f, s0);
+                consumer.addVertex(mat, x11, y1, z11).setColor(r, g, b, alpha).setUv(u1, v1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(c1, 0.15f, s1);
+                consumer.addVertex(mat, x10, y0, z10).setColor(r, g, b, alpha).setUv(u1, v0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(light).setNormal(c1, 0.15f, s1);
             }
+
+            y0 = y1;
+            rad0 = rad1;
+            offX0 = offX1;
+            offZ0 = offZ1;
+            v0 = v1;
         }
     }
 
     private void renderOrbitingDebris(DisasterTornadoEntity entity, PoseStack poseStack, MultiBufferSource buffer,
-                                      float time, float totalHeight, float baseRadius, float topRadius, int packedLight) {
+                                      float time, float totalHeight, float baseRadius, float topRadius,
+                                      int packedLight, int debrisCount) {
         Minecraft mc = Minecraft.getInstance();
-        int debrisCount = 36;
+        float angleStride = ((float) Math.PI * 2.0f) / debrisCount;
 
         for (int i = 0; i < debrisCount; i++) {
-            // Distribute debris along the funnel height
-            float heightRatio = ((i * 0.055f + (time * 0.008f)) % 0.85f) + 0.05f;
+            float heightRatio = ((i * 0.085f + (time * 0.008f)) % 0.85f) + 0.05f;
             float debY = heightRatio * totalHeight;
+            float debRad = (baseRadius + (topRadius - baseRadius) * (float) Math.pow(heightRatio, 1.55)) * 0.96f;
+            float debAngle = (time * 0.12f) + (i * angleStride);
 
-            float debRad = (baseRadius + (topRadius - baseRadius) * (float) Math.pow(heightRatio, 1.55)) * 0.95f;
-
-            // Helical orbit angle
-            float debAngle = (time * 0.12f) + (i * ((float) Math.PI * 2.0f / debrisCount));
-
-            float debX = getSpineOffsetX(time, debY) + (float) Math.cos(debAngle) * debRad;
-            float debZ = getSpineOffsetZ(time, debY) + (float) Math.sin(debAngle) * debRad;
+            float debX = getSpineOffsetX(time, debY) + Mth.cos(debAngle) * debRad;
+            float debZ = getSpineOffsetZ(time, debY) + Mth.sin(debAngle) * debRad;
 
             BlockState debrisState = entity.getDebrisState(i);
 
             poseStack.pushPose();
             poseStack.translate(debX, debY, debZ);
-            // Chaotic tumble rotations
             poseStack.mulPose(Axis.XP.rotationDegrees(time * 6.0f + i * 45.0f));
             poseStack.mulPose(Axis.YP.rotationDegrees(time * 8.0f + i * 30.0f));
-            poseStack.mulPose(Axis.ZP.rotationDegrees(time * 5.0f + i * 60.0f));
-            poseStack.scale(0.55f, 0.55f, 0.55f);
+            poseStack.scale(0.62f, 0.62f, 0.62f);
 
             mc.getBlockRenderer().renderSingleBlock(debrisState, poseStack, buffer, packedLight, OverlayTexture.NO_OVERLAY);
             poseStack.popPose();
@@ -250,12 +286,12 @@ public class DisasterTornadoRenderer extends EntityRenderer<DisasterTornadoEntit
 
     private static float getSpineOffsetX(float time, float y) {
         if (y <= 0.0f) return 0.0f;
-        return (float) (Math.sin(time * 0.04 + y * 0.08) * (y * 0.14) + Math.cos(time * 0.02 + y * 0.05) * (y * 0.1));
+        return Mth.sin(time * 0.04f + y * 0.08f) * (y * 0.14f) + Mth.cos(time * 0.02f + y * 0.05f) * (y * 0.1f);
     }
 
     private static float getSpineOffsetZ(float time, float y) {
         if (y <= 0.0f) return 0.0f;
-        return (float) (Math.cos(time * 0.035 + y * 0.07) * (y * 0.14) - Math.sin(time * 0.02 + y * 0.04) * (y * 0.1));
+        return Mth.cos(time * 0.035f + y * 0.07f) * (y * 0.14f) - Mth.sin(time * 0.02f + y * 0.04f) * (y * 0.1f);
     }
 
     @Override
@@ -263,4 +299,3 @@ public class DisasterTornadoRenderer extends EntityRenderer<DisasterTornadoEntit
         return BEAM_NOISE_TEXTURE;
     }
 }
-

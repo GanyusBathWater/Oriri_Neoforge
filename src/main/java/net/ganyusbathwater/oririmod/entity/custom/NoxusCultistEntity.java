@@ -19,10 +19,12 @@ import net.minecraft.world.entity.MobSpawnType;
 import net.minecraft.world.entity.SpawnGroupData;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.ganyusbathwater.oririmod.entity.ai.NoxusPathNavigation;
 import net.minecraft.world.entity.ai.goal.FloatGoal;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.goal.LookAtPlayerGoal;
-import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
+import net.minecraft.world.entity.ai.goal.WaterAvoidingRandomStrollGoal;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.goal.target.HurtByTargetGoal;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
 import net.minecraft.world.entity.monster.Monster;
@@ -54,6 +56,12 @@ public class NoxusCultistEntity extends Monster implements GeoEntity {
 
     public NoxusCultistEntity(EntityType<? extends Monster> entityType, Level level) {
         super(entityType, level);
+        NoxusPathNavigation.applyPathfindingMalus(this);
+    }
+
+    @Override
+    protected PathNavigation createNavigation(Level level) {
+        return new NoxusPathNavigation(this, level);
     }
 
     public static AttributeSupplier.Builder createAttributes() {
@@ -308,9 +316,10 @@ public class NoxusCultistEntity extends Monster implements GeoEntity {
         }
     }
 
-    static class CultistWorkstationStrollGoal extends RandomStrollGoal {
+    static class CultistWorkstationStrollGoal extends WaterAvoidingRandomStrollGoal {
         public CultistWorkstationStrollGoal(NoxusCultistEntity mob, double speedModifier) {
-            super(mob, speedModifier, 40); // Decreased from 120 to 40 so he wanders much more frequently
+            super(mob, speedModifier, 0.001F);
+            this.setInterval(40); // Wander frequently while strictly avoiding water/slowing blocks
         }
 
         @Nullable

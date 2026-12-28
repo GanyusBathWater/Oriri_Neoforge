@@ -56,7 +56,7 @@ public class MagicBoltEntity extends ThrowableItemProjectile {
         super(type, level);
     }
 
-    private Vec3 computeSpawnMuzzle(LivingEntity shooter, double dist) {
+    public Vec3 computeSpawnMuzzle(LivingEntity shooter, double dist) {
         Vec3 start = shooter.getEyePosition();
         Vec3 dir = shooter.getViewVector(1.0F).normalize();
         Vec3 end = start.add(dir.scale(dist));
@@ -331,6 +331,27 @@ public class MagicBoltEntity extends ThrowableItemProjectile {
         }
     }
 
+    /**
+     * Launches this bolt from a fixed world origin along a locked yaw/pitch angle
+     * (used by multi-shot bursts like Staff of Hell so all projectiles share the first shot's aim).
+     */
+    public void launchFromFixed(Vec3 origin, float yaw, float pitch, float speed) {
+        Vec3 dir = Vec3.directionFromRotation(pitch, yaw).normalize();
+        setPos(origin.x, origin.y, origin.z);
+        setVelocityAndRotation(dir, speed);
+        entityData.set(SPEED, speed);
+        entityData.set(LOCKED_YAW, yaw);
+        entityData.set(LOCKED_PITCH, pitch);
+
+        this.hasImpulse = true;
+        updateGravityFlag();
+
+        this.xo = getX();
+        this.yo = getY();
+        this.zo = getZ();
+        this.spawnGraceTicks = Math.max(this.spawnGraceTicks, 2);
+    }
+
     @Override
     protected void onHitEntity(EntityHitResult hit) {
         super.onHitEntity(hit);
@@ -354,6 +375,7 @@ public class MagicBoltEntity extends ThrowableItemProjectile {
             case JOURNEYMAN_FIREBALL -> 0.0F;
             case WISE_FIREBALL -> 0.0F;
             case ETERNAL_ICE -> 0.0F;
+            case SEPSIS -> 0.0F;
         };
 
         if (damage > 0 && hit.getEntity().isAlive()) {

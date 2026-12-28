@@ -80,7 +80,7 @@ public class ModInjectionLootTables {
             levelTag.putInt("oriri_level", 1);
             LootPool.Builder vestigePool = LootPool.lootPool().setRolls(ConstantValue.exactly(1.0f));
             for (var item : ModItems.ITEMS.getEntries()) {
-                if (item.get() instanceof VestigeItem) {
+                if (item.get() instanceof VestigeItem && item.get() != ModItems.SCARLET_HEART.get()) {
                     vestigePool.add(LootItem.lootTableItem(item.get())
                             .apply(SetComponentsFunction.setComponent(DataComponents.CUSTOM_DATA, CustomData.of(levelTag)))
                             .when(LootItemRandomChanceCondition.randomChance(0.001f)));

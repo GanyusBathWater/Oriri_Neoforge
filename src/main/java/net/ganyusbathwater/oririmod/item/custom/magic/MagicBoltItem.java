@@ -76,10 +76,16 @@ public class MagicBoltItem extends Item implements ModRarityCarrier {
         Vec3 look = living.getViewVector(1.0f).normalize();
         Vec3 handPortalPos = living.getEyePosition(1.0f).add(look.scale(1.55)).add(0, -0.15, 0);
 
+        int usedTicks = getUseDuration(stack, living) - remainingUseDuration;
+        int castingLevel = getCastingLevel(stack, level);
+        int requiredCharge = castingLevel > 0
+                ? Math.max(1, (int) (10 * (1.0f - (castingLevel * 0.15f))))
+                : 10;
+
         // Hollow outer elemental aiming reticle directly in front of the player (unobstructed crosshair!)
         net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.updateChargingCircle(
                 living.getId() + ":hand", handPortalPos, look, el,
-                ElementalMagicCircleType.Mode.AIM_RING, 0.62f);
+                ElementalMagicCircleType.Mode.AIM_RING, 0.62f, usedTicks, requiredCharge);
 
         if (this.ability == MagicBoltAbility.METEOR || this.ability == MagicBoltAbility.ETERNAL_ICE) {
             BlockHitResult hit = raycastToGround(level, living, 96.0);
@@ -241,6 +247,37 @@ public class MagicBoltItem extends Item implements ModRarityCarrier {
             return;
         }
 
+        if (this.ability == MagicBoltAbility.SEPSIS) {
+            int upgradeLevel = getUnlockedLevel(stack);
+            float radiusMult = (upgradeLevel >= 2) ? 3.0F : 1.0F;
+            float damageMult = (upgradeLevel >= 3) ? 2.0F : 1.0F;
+            float visualScale = (upgradeLevel >= 3) ? 1.40F : (upgradeLevel == 2 ? 1.22F : 1.0F);
+
+            Vec3 look = living.getLookAngle().normalize();
+            Vec3 spawnPos = living.getEyePosition().add(look.scale(1.1D)).add(0.0D, -0.15D, 0.0D);
+            net.ganyusbathwater.oririmod.entity.custom.PusMineEntity mine =
+                    new net.ganyusbathwater.oririmod.entity.custom.PusMineEntity(level, spawnPos.x, spawnPos.y, spawnPos.z, null);
+            mine.configurePlayerFired(living, radiusMult, damageMult, visualScale);
+            mine.setDeltaMovement(look.scale(1.25D).add(0.0D, 0.14D, 0.0D));
+            level.addFreshEntity(mine);
+
+            level.playSound(null, living.blockPosition(), net.minecraft.sounds.SoundEvents.SLIME_SQUISH,
+                    net.minecraft.sounds.SoundSource.PLAYERS, 0.9F, 1.15F);
+
+            if (level instanceof ServerLevel sl) {
+                NetworkHandler.sendElementalCircle(sl,
+                        living.getEyePosition().add(look.scale(1.5)), look,
+                        ElementalMagicCircleType.LIGHT,
+                        ElementalMagicCircleType.Mode.PORTAL_GATE,
+                        0.95f, 20, 6);
+            }
+
+            if (living instanceof Player p && actualCooldown > 0) {
+                p.getCooldowns().addCooldown(this, actualCooldown);
+            }
+            return;
+        }
+
         if (this.ability == MagicBoltAbility.BLAZE) {
             int upgradeLevel = getUnlockedLevel(stack);
             HellStaffBurstUtil.unleash((ServerLevel) level, living, upgradeLevel);
@@ -283,9 +320,13 @@ public class MagicBoltItem extends Item implements ModRarityCarrier {
     }
 
     private int getCastingLevel(ItemStack stack, Level level) {
-        return stack.getOrDefault(net.minecraft.core.component.DataComponents.ENCHANTMENTS, net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY)
-                .getLevel(level.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
-                        .getHolderOrThrow(net.ganyusbathwater.oririmod.enchantment.ModEnchantments.CASTING));
+        var enchants = stack.getOrDefault(net.minecraft.core.component.DataComponents.ENCHANTMENTS,
+                net.minecraft.world.item.enchantment.ItemEnchantments.EMPTY);
+        return level.registryAccess()
+                .registry(net.minecraft.core.registries.Registries.ENCHANTMENT)
+                .flatMap(reg -> reg.getHolder(net.ganyusbathwater.oririmod.enchantment.ModEnchantments.CASTING))
+                .map(enchants::getLevel)
+                .orElse(0);
     }
 
     private static BlockHitResult raycastToGround(Level level, LivingEntity living, double range) {
@@ -340,6 +381,10 @@ public class MagicBoltItem extends Item implements ModRarityCarrier {
                 yield "31.8 (Impact)";
             }
             case ETERNAL_ICE -> "Area Magic";
+            case SEPSIS -> {
+                int level = getUnlockedLevel(stack);
+                yield (level >= 3) ? "16.0 (Blast)" : "8.0 (Blast)";
+            }
             case ENDER -> "0.0";
             default -> "0.0";
         };
@@ -360,11 +405,13 @@ public class MagicBoltItem extends Item implements ModRarityCarrier {
         String loreKey = descriptionId + ".lore";
         super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
         if (this.ability == MagicBoltAbility.METEOR || this.ability == MagicBoltAbility.ETERNAL_ICE
-                || this.ability == MagicBoltAbility.BLAZE || this.ability == MagicBoltAbility.SONIC) {
+                || this.ability == MagicBoltAbility.BLAZE || this.ability == MagicBoltAbility.SONIC
+                || this.ability == MagicBoltAbility.SEPSIS) {
             int unlockedLevel = getUnlockedLevel(stack);
             net.ganyusbathwater.oririmod.util.TooltipHelper.addLevelInfo(tooltipComponents, descriptionId, unlockedLevel);
         }
-        if (this.ability != MagicBoltAbility.BLAZE && this.ability != MagicBoltAbility.ETERNAL_ICE) {
+        if (this.ability != MagicBoltAbility.BLAZE && this.ability != MagicBoltAbility.ETERNAL_ICE
+                && this.ability != MagicBoltAbility.SEPSIS) {
             net.ganyusbathwater.oririmod.util.TooltipHelper.addAbility(tooltipComponents, descriptionId.replace("item", "tooltip") + ".ability");
         }
         net.ganyusbathwater.oririmod.util.TooltipHelper.addManaCost(tooltipComponents, actualManaCost);

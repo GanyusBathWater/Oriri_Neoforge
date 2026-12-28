@@ -50,6 +50,15 @@ public class ElderwoodsPortalBlock extends Block implements Portal {
 
     @Override
     public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
+        // Cancel fall damage and downward fall velocity immediately when plunging into a portal
+        if (entity.fallDistance > 0.0F || entity.getDeltaMovement().y < -0.1D) {
+            entity.resetFallDistance();
+            Vec3 vel = entity.getDeltaMovement();
+            if (vel.y < 0.0D) {
+                entity.setDeltaMovement(vel.x, 0.0D, vel.z);
+                entity.hurtMarked = true;
+            }
+        }
         if (entity.canUsePortal(false)) {
             entity.setAsInsidePortal(this, pos);
         }
@@ -81,8 +90,12 @@ public class ElderwoodsPortalBlock extends Block implements Portal {
                     BlockPos finalPos = destForcer.locateBottomCorner(linkedDest, ModBlocks.ELDERWOODS_PORTAL_BLOCK.get());
                     return new DimensionTransition(serverlevel,
                             new Vec3(finalPos.getX() + 0.5, finalPos.getY(), finalPos.getZ() + 0.5),
-                            entity.getDeltaMovement(), entity.getYRot(), entity.getXRot(),
-                            DimensionTransition.DO_NOTHING);
+                            Vec3.ZERO, entity.getYRot(), entity.getXRot(),
+                            e -> {
+                                e.setDeltaMovement(Vec3.ZERO);
+                                e.resetFallDistance();
+                                e.hurtMarked = true;
+                            });
                 } else {
                     sourceData.removeLink(sourceCorner);
                     destData.removePortal(linkedDest);
@@ -105,8 +118,12 @@ public class ElderwoodsPortalBlock extends Block implements Portal {
                 destData.setLink(finalPos, sourceCorner);
                 return new DimensionTransition(serverlevel,
                         new Vec3(finalPos.getX() + 0.5, finalPos.getY(), finalPos.getZ() + 0.5),
-                        entity.getDeltaMovement(), entity.getYRot(), entity.getXRot(),
-                        DimensionTransition.DO_NOTHING);
+                        Vec3.ZERO, entity.getYRot(), entity.getXRot(),
+                        e -> {
+                            e.setDeltaMovement(Vec3.ZERO);
+                            e.resetFallDistance();
+                            e.hurtMarked = true;
+                        });
             }
             return null;
         }

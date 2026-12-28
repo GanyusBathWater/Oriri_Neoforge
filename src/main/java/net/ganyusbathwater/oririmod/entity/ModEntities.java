@@ -870,6 +870,35 @@ public final class ModEntities {
                                                                                         "saturn_ring_explosion")
                                                                         .toString()));
 
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.AbscessHeartEntity>> ABSCESS_HEART = ENTITIES
+                        .register("abscess_heart",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.AbscessHeartEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.AbscessHeartEntity::new,
+                                                                        MobCategory.MONSTER)
+                                                        .sized(2.2F, 2.5F)
+                                                        .clientTrackingRange(64)
+                                                        .updateInterval(2)
+                                                        .fireImmune()
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "abscess_heart")
+                                                                        .toString()));
+
+        public static final DeferredHolder<EntityType<?>, EntityType<net.ganyusbathwater.oririmod.entity.custom.PusMineEntity>> PUS_MINE = ENTITIES
+                        .register("pus_mine",
+                                        () -> EntityType.Builder
+                                                        .<net.ganyusbathwater.oririmod.entity.custom.PusMineEntity>of(
+                                                                        net.ganyusbathwater.oririmod.entity.custom.PusMineEntity::new,
+                                                                        MobCategory.MISC)
+                                                        .sized(0.6F, 0.55F)
+                                                        .clientTrackingRange(48)
+                                                        .updateInterval(2)
+                                                        .build(ResourceLocation
+                                                                        .fromNamespaceAndPath(OririMod.MOD_ID,
+                                                                                        "pus_mine")
+                                                                        .toString()));
+
         public static void register(IEventBus modBus) {
 
                 ENTITIES.register(modBus);

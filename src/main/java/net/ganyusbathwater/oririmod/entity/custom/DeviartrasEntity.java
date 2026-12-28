@@ -163,6 +163,12 @@ public class DeviartrasEntity extends Monster implements GeoEntity, IOririBoss {
         super(type, level);
         this.xpReward = 150;
         this.getPersistentData().putBoolean("IsNoxusMob", true);
+        net.ganyusbathwater.oririmod.entity.ai.NoxusPathNavigation.applyPathfindingMalus(this);
+    }
+
+    @Override
+    protected net.minecraft.world.entity.ai.navigation.PathNavigation createNavigation(Level level) {
+        return new net.ganyusbathwater.oririmod.entity.ai.NoxusPathNavigation(this, level);
     }
 
     // ── Attributes ────────────────────────────────────────────────────────────

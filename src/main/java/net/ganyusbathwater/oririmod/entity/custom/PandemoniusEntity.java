@@ -1,5 +1,6 @@
 package net.ganyusbathwater.oririmod.entity.custom;
 
+import net.ganyusbathwater.oririmod.effect.ModEffects;
 import net.ganyusbathwater.oririmod.entity.ArenaEscapePortalEntity;
 import net.ganyusbathwater.oririmod.entity.ModEntities;
 import net.ganyusbathwater.oririmod.entity.SpectralWallEntity;
@@ -22,7 +23,10 @@ import net.minecraft.tags.DamageTypeTags;
 import net.minecraft.world.BossEvent;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MoverType;
@@ -781,20 +785,83 @@ public class PandemoniusEntity extends Monster {
     }
 
     @Override
+    public boolean fireImmune() {
+        return true;
+    }
+
+    @Override
+    public void setRemainingFireTicks(int ticks) {
+        super.setRemainingFireTicks(0);
+    }
+
+    @Override
+    public boolean canBeAffected(MobEffectInstance effectInstance) {
+        var effect = effectInstance.getEffect();
+        if (effect.equals(MobEffects.POISON)
+                || effect.equals(MobEffects.WITHER)
+                || effect.equals(ModEffects.COLD_AURA_EFFECT)
+                || effect.equals(ModEffects.SCARLET_SICKNESS_EFFECT)
+                || effect.equals(ModEffects.ANTI_HEAL_EFFECT)) {
+            return false;
+        }
+        return super.canBeAffected(effectInstance);
+    }
+
+    private static boolean isProjectileDamage(DamageSource source) {
+        return source.is(DamageTypeTags.IS_PROJECTILE)
+                || source.getDirectEntity() instanceof Projectile;
+    }
+
+    private static boolean isDamageOverTime(DamageSource source) {
+        if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
+            return false;
+        }
+        if (source.is(DamageTypeTags.IS_FIRE)
+                || source.is(DamageTypeTags.IS_FREEZING)
+                || source.is(DamageTypes.WITHER)
+                || source.is(DamageTypes.DRAGON_BREATH)
+                || source.is(DamageTypes.CACTUS)
+                || source.is(DamageTypes.SWEET_BERRY_BUSH)
+                || source.is(DamageTypes.DROWN)
+                || source.is(DamageTypes.STARVE)
+                || source.is(DamageTypes.DRY_OUT)
+                || source.is(DamageTypes.CRAMMING)
+                || source.is(DamageTypes.STING)) {
+            return true;
+        }
+        // Sourceless ticking DoTs (vanilla Poison uses sourceless MAGIC; Aether Liquid/Fire/Magma uses sourceless GENERIC)
+        if ((source.is(DamageTypes.MAGIC) || source.is(DamageTypes.GENERIC))
+                && source.getDirectEntity() == null
+                && source.getEntity() == null) {
+            return true;
+        }
+        return false;
+    }
+
+    @Override
     public boolean hurt(DamageSource source, float amount) {
         if (this.isDormant() || this.isChargingExplosion()) {
             return false;
         }
 
-        if (source.is(DamageTypeTags.IS_PROJECTILE) && isProjectileBlockedByShield(source)) {
-            if (this.level() instanceof ServerLevel sl) {
-                sl.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BLOCK,
-                        SoundSource.HOSTILE, 1.0F, 1.3F);
-                sl.sendParticles(ParticleTypes.SCRAPE,
-                        this.getX(), this.getY() + 1.0D, this.getZ(),
-                        10, 0.9D, 0.9D, 0.9D, 0.05D);
-            }
+        // Immune to burning, freezing, poison, wither, Aether DoT, and other environmental DoTs
+        if (isDamageOverTime(source)) {
             return false;
+        }
+
+        if (isProjectileDamage(source)) {
+            if (isProjectileBlockedByShield(source)) {
+                if (this.level() instanceof ServerLevel sl) {
+                    sl.playSound(null, this.blockPosition(), SoundEvents.SHIELD_BLOCK,
+                            SoundSource.HOSTILE, 1.0F, 1.3F);
+                    sl.sendParticles(ParticleTypes.SCRAPE,
+                            this.getX(), this.getY() + 1.0D, this.getZ(),
+                            10, 0.9D, 0.9D, 0.9D, 0.05D);
+                }
+                return false;
+            }
+            // Any projectile that bypasses the shield deals only 10% damage
+            amount *= 0.10F;
         }
 
         boolean result = super.hurt(source, amount);

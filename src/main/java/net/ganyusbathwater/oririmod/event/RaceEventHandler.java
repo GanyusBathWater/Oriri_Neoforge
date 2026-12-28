@@ -13,6 +13,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.tags.FluidTags;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -86,6 +87,27 @@ public class RaceEventHandler {
     private static final Map<UUID, Map<MerchantOffer, Integer>> GOBLIN_TRADE_MARKUPS = new HashMap<>();
 
     private record LightPlacement(ServerLevel level, BlockPos pos, boolean waterlogged) {}
+
+    @SubscribeEvent
+    public static void onBreakSpeed(PlayerEvent.BreakSpeed event) {
+        Player player = event.getEntity();
+        PlayerRace race = RaceHelper.getPlayerRace(player);
+        if (race == PlayerRace.MERMAID || race == PlayerRace.SILENT_NEREID) {
+            float speed = event.getNewSpeed();
+            // Negate the submerged mining speed penalty (base 0.2 -> 1.0x) without stacking above 1.0x with Aqua Affinity
+            if (player.isEyeInFluid(FluidTags.WATER)) {
+                double submergedAttr = player.getAttributeValue(Attributes.SUBMERGED_MINING_SPEED);
+                if (submergedAttr > 0.0D && submergedAttr < 1.0D) {
+                    speed /= (float) submergedAttr;
+                }
+            }
+            // Negate the 5x floating / not-on-ground penalty while in water
+            if (player.isInWater() && !player.onGround()) {
+                speed *= 5.0F;
+            }
+            event.setNewSpeed(speed);
+        }
+    }
 
     @SubscribeEvent
     public static void onPlayerTick(PlayerTickEvent.Post event) {

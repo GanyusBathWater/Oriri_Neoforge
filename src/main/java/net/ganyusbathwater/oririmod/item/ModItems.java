@@ -92,6 +92,10 @@ public class ModItems {
                                                         .nutrition(7)
                                                         .saturationModifier(0.75F)
                                                         .build())));
+        public static final DeferredItem<Item> BLOOD_BALL = ITEMS.register("blood_ball",
+                        () -> new Item(new Item.Properties()));
+        public static final DeferredItem<Item> PUS_BALL = ITEMS.register("pus_ball",
+                        () -> new Item(new Item.Properties()));
         public static final DeferredItem<Item> MERMAID_SCALE = ITEMS.register("mermaid_scale",
                         () -> new net.ganyusbathwater.oririmod.item.custom.cosmetic.MermaidScaleItem(new Item.Properties().stacksTo(1).component(net.minecraft.core.component.DataComponents.BASE_COLOR, net.minecraft.world.item.DyeColor.CYAN)));
         public static final DeferredItem<Item> KITSUNE_BELL = ITEMS.register("kitsune_bell",
@@ -226,6 +230,8 @@ public class ModItems {
                         () -> new DuellantCortex(new Item.Properties().stacksTo(1)));
         public static final DeferredItem<VestigeItem> HEART_OF_THE_TANK = ITEMS.register("heart_of_the_tank",
                         () -> new HeartOfTheTank(new Item.Properties().stacksTo(1)));
+        public static final DeferredItem<VestigeItem> SCARLET_HEART = ITEMS.register("scarlet_heart",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.vestiges.ScarletHeart(new Item.Properties().stacksTo(1)));
         public static final DeferredItem<VestigeItem> MINERS_LANTERN = ITEMS.register("miners_lantern",
                         () -> new MinersLantern(new Item.Properties().stacksTo(1)));
         public static final DeferredItem<VestigeItem> MIRROR_OF_THE_VOID = ITEMS.register("mirror_of_the_void",
@@ -524,6 +530,9 @@ public class ModItems {
         public static final DeferredItem<MagicBoltItem> STAFF_OF_ETERNAL_ICE = ITEMS.register("staff_of_eternal_ice",
                         () -> new MagicBoltItem(new Item.Properties().stacksTo(1).durability(128), MagicBoltAbility.ETERNAL_ICE, 0, 80,
                                         ModRarity.LEGENDARY));
+        public static final DeferredItem<MagicBoltItem> STAFF_OF_SEPSIS = ITEMS.register("staff_of_sepsis",
+                        () -> new MagicBoltItem(new Item.Properties().stacksTo(1).durability(666), MagicBoltAbility.SEPSIS, 8, 16,
+                                        ModRarity.MYTHIC));
         public static final DeferredItem<MagicBoltItem> DODOCO = ITEMS.register("dodoco",
                         () -> new MagicBoltItem(new Item.Properties().stacksTo(1).durability(128), MagicBoltAbility.EXPLOSIVE, 2, 20,
                                         ModRarity.RARE));
@@ -716,6 +725,11 @@ public class ModItems {
         public static final DeferredItem<DeferredSpawnEggItem> DUNGEON_KEEPER_SPAWN_EGG = ITEMS.register(
                         "dungeon_keeper_spawn_egg",
                         () -> new DeferredSpawnEggItem(ModEntities.DUNGEON_KEEPER, 0x4A4A4A, 0xFFD700,
+                                        new Item.Properties()));
+
+        public static final DeferredItem<DeferredSpawnEggItem> ABSCESS_HEART_SPAWN_EGG = ITEMS.register(
+                        "abscess_heart_spawn_egg",
+                        () -> new DeferredSpawnEggItem(ModEntities.ABSCESS_HEART, 0x7A1018, 0xF2E24B,
                                         new Item.Properties()));
 
         // ------------------------------------------------------Armor---------------------------------------------------------

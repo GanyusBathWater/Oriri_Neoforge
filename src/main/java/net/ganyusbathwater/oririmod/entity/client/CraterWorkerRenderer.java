@@ -81,34 +81,36 @@ public class CraterWorkerRenderer<T extends CraterWorkerEntity> extends EntityRe
 
         poseStack.pushPose();
 
-        // ── 1. THICK 3D PYROCLASTIC ASH FOG DOME (100% conceals raw block carving in Vanilla & Iris!) ──
+        // ── 1. LOW GROUND-HUGGING PYROCLASTIC ASH BLANKET (hides floor carving while keeping mushroom & sky clear!) ──
         if (coverEnv > 0.01f && r >= 5.0f) {
-            // Surge out across the entire crater radius in the first 6 ticks, then expand gently as smoke dissipates
+            // Surge out across the crater floor in the first 6 ticks
             float surgeFrac = Mth.clamp(currentTick / 6.0f, 0.0f, 1.0f);
             float surgeEase = 1.0f - (1.0f - surgeFrac) * (1.0f - surgeFrac);
-            float dissipateExpand = currentTick > carveTicks ? 1.0f + 0.18f * ((currentTick - carveTicks) / 100.0f) : 1.0f;
+            float dissipateExpand = currentTick > carveTicks ? 1.0f + 0.10f * ((currentTick - carveTicks) / 100.0f) : 1.0f;
 
-            float domeRad = r * 1.14f * surgeEase * dissipateExpand;
-            float domeHeight = Math.max(8.0f, r * 0.56f) * surgeEase * dissipateExpand;
+            float domeRad = r * 1.10f * surgeEase * dissipateExpand;
+            // Keep dome low right over the crater floor (3.5..10.5 blocks tall) so the floor stays hidden
+            // while the explosion mushroom and a wide expanse of sky remain unobstructed!
+            float domeHeight = Mth.clamp(r * 0.13f, 3.5f, 10.5f) * surgeEase;
             float pitSkirtDepth = r * 0.92f;
 
-            // Shell A: Inner 99%-opaque dark volcanic ash dome + deep pit curtain (zero see-through!)
+            // Shell A: Low ground-hugging opaque ash blanket + pit skirt (conceals floor carving completely)
             VertexConsumer coreAshVc = buffer.getBuffer(ASH_DOME_CORE_LAYER);
             renderPyroclasticAshDome(poseStack.last(), coreAshVc, currentTick,
                     domeRad, domeHeight, pitSkirtDepth,
-                    28, 7, isMolten, 0.99f * coverEnv, 0.025f, packedLight);
+                    24, 5, isMolten, 0.96f * coverEnv, 0.022f, packedLight);
 
-            // Shell B: Counter-billowing outer ash cloud envelope with soft feathered ground skirt
+            // Shell B: Subtle low swirling mist rim around the blanket
             VertexConsumer outerAshVc = buffer.getBuffer(ASH_DOME_OUTER_LAYER);
-            renderPyroclasticAshDome(poseStack.last(), outerAshVc, -currentTick * 0.8f + 17.0f,
-                    domeRad * 1.10f, domeHeight * 1.14f, pitSkirtDepth * 0.5f,
-                    24, 5, isMolten, 0.78f * coverEnv, -0.018f, packedLight);
+            renderPyroclasticAshDome(poseStack.last(), outerAshVc, -currentTick * 0.7f + 17.0f,
+                    domeRad * 1.08f, domeHeight * 1.15f, pitSkirtDepth * 0.45f,
+                    20, 4, isMolten, 0.38f * coverEnv, -0.016f, packedLight);
         }
 
-        // ── 2. TOWERING MUSHROOM CLOUD RISING OUT OF THE ASH DOME ──
+        // ── 2. TOWERING MUSHROOM CLOUD RISING CLEARLY ABOVE THE GROUND ASH BLANKET ──
         if (cloudAlpha > 4) {
             poseStack.pushPose();
-            float craterFloorY = -r * 0.45f;
+            float craterFloorY = -r * 0.22f;
             poseStack.translate(0.0, craterFloorY + (scale * 0.5f), 0.0);
             poseStack.scale(scale, scale, scale);
 

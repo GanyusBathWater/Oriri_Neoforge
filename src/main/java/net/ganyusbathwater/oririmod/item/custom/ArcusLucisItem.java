@@ -24,10 +24,12 @@ public class ArcusLucisItem extends CustomBowItemClass {
         if (!level.isClientSide) return;
         var look = living.getViewVector(1.0f).normalize();
         var pos = living.getEyePosition(1.0f).add(look.scale(1.5)).add(0, -0.1, 0);
+        int usedTicks = this.getUseDuration(stack, living) - remainingUseDuration;
         net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.updateChargingCircle(
                 living.getId() + ":arcus", pos, look,
                 net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.LIGHT,
-                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.AIM_RING, 0.58f);
+                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.AIM_RING, 0.58f,
+                usedTicks, 14);
     }
 
     @Override

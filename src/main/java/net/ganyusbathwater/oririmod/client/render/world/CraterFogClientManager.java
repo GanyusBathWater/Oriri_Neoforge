@@ -107,17 +107,18 @@ public final class CraterFogClientManager {
             double dz = camPos.z - crater.getZ();
             double horizDist = Math.sqrt(dx * dx + dz * dz);
 
-            // Dome outer radius is r * 1.24; vertical dome reaches +r * 0.72 above & -r * 0.90 below
-            double domeR = r * 1.24;
+            // Low ground-hugging ash blanket: reaches +4..12 blocks above rim & -r * 0.90 below
+            double domeR = r * 1.15;
+            double domeTopH = Mth.clamp(r * 0.16, 4.0, 12.0);
             double normH = horizDist / Math.max(1.0, domeR);
-            double normY = dy >= 0.0 ? (dy / Math.max(6.0, r * 0.78)) : (-dy / Math.max(6.0, r * 0.95));
+            double normY = dy >= 0.0 ? (dy / domeTopH) : (-dy / Math.max(6.0, r * 0.95));
             double ellipsoidDist = Math.sqrt(normH * normH + normY * normY);
 
-            // 1. Interior / Near-Rim Camera Screen Veil (works 100% in Iris/Oculus shaders!)
-            if (ellipsoidDist < 1.35) {
-                float spatial = ellipsoidDist <= 0.92
+            // 1. Interior / Near-Rim Ground-Biased Screen Veil (hides floor while keeping upper sky & mushroom visible!)
+            if (ellipsoidDist < 1.20) {
+                float spatial = ellipsoidDist <= 0.85
                         ? 1.0f
-                        : Mth.clamp((float) ((1.35 - ellipsoidDist) / (1.35 - 0.92)), 0.0f, 1.0f);
+                        : Mth.clamp((float) ((1.20 - ellipsoidDist) / (1.20 - 0.85)), 0.0f, 1.0f);
                 float veil = env * spatial;
                 if (veil > bestVeil) {
                     bestVeil = veil;
@@ -125,16 +126,16 @@ public final class CraterFogClientManager {
                 }
             }
 
-            // 2. Vanilla viewport fog reinforcement out to 2.6 * r
-            if (ellipsoidDist < 2.6) {
-                float pullSpatial = ellipsoidDist <= 1.15
+            // 2. Gentle vanilla fog pull strictly near the crater pit (never blacks out the sky or mushroom!)
+            if (ellipsoidDist < 1.50) {
+                float pullSpatial = ellipsoidDist <= 0.90
                         ? 1.0f
-                        : Mth.clamp((float) ((2.6 - ellipsoidDist) / (2.6 - 1.15)), 0.0f, 1.0f);
-                float pull = env * pullSpatial;
+                        : Mth.clamp((float) ((1.50 - ellipsoidDist) / (1.50 - 0.90)), 0.0f, 1.0f);
+                float pull = env * pullSpatial * 0.55f;
                 if (pull > bestPull) {
                     bestPull = pull;
-                    bestNear = 0.25f;
-                    bestFar = ellipsoidDist <= 1.05 ? 4.5f : Math.max(5.5f, (float) (horizDist - r * 0.95));
+                    bestNear = 2.0f;
+                    bestFar = Math.max(24.0f, r * 0.55f);
                     bestMolten = isMolten;
                 }
             }
@@ -158,9 +159,10 @@ public final class CraterFogClientManager {
         if (sample == null || sample.veilOpacity() <= 0.01f) return;
 
         float v = Mth.clamp(sample.veilOpacity(), 0.0f, 1.0f);
-        // Up to 96.5% opaque churning ash smoke when standing inside the carving crater!
-        float centerAlpha = 0.94f * v;
-        float edgeAlpha   = Math.min(0.985f, 0.985f * v);
+        // Vertical gradient veil: opaque over the lower half (floor hidden), fading cleanly open toward the sky!
+        float bottomAlpha = 0.88f * v;
+        float midAlpha    = 0.36f * v;
+        float topAlpha    = 0.06f * v;
 
         float baseR = sample.molten() ? MOLTEN_ASH_R : METEOR_ASH_R;
         float baseG = sample.molten() ? MOLTEN_ASH_G : METEOR_ASH_G;
@@ -187,17 +189,24 @@ public final class CraterFogClientManager {
         try {
             Tesselator tesselator = Tesselator.getInstance();
             BufferBuilder buf = tesselator.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
-            int sectors = 18;
-            for (int i = 0; i < sectors; i++) {
-                float a0 = (float) ((2.0 * Math.PI * i) / sectors);
-                float a1 = (float) ((2.0 * Math.PI * (i + 1)) / sectors);
-                float x0 = Mth.cos(a0) * 1.55f, y0 = Mth.sin(a0) * 1.55f;
-                float x1 = Mth.cos(a1) * 1.55f, y1 = Mth.sin(a1) * 1.55f;
+            // Lower half (floor -> horizon): thick opaque ash concealing crater floor
+            buf.addVertex(-1.0f, -1.0f, 0.0f).setColor(baseR * 0.85f, baseG * 0.82f, baseB * 0.80f, bottomAlpha);
+            buf.addVertex( 1.0f, -1.0f, 0.0f).setColor(baseR * 0.85f, baseG * 0.82f, baseB * 0.80f, bottomAlpha);
+            buf.addVertex( 1.0f,  0.05f, 0.0f).setColor(baseR * 1.05f, baseG * 1.00f, baseB * 0.98f, midAlpha);
 
-                buf.addVertex(0.0f, 0.0f, 0.0f).setColor(baseR * 1.15f, baseG * 1.10f, baseB * 1.05f, centerAlpha);
-                buf.addVertex(x0, y0, 0.0f).setColor(baseR * 0.75f, baseG * 0.72f, baseB * 0.72f, edgeAlpha);
-                buf.addVertex(x1, y1, 0.0f).setColor(baseR * 0.75f, baseG * 0.72f, baseB * 0.72f, edgeAlpha);
-            }
+            buf.addVertex(-1.0f, -1.0f, 0.0f).setColor(baseR * 0.85f, baseG * 0.82f, baseB * 0.80f, bottomAlpha);
+            buf.addVertex( 1.0f,  0.05f, 0.0f).setColor(baseR * 1.05f, baseG * 1.00f, baseB * 0.98f, midAlpha);
+            buf.addVertex(-1.0f,  0.05f, 0.0f).setColor(baseR * 1.05f, baseG * 1.00f, baseB * 0.98f, midAlpha);
+
+            // Upper half (horizon -> sky): clears rapidly so the mushroom cloud and sky remain clearly visible
+            buf.addVertex(-1.0f,  0.05f, 0.0f).setColor(baseR * 1.05f, baseG * 1.00f, baseB * 0.98f, midAlpha);
+            buf.addVertex( 1.0f,  0.05f, 0.0f).setColor(baseR * 1.05f, baseG * 1.00f, baseB * 0.98f, midAlpha);
+            buf.addVertex( 1.0f,  1.0f, 0.0f).setColor(baseR, baseG, baseB, topAlpha);
+
+            buf.addVertex(-1.0f,  0.05f, 0.0f).setColor(baseR * 1.05f, baseG * 1.00f, baseB * 0.98f, midAlpha);
+            buf.addVertex( 1.0f,  1.0f, 0.0f).setColor(baseR, baseG, baseB, topAlpha);
+            buf.addVertex(-1.0f,  1.0f, 0.0f).setColor(baseR, baseG, baseB, topAlpha);
+
             BufferUploader.drawWithShader(buf.buildOrThrow());
         } finally {
             RenderSystem.defaultBlendFunc();

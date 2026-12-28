@@ -43,10 +43,43 @@ public final class ScarletInfectionManager {
     }
 
     public static boolean isInfected(Entity entity) {
+        if (entity instanceof net.ganyusbathwater.oririmod.entity.custom.AbscessHeartEntity) {
+            return true;
+        }
         if (!(entity instanceof LivingEntity living)) {
             return false;
         }
         return living.getData(ModAttachments.SCARLET_INFECTION.get()).infected();
+    }
+
+    /**
+     * Returns true if this entity should render the procedural Scarlet pus-blob overlay:
+     * either an actually Scarlet-infected mob, OR a player wearing the Scarlet Heart vestige.
+     */
+    public static boolean shouldRenderInfectedOverlay(LivingEntity entity) {
+        if (isInfected(entity)) {
+            return true;
+        }
+        return net.ganyusbathwater.oririmod.item.custom.vestiges.ScarletHeart.getEquippedLevel(entity) >= 1;
+    }
+
+    /**
+     * Returns true if an infected mob should treat {@code target} as neutral/passive because
+     * {@code target} wears the Scarlet Heart vestige (Level 1+) and hasn't provoked this mob.
+     * Mobs summoned during an Abscess Heart boss fight stay hostile.
+     */
+    public static boolean isPacifiedByScarletHeart(Mob attacker, LivingEntity target) {
+        if (!(target instanceof Player player)) {
+            return false;
+        }
+        if (net.ganyusbathwater.oririmod.item.custom.vestiges.ScarletHeart.getEquippedLevel(player) < 1) {
+            return false;
+        }
+        if (attacker.getPersistentData().getBoolean("oriri_abscess_wave_mob")) {
+            return false;
+        }
+        // If the player attacked this specific mob, it retaliates!
+        return attacker.getLastHurtByMob() != player;
     }
 
     public static long getVisualSeed(LivingEntity entity) {
@@ -126,7 +159,7 @@ public final class ScarletInfectionManager {
      * aggressively hunt and attack every non-infected LivingEntity.
      */
     public static void applyInfectedAI(Mob mob) {
-        if (mob.level().isClientSide) {
+        if (mob.level().isClientSide || mob instanceof net.ganyusbathwater.oririmod.entity.custom.AbscessHeartEntity) {
             return;
         }
 
@@ -173,6 +206,9 @@ public final class ScarletInfectionManager {
         if (isInfected(target)) {
             return false;
         }
+        if (isPacifiedByScarletHeart(attacker, target)) {
+            return false;
+        }
         if (target instanceof Player player && (player.isCreative() || player.isSpectator())) {
             return false;
         }
@@ -187,6 +223,9 @@ public final class ScarletInfectionManager {
      * and clears friendly targets if a Brain selected another infected mob.
      */
     public static void tickInfectedBrainAssist(Mob mob) {
+        if (mob instanceof net.ganyusbathwater.oririmod.entity.custom.AbscessHeartEntity) {
+            return;
+        }
         LivingEntity currentTarget = mob.getTarget();
         if (currentTarget != null && (!currentTarget.isAlive() || isInfected(currentTarget))) {
             mob.setTarget(null);

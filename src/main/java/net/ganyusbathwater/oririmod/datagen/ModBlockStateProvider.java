@@ -562,6 +562,12 @@ public class ModBlockStateProvider extends BlockStateProvider {
                                 modLoc("block/purulent_membrane"),
                                 "minecraft:translucent");
 
+                paneBlockWithRenderType(
+                                ((net.minecraft.world.level.block.IronBarsBlock) ModBlocks.CORE_MEMBRANE.get()),
+                                modLoc("block/purulent_membrane"),
+                                modLoc("block/purulent_membrane"),
+                                "minecraft:translucent");
+
                 // Pus Veins (MultifaceBlock, Glow-Lichen-style 6-face multipart)
                 net.neoforged.neoforge.client.model.generators.ModelFile pusVeinsFace = models()
                                 .withExistingParent("pus_veins", mcLoc("block/block"))

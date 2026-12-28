@@ -161,23 +161,35 @@ public class ScarletGeoInfectionLayer<T extends Entity & GeoAnimatable> extends 
                 );
             }
 
-            // Layer B: Emit all bone-captured pulsing 3D pus blobs in two batched draw calls
+            // Layer B: Emit all bone-captured pulsing 3D pus blobs in two sequential single-buffer passes
             if (!this.recordedCubes.isEmpty()) {
+                float ageInTicks = living.tickCount + partialTick;
                 VertexConsumer bigGlowConsumer = bufferSource.getBuffer(
                         RenderType.entityTranslucentEmissive(ScarletPusTextureCache.PUS_BLOB_TEXTURE)
                 );
-                VertexConsumer smallLitConsumer = bufferSource.getBuffer(
-                        RenderType.entityCutoutNoCull(ScarletPusTextureCache.PUS_BLOB_TEXTURE)
-                );
-
-                float ageInTicks = living.tickCount + partialTick;
                 for (int i = 0, len = this.recordedCubes.size(); i < len; i++) {
                     RecordedGeoCube rec = this.recordedCubes.get(i);
-                    ScarletPusBlobGeometry.emitBlobs(
+                    ScarletPusBlobGeometry.emitBlobsPass(
                             rec.pose(),
                             rec.blobs(),
                             bigGlowConsumer,
+                            true,
+                            packedLight,
+                            packedOverlay,
+                            ageInTicks
+                    );
+                }
+
+                VertexConsumer smallLitConsumer = bufferSource.getBuffer(
+                        RenderType.entityCutoutNoCull(ScarletPusTextureCache.PUS_BLOB_TEXTURE)
+                );
+                for (int i = 0, len = this.recordedCubes.size(); i < len; i++) {
+                    RecordedGeoCube rec = this.recordedCubes.get(i);
+                    ScarletPusBlobGeometry.emitBlobsPass(
+                            rec.pose(),
+                            rec.blobs(),
                             smallLitConsumer,
+                            false,
                             packedLight,
                             packedOverlay,
                             ageInTicks

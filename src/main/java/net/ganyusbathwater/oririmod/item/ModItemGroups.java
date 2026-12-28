@@ -32,6 +32,8 @@ public class ModItemGroups {
                         output.accept(ModItems.SEPSIS_INGOT);
                         output.accept(ModItems.PUS_SAC);
                         output.accept(ModItems.COOKED_PUS_SAC);
+                        output.accept(ModItems.BLOOD_BALL);
+                        output.accept(ModItems.PUS_BALL);
                         output.accept(ModItems.MANA_MANIFESTATION);
                         output.accept(ModItems.FLUORITE_CRYSTAL);
                         output.accept(ModItems.JADE);
@@ -497,6 +499,7 @@ public class ModItemGroups {
                         acceptAllLevels(output, ModItems.CRIT_GLOVE);
                         acceptAllLevels(output, ModItems.DUELLANT_CORTEX);
                         acceptAllLevels(output, ModItems.HEART_OF_THE_TANK);
+                        acceptAllLevels(output, ModItems.SCARLET_HEART);
                         acceptAllLevels(output, ModItems.MINERS_LANTERN);
                         acceptAllLevels(output, ModItems.MIRROR_OF_THE_VOID);
                         acceptAllLevels(output, ModItems.PHOENIX_FEATHER);
@@ -584,6 +587,7 @@ public class ModItemGroups {
                         acceptAllLevels(output, ModItems.STAFF_OF_HELL);
                         acceptAllLevels(output, ModItems.STAFF_OF_COSMOS);
                         acceptAllLevels(output, ModItems.STAFF_OF_ETERNAL_ICE);
+                        acceptAllLevels(output, ModItems.STAFF_OF_SEPSIS);
                         output.accept(ModItems.AOE_TEST_ITEM);
                         output.accept(ModItems.STAFF_OF_VOID);
                         output.accept(ModItems.DODOCO);
@@ -632,6 +636,7 @@ public class ModItemGroups {
                         output.accept(ModItems.NOXUS_CULTIST_SPAWN_EGG);
                         output.accept(ModItems.DUNGEON_MARKER_SPAWN_EGG);
                         output.accept(ModItems.DUNGEON_KEEPER_SPAWN_EGG);
+                        output.accept(ModItems.ABSCESS_HEART_SPAWN_EGG);
 
                         // ------------Armor---------------
                         output.accept(ModItems.CRYSTAL_HELMET);

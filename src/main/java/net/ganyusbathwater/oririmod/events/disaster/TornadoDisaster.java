@@ -29,6 +29,7 @@ public final class TornadoDisaster {
     private static final double MAX_SPAWN_DIST = 60.0;
     private static final double CLUSTER_RADIUS = 64.0;
     private static final int BASE_SPAWN_INTERVAL = 300;
+    private static final int MAX_ACTIVE_TORNADOES_NEARBY = 2;
 
     private static int spawnCountdown = 0;
 
@@ -84,6 +85,14 @@ public final class TornadoDisaster {
                 continue; // Protected home area
             }
             handledCenters.add(player.position());
+
+            // Cap simultaneous active tornadoes around each player cluster to prevent unbounded stacking & FPS collapse
+            int nearbyTornadoes = level.getEntitiesOfClass(DisasterTornadoEntity.class,
+                    player.getBoundingBox().inflate(160.0),
+                    DisasterTornadoEntity::isAlive).size();
+            if (nearbyTornadoes >= MAX_ACTIVE_TORNADOES_NEARBY) {
+                continue;
+            }
 
             trySpawnTornado(level, player, manager.isForced());
         }

@@ -49,10 +49,12 @@ public class QilinsWrathItem extends CustomSwordItem {
         if (!level.isClientSide) return;
         var look = living.getViewVector(1.0f).normalize();
         var pos = living.getEyePosition(1.0f).add(look.scale(1.6)).add(0, -0.1, 0);
+        int usedTicks = this.getUseDuration(stack, living) - remainingUseDuration;
         net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.updateChargingCircle(
                 living.getId() + ":qilin", pos, look,
                 net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.FIRE,
-                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.AIM_RING, 0.78f);
+                net.ganyusbathwater.oririmod.util.ElementalMagicCircleType.Mode.AIM_RING, 0.78f,
+                usedTicks, 10);
     }
 
     @Override

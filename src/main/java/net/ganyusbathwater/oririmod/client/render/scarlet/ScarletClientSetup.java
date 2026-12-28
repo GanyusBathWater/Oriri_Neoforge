@@ -38,6 +38,14 @@ public final class ScarletClientSetup {
                 attached++;
             }
         }
+        // Attach to PlayerRenderer skins (default & slim) so players wearing Scarlet Heart visually appear infected
+        for (net.minecraft.client.resources.PlayerSkin.Model skin : event.getSkins()) {
+            EntityRenderer<?> skinRenderer = event.getSkin(skin);
+            if (skinRenderer instanceof LivingEntityRenderer livingRenderer) {
+                livingRenderer.addLayer(new ScarletInfectionRenderLayer<LivingEntity, EntityModel<LivingEntity>>(livingRenderer));
+                attached++;
+            }
+        }
         OririMod.LOGGER.info("[ScarletInfection] Attached procedural Scarlet overlay layer to {} LivingEntityRenderers.", attached);
     }
 

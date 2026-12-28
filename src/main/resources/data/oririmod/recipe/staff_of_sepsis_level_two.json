@@ -1,0 +1,27 @@
+{
+    "type": "oririmod:magic_equinox_upgrade",
+    "top": {
+        "item": "oririmod:tortured_soul"
+    },
+    "left": {
+        "item": "oririmod:purulent_membrane"
+    },
+    "center": {
+        "item": "oririmod:staff_of_sepsis"
+    },
+    "right": {
+        "item": "oririmod:purulent_membrane"
+    },
+    "bottom": {
+        "item": "oririmod:scarlet_lily"
+    },
+    "template": {
+        "item": "oririmod:magic_upgrade_template"
+    },
+    "result": {
+        "id": "oririmod:staff_of_sepsis",
+        "count": 1
+    },
+    "mana_cost": 175,
+    "required_level": 1
+}

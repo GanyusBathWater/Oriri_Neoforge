@@ -217,9 +217,14 @@ public class OmniMagicItem extends Item implements ModRarityCarrier {
         ElementalMagicCircleType el = ElementalMagicCircleType.forAbility(ab.toBolt());
         Vec3 look = living.getViewVector(1.0f).normalize();
         Vec3 handPortalPos = living.getEyePosition(1.0f).add(look.scale(1.55)).add(0, -0.15, 0);
+        int usedTicks = getUseDuration(stack, living) - remainingUseDuration;
+        int castingLevel = getCastingLevel(stack, level);
+        int requiredCharge = castingLevel > 0
+                ? Math.max(1, (int) (10 * (1.0f - (castingLevel * 0.15f))))
+                : 10;
         net.ganyusbathwater.oririmod.client.render.BossMagicCircleClientState.updateChargingCircle(
                 living.getId() + ":hand", handPortalPos, look, el,
-                ElementalMagicCircleType.Mode.AIM_RING, 0.62f);
+                ElementalMagicCircleType.Mode.AIM_RING, 0.62f, usedTicks, requiredCharge);
 
         if (ab == OmniAbility.BOLT_METEOR) {
             BlockHitResult hit = raycastToGround(level, living, 96.0);

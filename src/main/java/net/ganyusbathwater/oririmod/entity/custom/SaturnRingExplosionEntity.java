@@ -1,6 +1,7 @@
 package net.ganyusbathwater.oririmod.entity.custom;
 
 import net.ganyusbathwater.oririmod.client.render.AoEIndicatorClientState;
+import net.ganyusbathwater.oririmod.damage.ModDamageTypes;
 import net.ganyusbathwater.oririmod.entity.ModEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
@@ -151,18 +152,22 @@ public class SaturnRingExplosionEntity extends Entity {
             sl.sendParticles(ParticleTypes.FLAME, px, cy + 0.5, pz, 2, 0.4, 0.3, 0.4, 0.06);
         }
 
-        // Exact donut band damage & knockback
+        // Exact donut band damage & knockback (moderate piercing damage, hitbox margin, fair i-frame handling)
         List<LivingEntity> victims = sl.getEntitiesOfClass(LivingEntity.class,
-                new AABB(cx - outerR - 2, cy - 4, cz - outerR - 2,
-                         cx + outerR + 2, cy + 9, cz + outerR + 2));
+                new AABB(cx - outerR - 3, cy - 6, cz - outerR - 3,
+                         cx + outerR + 3, cy + 12, cz + outerR + 3));
         for (LivingEntity victim : victims) {
             if (this.ownerUuid != null && this.ownerUuid.equals(victim.getUUID())) continue;
             if (victim instanceof Player p && (p.isCreative() || p.isSpectator())) continue;
             double dx = victim.getX() - cx;
             double dz = victim.getZ() - cz;
             double horizDist = Math.sqrt(dx * dx + dz * dz);
-            if (horizDist >= innerR && horizDist <= outerR) {
-                victim.hurt(this.damageSources().explosion(this, null), 10.0f);
+            double halfW = victim.getBbWidth() * 0.5;
+            if (horizDist + halfW >= innerR && horizDist - halfW <= outerR) {
+                if (victim.invulnerableTime <= 14) {
+                    victim.invulnerableTime = 0;
+                }
+                victim.hurt(ModDamageTypes.getSingularityDamage(sl, this), 8.0f);
                 Vec3 push = new Vec3(dx, 0, dz);
                 if (push.lengthSqr() > 1e-4) {
                     push = push.normalize().scale(0.85);

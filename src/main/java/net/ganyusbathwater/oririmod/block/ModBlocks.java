@@ -384,6 +384,14 @@ public class ModBlocks {
                                         .noOcclusion()
                                         .isViewBlocking((s, g, p) -> false)));
 
+        public static final DeferredBlock<Block> CORE_MEMBRANE = BLOCKS.register("core_membrane",
+                        () -> new net.ganyusbathwater.oririmod.block.custom.CoreMembraneBlock(BlockBehaviour.Properties.of()
+                                        .strength(-1.0F, 3600000.0F)
+                                        .sound(SoundType.SLIME_BLOCK)
+                                        .noOcclusion()
+                                        .noLootTable()
+                                        .isViewBlocking((s, g, p) -> false)));
+
         public static final DeferredBlock<Block> PUS_VEINS = registerBlock("pus_veins",
                         () -> new PusVeinsBlock(BlockBehaviour.Properties.of()
                                         .strength(0.2F)

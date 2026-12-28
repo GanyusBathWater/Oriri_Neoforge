@@ -38,7 +38,7 @@ public class ScarletInfectionRenderLayer<T extends LivingEntity, M extends Entit
             float netHeadYaw,
             float headPitch
     ) {
-        if (entity.isInvisible() || !ScarletInfectionManager.isInfected(entity)) {
+        if (entity.isInvisible() || !ScarletInfectionManager.shouldRenderInfectedOverlay(entity)) {
             return;
         }
 
@@ -62,15 +62,13 @@ public class ScarletInfectionRenderLayer<T extends LivingEntity, M extends Entit
         } finally {
             List<ScarletBlobCollector.RecordedPart> parts = ScarletBlobCollector.end();
             if (!parts.isEmpty()) {
-                // Pass 2 (Layer B): Emit all 3D pus blobs in two batched buffers (glowing 2x2x2 + lit 1x1x1)
-                VertexConsumer bigGlowConsumer = bufferSource.getBuffer(
-                        RenderType.entityTranslucentEmissive(ScarletPusTextureCache.PUS_BLOB_TEXTURE)
-                );
-                VertexConsumer smallLitConsumer = bufferSource.getBuffer(
-                        RenderType.entityCutoutNoCull(ScarletPusTextureCache.PUS_BLOB_TEXTURE)
-                );
-
-                for (int i = 0, len = parts.size(); i < len; i++) {
+                // Collect baked blob lists once, then emit in TWO sequential single-buffer passes
+                // (required for vanilla BufferSource / GUI inventory rendering!)
+                int partCount = parts.size();
+                @SuppressWarnings("unchecked")
+                List<ScarletPusBlobGeometry.BakedPusBlob>[] bakedPerPart = new List[partCount];
+                boolean anyBlobs = false;
+                for (int i = 0; i < partCount; i++) {
                     ScarletBlobCollector.RecordedPart rec = parts.get(i);
                     List<ScarletPusBlobGeometry.BakedPusBlob> blobs = ScarletPusBlobGeometry.getVanillaBlobs(
                             rec.part(),
@@ -79,16 +77,47 @@ public class ScarletInfectionRenderLayer<T extends LivingEntity, M extends Entit
                             texEntry.alphaMask(),
                             entitySeed
                     );
+                    bakedPerPart[i] = blobs;
                     if (!blobs.isEmpty()) {
-                        ScarletPusBlobGeometry.emitBlobs(
-                                rec.pose(),
-                                blobs,
-                                bigGlowConsumer,
-                                smallLitConsumer,
-                                packedLight,
-                                packedOverlay,
-                                ageInTicks
-                        );
+                        anyBlobs = true;
+                    }
+                }
+
+                if (anyBlobs) {
+                    // Pass 2A: Glowing 2x2x2 blobs
+                    VertexConsumer bigGlowConsumer = bufferSource.getBuffer(
+                            RenderType.entityTranslucentEmissive(ScarletPusTextureCache.PUS_BLOB_TEXTURE)
+                    );
+                    for (int i = 0; i < partCount; i++) {
+                        if (!bakedPerPart[i].isEmpty()) {
+                            ScarletPusBlobGeometry.emitBlobsPass(
+                                    parts.get(i).pose(),
+                                    bakedPerPart[i],
+                                    bigGlowConsumer,
+                                    true,
+                                    packedLight,
+                                    packedOverlay,
+                                    ageInTicks
+                            );
+                        }
+                    }
+
+                    // Pass 2B: Normally lit 1x1x1 blobs
+                    VertexConsumer smallLitConsumer = bufferSource.getBuffer(
+                            RenderType.entityCutoutNoCull(ScarletPusTextureCache.PUS_BLOB_TEXTURE)
+                    );
+                    for (int i = 0; i < partCount; i++) {
+                        if (!bakedPerPart[i].isEmpty()) {
+                            ScarletPusBlobGeometry.emitBlobsPass(
+                                    parts.get(i).pose(),
+                                    bakedPerPart[i],
+                                    smallLitConsumer,
+                                    false,
+                                    packedLight,
+                                    packedOverlay,
+                                    ageInTicks
+                            );
+                        }
                     }
                 }
             }

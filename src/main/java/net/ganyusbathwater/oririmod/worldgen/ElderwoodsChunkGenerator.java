@@ -1910,11 +1910,20 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
                     }
 
                     int minSubY = Math.max(MIN_Y + 5, surfaceY - subDepth);
+                    boolean abscessSurfaceBreach = false;
                     for (int y = surfaceY; y >= minSubY; y--) {
                         mutablePos.set(worldX, y, worldZ);
-                        if ((isDepthsCurrent && y < surfaceY && chunk.getBlockState(mutablePos).is(Blocks.WATER))
-                                || (valleySurface.inSourceLake && chunk.getBlockState(mutablePos).is(Blocks.WATER))) {
+                        BlockState existingAtY = chunk.getBlockState(mutablePos);
+                        if ((isDepthsCurrent && y < surfaceY && existingAtY.is(Blocks.WATER))
+                                || (valleySurface.inSourceLake && existingAtY.is(Blocks.WATER))) {
                             break;
+                        }
+                        // Preserve Abscess Caves that breach up to the surface: never seal open mouths or overwrite Flesh Stone!
+                        if (FLESH_STONE != null && (existingAtY.isAir() || existingAtY.is(FLESH_STONE.getBlock()))) {
+                            if (y == surfaceY) {
+                                abscessSurfaceBreach = true;
+                            }
+                            continue;
                         }
                         BlockState layerState = (y == surfaceY)
                                 ? topState
@@ -1922,13 +1931,27 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
                         chunk.setBlockState(mutablePos, layerState, false);
                     }
 
+                    int actualSurfY = surfaceY;
+                    BlockState actualTopState = topState;
+                    if (abscessSurfaceBreach) {
+                        for (int sy = surfaceY; sy >= MIN_Y + 6; sy--) {
+                            mutablePos.set(worldX, sy, worldZ);
+                            BlockState probe = chunk.getBlockState(mutablePos);
+                            if (!probe.isAir()) {
+                                actualSurfY = sy;
+                                actualTopState = probe;
+                                break;
+                            }
+                        }
+                    }
+
                     chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.OCEAN_FLOOR_WG)
-                            .update(localX, surfaceY, localZ, topState);
+                            .update(localX, actualSurfY, localZ, actualTopState);
                     int worldSurfY = (valleySurface.hasValley && valleySurface.inWaterChannel
-                            && valleySurface.waterY > surfaceY)
+                            && valleySurface.waterY > actualSurfY)
                                     ? valleySurface.waterY
-                                    : surfaceY;
-                    BlockState worldSurfState = (worldSurfY > surfaceY) ? WATER_STATE : topState;
+                                    : actualSurfY;
+                    BlockState worldSurfState = (worldSurfY > actualSurfY) ? WATER_STATE : actualTopState;
                     chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.WORLD_SURFACE_WG)
                             .update(localX, worldSurfY, localZ, worldSurfState);
                     chunk.getOrCreateHeightmapUnprimed(Heightmap.Types.MOTION_BLOCKING)
@@ -2370,30 +2393,26 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
                     boolean isVilePlainsColumn = surfaceBiome.is(VILE_PLAINS_KEY);
                     boolean isMainland = (ebs == null) || ebs.isMainland(worldX, worldZ);
 
-                    // Evaluate humidity once per eligible column: feeds Scarlet lithology and
-                    // tapers Elysian caverns closed
-                    // in solid rock BEFORE reaching Scarlet Caves (zero other biomes or sheared
-                    // cave cuts inside Scarlet).
-                    double colHumNoise = (!isOceanColumn && !isAridColumn && !isHighlandColumn && !isVilePlainsColumn)
-                            ? getScarletHumidityNoise(worldX, worldZ)
-                            : -2.0;
+                    // Always sample real continuous climate fields (NEVER reset to -2.0 on Highland/Arid/Vile!)
+                    // Elysian Abyss lives strictly in low/moderate humidity (fading smoothly from -0.16 to +0.10),
+                    // keeping a ~200+ block natural Elderwoods Cave buffer away from Scarlet (humidity > 0.46)
+                    // with zero flat walls anywhere.
+                    double rawHumNoise = (ebs != null)
+                            ? ebs.sampleHumidityNoise(worldX, worldZ)
+                            : getScarletHumidityNoise(worldX, worldZ);
                     double oceanFloorFactor = Mth.clamp((surfaceY - 58.0) / 12.0, 0.0, 1.0);
                     double abyssOceanFade = oceanFloorFactor * oceanFloorFactor * (3.0 - 2.0 * oceanFloorFactor);
-                    double abyssScarletFade = 1.0;
-                    if (!isOceanColumn && !isAridColumn && !isHighlandColumn) {
-                        double sf = Mth.clamp((0.45 - colHumNoise) / 0.15, 0.0, 1.0);
-                        abyssScarletFade = sf * sf * (3.0 - 2.0 * sf);
-                    }
+                    double sf = Mth.clamp((0.10 - rawHumNoise) / 0.26, 0.0, 1.0);
+                    double abyssScarletFade = sf * sf * (3.0 - 2.0 * sf);
+
                     double abyssVileFade = 1.0;
                     double vileCaveOpenBoost = 0.0;
                     if (ebs != null && !isOceanColumn) {
                         double colTemp = ebs.sampleTemperatureNoise(worldX, worldZ);
                         double vf = Mth.clamp((colTemp - (ElderwoodsBiomeSource.VILE_TEMP_THRESHOLD + 0.03)) / 0.08, 0.0, 1.0);
                         abyssVileFade = vf * vf * (3.0 - 2.0 * vf);
-                        // Pure continuous smooth boost (0.0 floor, no hard biome-border boolean)
-                        // so Vile Caves naturally merge into neighboring cave formations with zero flat walls.
                         double tempIn = Mth.clamp((ElderwoodsBiomeSource.VILE_TEMP_THRESHOLD - colTemp) / 0.09, 0.0, 1.0);
-                        double humOut = Mth.clamp((0.46 - colHumNoise) / 0.14, 0.0, 1.0);
+                        double humOut = Mth.clamp((0.46 - rawHumNoise) / 0.14, 0.0, 1.0);
                         double smoothT = tempIn * tempIn * (3.0 - 2.0 * tempIn);
                         double smoothH = humOut * humOut * (3.0 - 2.0 * humOut);
                         vileCaveOpenBoost = smoothT * smoothH * oceanFloorFactor * 0.075;
@@ -2432,30 +2451,22 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
                         }
                     }
 
-                    // Hoist column-invariant lithology & smooth coastal cave ceiling bounds out of
-                    // the Y loop
+                    // Hoist column-invariant smooth Scarlet climate factor (zero hard boolean border walls)
                     double coastalSeal = Mth.clamp((73.0 - (double) surfaceY) / 16.0, 0.0, 1.0);
                     int maxAllowedCaveY = (int) Math.floor((double) surfaceY - (15.0 + 5.0 * coastalSeal));
                     int ceilingTaperStart = maxAllowedCaveY - 18;
-                    boolean scarletBorderActive = false;
-                    boolean scarletSolidBase = isScarletColumn && !isHighlandColumn
-                            && !isOceanColumn && SCARLET_STONE != null && SCARLET_DEEPSLATE != null;
-                    int colScarletBottomY = Integer.MAX_VALUE;
-                    if (!isAridColumn && !isOceanColumn && !isHighlandColumn
-                            && oceanFloorFactor > 0.35
-                            && SCARLET_STONE != null && SCARLET_DEEPSLATE != null) {
-                        if (colHumNoise > 0.40 && colHumNoise < 0.54) {
-                            scarletBorderActive = true;
-                            colScarletBottomY = ElderwoodsBiomeSource.getScarletCaveBottomY(worldX, worldZ);
-                        } else if (colHumNoise >= 0.54 || scarletSolidBase) {
-                            scarletSolidBase = colHumNoise >= 0.54 || isScarletColumn;
-                            if (scarletSolidBase) {
-                                colScarletBottomY = ElderwoodsBiomeSource.getScarletCaveBottomY(worldX, worldZ);
-                            }
-                        }
-                    } else {
-                        scarletSolidBase = false;
-                    }
+                    double scarletClimate = (!isOceanColumn && oceanFloorFactor > 0.05
+                            && SCARLET_STONE != null && SCARLET_DEEPSLATE != null)
+                            ? ((ebs != null)
+                                    ? ebs.sampleScarletClimateFactor(worldX, worldZ) * oceanFloorFactor
+                                    : Mth.clamp((rawHumNoise - 0.44) / 0.14, 0.0, 1.0) * oceanFloorFactor)
+                            : 0.0;
+                    int colScarletBottomY = (scarletClimate > 0.02 || isScarletColumn)
+                            ? ElderwoodsBiomeSource.getScarletCaveBottomY(worldX, worldZ)
+                            : Integer.MAX_VALUE;
+                    AbscessCaveCarverHelper.CoreSiteValidator coreValidator = (ebs != null)
+                            ? ebs::isValidAbscessCoreSite
+                            : null;
 
                     boolean prevWasBasalt = false;
                     for (int y = MIN_Y; y <= maxY; y++) {
@@ -2568,48 +2579,59 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
 
                         boolean allowCaveAtY = !isRiverProtected || y < riverBedSafeMinY;
 
-                        // Abscess Caves: 3D Worley Cellular Blister & Scarlet Pus Cistern Carver
+                        // Abscess Caves: Smoothly climate-blended 3D Worley Blister Carver (reaches up to dry surfaces,
+                        // while smoothly staying sealed beneath Scarlet Swamp Blood Water ponds so they never float!)
+                        boolean swampBloodWaterProtected = isScarletSwampColumn && surfaceY <= BASE_HEIGHT + 2;
+                        int abscessMaxY = swampBloodWaterProtected ? (surfaceY - 6) : surfaceY;
                         if (allowCaveAtY
-                                && (scarletSolidBase || scarletBorderActive)
-                                && !isBeachColumn
+                                && scarletClimate > 0.06
+                                && colScarletBottomY != Integer.MAX_VALUE
                                 && surfaceY >= 58
-                                && y < surfaceY - AbscessCaveCarverHelper.SURFACE_COVER_DEPTH
+                                && y <= abscessMaxY
+                                && y >= colScarletBottomY - 2
                                 && y >= AbscessCaveCarverHelper.MIN_ABSCESS_Y
                                 && FLESH_STONE != null
                                 && NECROTIC_FLESH_STONE != null) {
-                            double abscessStrength = AbscessCaveCarverHelper.sampleAbscessPocketStrength(
-                                    worldX, y, worldZ, surfaceY, syncedSeed);
-                            if (abscessStrength > 0.08) {
-                                if (abscessSampler == null) {
-                                    abscessSampler = new AbscessCaveCarverHelper.ChunkBlisterSampler(
-                                            startX, startZ, AbscessCaveCarverHelper.MIN_ABSCESS_Y, 132, syncedSeed);
+                            double rawAbscess = AbscessCaveCarverHelper.sampleAbscessPocketStrength(
+                                    worldX, y, worldZ, surfaceY, syncedSeed, coreValidator);
+                            if (rawAbscess > 0.06) {
+                                double bt = Mth.clamp((y - colScarletBottomY) / 10.0, 0.0, 1.0);
+                                double bottomFade = bt * bt * (3.0 - 2.0 * bt);
+                                double topFade = 1.0;
+                                if (swampBloodWaterProtected) {
+                                    double tt = Mth.clamp((abscessMaxY - y) / 8.0, 0.0, 1.0);
+                                    topFade = tt * tt * (3.0 - 2.0 * tt);
                                 }
-                                float blisterOpen = abscessSampler.sampleCavityOpenness(x, y, z, abscessStrength);
-                                int pusLevelY = abscessSampler.samplePusSurfaceY(x, y, z);
+                                double abscessStrength = rawAbscess * scarletClimate * bottomFade * topFade;
+                                if (abscessStrength > 0.08) {
+                                    if (abscessSampler == null) {
+                                        abscessSampler = new AbscessCaveCarverHelper.ChunkBlisterSampler(
+                                                startX, startZ, AbscessCaveCarverHelper.MIN_ABSCESS_Y, 144,
+                                                syncedSeed, coreValidator);
+                                    }
+                                    float blisterOpen = abscessSampler.sampleCavityOpenness(x, y, z, abscessStrength);
 
-                                if (blisterOpen > 0.0F) {
-                                    // Only place contained Scarlet Pus if the block directly below is solid or also inside this basin
-                                    boolean inContainedPool = pusLevelY != Integer.MIN_VALUE
-                                            && y <= pusLevelY
-                                            && y >= pusLevelY - 3
-                                            && SCARLET_PUS_LIQUID != null
-                                            && abscessSampler.sampleCavityOpenness(x, y - 3, z, abscessStrength) <= 0.05F;
-                                    if (inContainedPool) {
-                                        chunk.setBlockState(pos, SCARLET_PUS_LIQUID, false);
-                                    } else {
+                                    if (blisterOpen > 0.0F) {
+                                        // Pure air carving here; verified contour-hugging Scarlet Pus pools are placed in AbscessCaveFeature
                                         chunk.setBlockState(pos, AIR, false);
                                         if (y <= BASE_HEIGHT - 4 && y <= surfaceY - 12) {
                                             if (y < colMinAirY[colIdx]) colMinAirY[colIdx] = y;
                                             if (y > colMaxAirY[colIdx]) colMaxAirY[colIdx] = y;
                                         }
+                                        continue;
+                                    } else {
+                                        // Smooth 3D noise dither at outer Abscess fringe so Flesh Stone blends organically into Scarlet Stone
+                                        boolean placeFlesh = true;
+                                        if (abscessStrength < 0.26) {
+                                            double fringeDither = (net.ganyusbathwater.oririmod.util.FastNoise.fbm3D(
+                                                    (float) worldX * 0.09f, (float) y * 0.09f, (float) worldZ * 0.09f, 2) / 0.32) * 0.11;
+                                            placeFlesh = (abscessStrength + fringeDither) > 0.16;
+                                        }
+                                        if (placeFlesh) {
+                                            chunk.setBlockState(pos, FLESH_STONE, false);
+                                            continue;
+                                        }
                                     }
-                                    continue;
-                                } else {
-                                    int rawPusY = abscessSampler.sampleRawCellPusY(x, y, z);
-                                    boolean nearPus = rawPusY != Integer.MIN_VALUE
-                                            && y <= rawPusY + 4 && y >= rawPusY - 3;
-                                    chunk.setBlockState(pos, nearPus ? FLESH_STONE : NECROTIC_FLESH_STONE, false);
-                                    continue;
                                 }
                             }
                         }
@@ -2714,20 +2736,20 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
                             stoneState = (y >= BASE_HEIGHT - 2) ? selectMesaStrataBlock(worldX, y, worldZ) : CALICHE;
                         } else if (isSavannaColumn && CALICHE != null && y >= surfaceY - 16 && y >= 0) {
                             stoneState = CALICHE;
-                        } else if ((scarletSolidBase || scarletBorderActive) && (!isBeachColumn || y < surfaceY - 12)
-                                && y >= colScarletBottomY - 3
-                                && (isScarletColumn || (ebs != null && ebs.isScarletCaveAt(worldX, y, worldZ)))) {
-                            boolean placeScarlet = scarletSolidBase;
-                            if (scarletBorderActive) {
+                        } else if ((scarletClimate > 0.08 || isScarletColumn) && (!isBeachColumn || y < surfaceY - 12)
+                                && colScarletBottomY != Integer.MAX_VALUE
+                                && y >= colScarletBottomY - 3) {
+                            boolean placeScarlet = scarletClimate >= 0.72 || isScarletColumn;
+                            if (!placeScarlet) {
                                 double dither = (net.ganyusbathwater.oririmod.util.FastNoise.fbm3D(
-                                        (float) worldX * 0.1f, (float) y * 0.1f, (float) worldZ * 0.1f, 2) / 0.32)
-                                        * 0.08;
-                                placeScarlet = (colHumNoise + dither) > 0.48;
+                                        (float) worldX * 0.09f, (float) y * 0.09f, (float) worldZ * 0.09f, 2) / 0.32)
+                                        * 0.24;
+                                placeScarlet = (scarletClimate + dither) > 0.40;
                             }
-                            if (placeScarlet && y < colScarletBottomY + 3) {
+                            if (placeScarlet && y < colScarletBottomY + 4) {
                                 double floorDither = (net.ganyusbathwater.oririmod.util.FastNoise.fbm3D(
                                         (float) worldX * 0.08f, (float) y * 0.08f, (float) worldZ * 0.08f, 2) / 0.32)
-                                        * 3.0;
+                                        * 3.5;
                                 placeScarlet = y >= (colScarletBottomY + floorDither);
                             }
                             if (placeScarlet) {
@@ -2931,7 +2953,7 @@ public class ElderwoodsChunkGenerator extends ChunkGenerator {
         double abyssOceanFade = oceanFloorFactor * oceanFloorFactor * (3.0 - 2.0 * oceanFloorFactor);
 
         double colHumNoise = getScarletHumidityNoise(x, z);
-        double sf = Mth.clamp((0.45 - colHumNoise) / 0.15, 0.0, 1.0);
+        double sf = Mth.clamp((0.10 - colHumNoise) / 0.26, 0.0, 1.0);
         double abyssScarletFade = sf * sf * (3.0 - 2.0 * sf);
 
         double abyssVileFade = 1.0;

@@ -1,6 +1,8 @@
 package net.ganyusbathwater.oririmod.entity.custom;
 
 import net.ganyusbathwater.oririmod.client.render.AoEIndicatorClientState;
+import net.ganyusbathwater.oririmod.damage.ModDamageTypes;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.ganyusbathwater.oririmod.entity.ModEntities;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
@@ -123,8 +125,8 @@ public class PlanetaryIceWaveEntity extends Entity {
         double dirZ = Math.sin(yaw);
 
         AABB search = new AABB(
-                this.getX() - MAX_RANGE - 3.0, this.getY() - 5.0, this.getZ() - MAX_RANGE - 3.0,
-                this.getX() + MAX_RANGE + 3.0, this.getY() + 12.0, this.getZ() + MAX_RANGE + 3.0);
+                this.getX() - MAX_RANGE - 3.0, this.getY() - 24.0, this.getZ() - MAX_RANGE - 3.0,
+                this.getX() + MAX_RANGE + 3.0, this.getY() + 28.0, this.getZ() + MAX_RANGE + 3.0);
 
         List<LivingEntity> candidates = this.level().getEntitiesOfClass(LivingEntity.class, search, e ->
                 e.isAlive() && !e.isSpectator()
@@ -144,14 +146,22 @@ public class PlanetaryIceWaveEntity extends Entity {
             double frac = Mth.clamp(along / MAX_RANGE, 0.0, 1.0);
             double halfWidthAtDist = 1.2 + frac * (this.getMaxWidth() * 0.5 - 1.2)
                     + 1.05 + (target.getBbWidth() * 0.5);
-            double cliffHeightAtDist = 2.6 + frac * 6.5 + 2.0;
+            double cliffHeightAtDist = 2.6 + frac * 6.5 + 2.5;
 
             double perp = Math.abs(-dx * dirZ + dz * dirX);
-            double dy = target.getY() - this.getY();
-            if (perp <= halfWidthAtDist && dy >= -4.5 && dy <= cliffHeightAtDist) {
-                // Use magic damage so freeze-immune mobs (undead/strays/golems/bosses) still reliably take damage,
-                // and only mark hit if hurt() actually landed (never silently eaten by i-frames!)
-                if (target.hurt(this.damageSources().magic(), 11.0f)) {
+            // Match terrain-draped AoE indicator across hills/valleys over the 90-block range
+            double localGroundY = this.level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                    Mth.floor(target.getX()), Mth.floor(target.getZ()));
+            double dyFromLocal = target.getY() - localGroundY;
+            double dyFromOrigin = target.getY() - this.getY();
+            boolean verticalMatch = (dyFromLocal >= -4.5 && dyFromLocal <= cliffHeightAtDist)
+                    || (dyFromOrigin >= -5.5 && dyFromOrigin <= cliffHeightAtDist);
+
+            if (perp <= halfWidthAtDist && verticalMatch) {
+                if (target.invulnerableTime <= 14) {
+                    target.invulnerableTime = 0;
+                }
+                if (target.hurt(ModDamageTypes.getSingularityDamage(this.level(), this), 14.0f)) {
                     this.hitEntities.add(target.getUUID());
                     target.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 70, 2));
                     target.setTicksFrozen(Math.min(target.getTicksRequiredToFreeze() + 90, target.getTicksFrozen() + 110));

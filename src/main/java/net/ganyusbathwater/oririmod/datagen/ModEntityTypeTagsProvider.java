@@ -85,6 +85,7 @@ public class ModEntityTypeTagsProvider extends EntityTypeTagsProvider {
         // Bosses & Minibosses: cannot reach Scarlet Sickness Level 4 (Anti-Heal) and cannot spawn as Scarlet-infected variants
         this.tag(ModTags.Entities.SCARLET_BOSS_OR_MINIBOSS)
                 .addTag(ModTags.Entities.BOSSES)
+                .add(ModEntities.ABSCESS_HEART.get())
                 .add(EntityType.ENDER_DRAGON)
                 .add(EntityType.WITHER)
                 .add(EntityType.ELDER_GUARDIAN)
@@ -95,6 +96,7 @@ public class ModEntityTypeTagsProvider extends EntityTypeTagsProvider {
                 .addTag(ModTags.Entities.SCARLET_BOSS_OR_MINIBOSS)
                 .addTag(ModTags.Entities.MACHINES)
                 .add(ModEntities.DUNGEON_KEEPER.get())
+                .add(ModEntities.PUS_MINE.get())
                 .add(EntityType.IRON_GOLEM)
                 .add(EntityType.SNOW_GOLEM)
                 .add(EntityType.ARMOR_STAND);

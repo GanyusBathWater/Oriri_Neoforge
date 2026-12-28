@@ -50,8 +50,8 @@ public class ModRenderTypes extends RenderType {
 
     /**
      * Depth-writing procedural vortex render type.
-     * Uses COLOR_DEPTH_WRITE and sortOnUpload=true so the tornado writes to depthtex0,
-     * ensuring water, translucent terrain, and shader clouds never render in front of it.
+     * Uses COLOR_DEPTH_WRITE with sortOnUpload=false to avoid expensive CPU quad sorting every frame
+     * while still writing to depthtex0 so water, translucent terrain, and shader clouds never render in front.
      */
     public static RenderType getTornadoVortex(ResourceLocation texture) {
         return RenderType.create(
@@ -60,12 +60,36 @@ public class ModRenderTypes extends RenderType {
                 VertexFormat.Mode.QUADS,
                 2048,
                 false,
-                true,
+                false,
                 RenderType.CompositeState.builder()
                         .setShaderState(RENDERTYPE_ENTITY_CUTOUT_NO_CULL_SHADER)
                         .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
                         .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
                         .setCullState(NO_CULL)
+                        .setLightmapState(LIGHTMAP)
+                        .setOverlayState(OVERLAY)
+                        .setWriteMaskState(COLOR_DEPTH_WRITE)
+                        .createCompositeState(true)
+        );
+    }
+
+    /**
+     * Backface-culled, non-sorted depth-writing vortex render type for DisasterTornadoRenderer.
+     * Halves GPU fragment overdraw and completely eliminates per-frame CPU quad sorting.
+     */
+    public static RenderType getTornadoVortexCulled(ResourceLocation texture) {
+        return RenderType.create(
+                "tornado_vortex_culled",
+                DefaultVertexFormat.NEW_ENTITY,
+                VertexFormat.Mode.QUADS,
+                2048,
+                false,
+                false,
+                RenderType.CompositeState.builder()
+                        .setShaderState(RENDERTYPE_ENTITY_CUTOUT_NO_CULL_SHADER)
+                        .setTextureState(new RenderStateShard.TextureStateShard(texture, false, false))
+                        .setTransparencyState(TRANSLUCENT_TRANSPARENCY)
+                        .setCullState(CULL)
                         .setLightmapState(LIGHTMAP)
                         .setOverlayState(OVERLAY)
                         .setWriteMaskState(COLOR_DEPTH_WRITE)

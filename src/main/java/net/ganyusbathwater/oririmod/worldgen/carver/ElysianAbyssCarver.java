@@ -322,12 +322,9 @@ public class ElysianAbyssCarver extends WorldCarver<CaveCarverConfiguration> {
                 for (int bz = Math.max(minZ, chunkMinZ); bz <= Math.min(maxZ, chunkMaxZ); bz++) {
                     double colHum = getCachedColHum(colHumCache, bx, bz);
                     double scarletPinch = 0.0;
-                    if (colHum > 0.32) {
-                        Holder<Biome> colBiome = biomeAccessor.apply(mutablePos.set(bx, 0, bz));
-                        if (!colBiome.is(ELYSIAN_ABYSS_KEY)) {
-                            double pt = Mth.clamp((colHum - 0.32) / 0.11, 0.0, 1.0);
-                            scarletPinch = pt * pt * (3.0 - 2.0 * pt) * 1.4;
-                        }
+                    if (colHum > 0.02) {
+                        double pt = Mth.clamp((colHum - 0.02) / 0.18, 0.0, 1.0);
+                        scarletPinch = pt * pt * (3.0 - 2.0 * pt) * 1.4;
                     }
                     if (scarletPinch >= 1.35) {
                         continue;
@@ -491,14 +488,8 @@ public class ElysianAbyssCarver extends WorldCarver<CaveCarverConfiguration> {
             return false; // Never carve oceanic basalt, Scarlet stone, or leak into underwater caves
         }
         double colHum = getCachedColHum(colHumCache, bx, bz);
-        if (colHum > 0.40) {
-            Holder<Biome> posBiome = biomeAccessor.apply(pos);
-            if (posBiome.is(SCARLET_CAVES_KEY) || posBiome.is(SCARLET_FOREST_KEY) || posBiome.is(SCARLET_SWAMP_KEY)) {
-                return false;
-            }
-            if (!posBiome.is(ELYSIAN_ABYSS_KEY) && colHum > 0.43) {
-                return false;
-            }
+        if (colHum > 0.18) {
+            return false; // Smoothly separated by humidity climate well before reaching Scarlet
         }
         net.ganyusbathwater.oririmod.worldgen.ElderwoodsCaveAquifer activeAquifer = CURRENT_AQUIFER.get();
         boolean nearFluid = activeAquifer != null

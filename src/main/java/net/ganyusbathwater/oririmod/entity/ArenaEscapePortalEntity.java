@@ -85,8 +85,13 @@ public class ArenaEscapePortalEntity extends Entity {
                 p -> p.isAlive() && !p.isSpectator());
 
         for (ServerPlayer player : players) {
+            player.setDeltaMovement(Vec3.ZERO);
+            player.resetFallDistance();
             player.teleportTo(sl, this.destination.x, this.destination.y, this.destination.z,
                     player.getYRot(), player.getXRot());
+            player.setDeltaMovement(Vec3.ZERO);
+            player.resetFallDistance();
+            player.hurtMarked = true;
             sl.playSound(null, player.blockPosition(), SoundEvents.ENDERMAN_TELEPORT,
                     SoundSource.PLAYERS, 1.0F, 1.2F);
             sl.sendParticles(ParticleTypes.PORTAL,

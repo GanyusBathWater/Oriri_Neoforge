@@ -162,8 +162,8 @@ public class DisasterTornadoEntity extends Entity {
         // 1. Wandering & Ground Surface Tracking
         wanderAcrossTerrain(serverLevel);
 
-        // 2. Selective Hardness-Capped Block Destruction
-        if (destroyBlocks) {
+        // 2. Selective Hardness-Capped Block Destruction (batched every 4 ticks to prevent chunk-remesh & particle storms)
+        if (destroyBlocks && this.tickCount % 4 == 0) {
             performSelectiveBlockStripping(serverLevel);
         }
 
@@ -210,35 +210,36 @@ public class DisasterTornadoEntity extends Entity {
             return;
         }
 
-        // Sample true terrain ground across the tornado's base footprint, ignoring tall Vile Vines,
-        // tree trunks/leaves, cacti, and other non-terrain obstacles so the tornado never clips onto them.
-        double sampleRadius = Math.max(4.0, getBaseRadius() * 0.85);
-        int[] samples = new int[9];
-        samples[0] = sampleTerrainGroundY(level, Mth.floor(nextX), Mth.floor(nextZ));
-        for (int i = 0; i < 8; i++) {
-            double ang = i * (Math.PI * 0.25);
-            int sx = Mth.floor(nextX + Math.cos(ang) * sampleRadius);
-            int sz = Mth.floor(nextZ + Math.sin(ang) * sampleRadius);
-            samples[i + 1] = sampleTerrainGroundY(level, sx, sz);
+        // Sample true terrain ground every 3 ticks (instead of 9 column scans every single tick)
+        double newY = getY();
+        if (this.tickCount % 3 == 0) {
+            double sampleRadius = Math.max(4.0, getBaseRadius() * 0.85);
+            int[] samples = new int[5];
+            samples[0] = sampleTerrainGroundY(level, Mth.floor(nextX), Mth.floor(nextZ));
+            for (int i = 0; i < 4; i++) {
+                double ang = i * (Math.PI * 0.5);
+                int sx = Mth.floor(nextX + Math.cos(ang) * sampleRadius);
+                int sz = Mth.floor(nextZ + Math.sin(ang) * sampleRadius);
+                samples[i + 1] = sampleTerrainGroundY(level, sx, sz);
+            }
+            Arrays.sort(samples);
+
+            int minGroundY = samples[0];
+            double targetY = samples[1];
+
+            double curY = getY();
+            double desiredY = Mth.lerp(0.24, curY, targetY);
+            double deltaY = Mth.clamp(desiredY - curY, -0.75, 0.45);
+            newY = curY + deltaY;
+
+            // Only sync GROUND_SKIRT_DEPTH when it meaningfully changes (avoids spamming entityData packets every tick)
+            float neededSkirt = Mth.clamp((float) ((newY - minGroundY) + MIN_SKIRT_DEPTH), MIN_SKIRT_DEPTH, MAX_SKIRT_DEPTH);
+            float curSkirt = getGroundSkirtDepth();
+            float nextSkirt = Mth.lerp(neededSkirt > curSkirt ? 0.5f : 0.18f, curSkirt, neededSkirt);
+            if (Math.abs(nextSkirt - curSkirt) > 0.35f) {
+                this.entityData.set(GROUND_SKIRT_DEPTH, nextSkirt);
+            }
         }
-        Arrays.sort(samples);
-
-        // Anchor to the lower-quartile terrain height (~30th percentile) so passing over a steep ridge
-        // or narrow elevation spike does not hoist the entire funnel up into midair.
-        int minGroundY = samples[0];
-        double targetY = samples[2];
-
-        // Smooth, speed-capped vertical climbing so elevation transitions never snap
-        double curY = getY();
-        double desiredY = Mth.lerp(0.14, curY, targetY);
-        double deltaY = Mth.clamp(desiredY - curY, -0.5, 0.28);
-        double newY = curY + deltaY;
-
-        // Extend the rendered skirt below entity Y down past the lowest terrain under the footprint
-        float neededSkirt = Mth.clamp((float) ((newY - minGroundY) + MIN_SKIRT_DEPTH), MIN_SKIRT_DEPTH, MAX_SKIRT_DEPTH);
-        float curSkirt = getGroundSkirtDepth();
-        float skirtLerp = neededSkirt > curSkirt ? 0.5f : 0.12f;
-        this.entityData.set(GROUND_SKIRT_DEPTH, Mth.lerp(skirtLerp, curSkirt, neededSkirt));
 
         this.setPos(nextX, newY, nextZ);
     }
@@ -338,21 +339,22 @@ public class DisasterTornadoEntity extends Entity {
                 continue;
             }
 
-            // Tear off foliage, crops, leaves, sand, wood
+            // Tear off foliage, crops, leaves, sand, wood silently (avoids 200+ block-break particle/sound spam per tick)
             recordDebrisBlock(state);
-            level.destroyBlock(mpos, false, this);
+            level.setBlock(mpos, Blocks.AIR.defaultBlockState(), Block.UPDATE_CLIENTS | Block.UPDATE_SUPPRESS_DROPS);
         }
     }
 
     private void recordDebrisBlock(BlockState state) {
         int id = Block.getId(state);
-        switch (debrisIndex % 4) {
-            case 0 -> this.entityData.set(DEBRIS_BLOCK_1, id);
-            case 1 -> this.entityData.set(DEBRIS_BLOCK_2, id);
-            case 2 -> this.entityData.set(DEBRIS_BLOCK_3, id);
-            case 3 -> this.entityData.set(DEBRIS_BLOCK_4, id);
-        }
+        int slot = debrisIndex % 4;
         debrisIndex++;
+        switch (slot) {
+            case 0 -> { if (this.entityData.get(DEBRIS_BLOCK_1) != id) this.entityData.set(DEBRIS_BLOCK_1, id); }
+            case 1 -> { if (this.entityData.get(DEBRIS_BLOCK_2) != id) this.entityData.set(DEBRIS_BLOCK_2, id); }
+            case 2 -> { if (this.entityData.get(DEBRIS_BLOCK_3) != id) this.entityData.set(DEBRIS_BLOCK_3, id); }
+            case 3 -> { if (this.entityData.get(DEBRIS_BLOCK_4) != id) this.entityData.set(DEBRIS_BLOCK_4, id); }
+        }
     }
 
     private void applySuctionPhysics(ServerLevel level) {
@@ -428,39 +430,53 @@ public class DisasterTornadoEntity extends Entity {
     }
 
     private void spawnClientFootParticles() {
+        // Run every 2nd tick and distance-cull to eliminate massive particle overdraw & client CPU spikes
+        if ((this.tickCount & 1) != 0) {
+            return;
+        }
+        Player nearest = level().getNearestPlayer(this, 128.0);
+        if (nearest == null) {
+            return;
+        }
+        double distSq = this.distanceToSqr(nearest);
+        boolean near = distSq < 64.0 * 64.0;
+
         float baseR = getBaseRadius();
         float suctionR = getSuctionRadius();
 
-        // 1. Vast extended swirling dust & debris ring (visualizes ground being torn apart up to 45 blocks out)
-        for (int i = 0; i < 35; i++) {
+        // 1. Swirling ground dust & debris ring (O(1) heightmap lookup instead of 35 deep block-column scans!)
+        int groundCount = near ? 7 : 3;
+        for (int i = 0; i < groundCount; i++) {
             double angle = random.nextDouble() * Math.PI * 2.0;
-            double r = 4.0 + random.nextDouble() * (suctionR * 1.15);
+            double r = 4.0 + random.nextDouble() * (suctionR * 1.05);
             double px = getX() + Math.cos(angle) * r;
             double pz = getZ() + Math.sin(angle) * r;
-            int localGroundY = sampleTerrainGroundY(level(), Mth.floor(px), Mth.floor(pz));
+            int localGroundY = level().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, Mth.floor(px), Mth.floor(pz));
             double clampedGroundY = Mth.clamp(localGroundY, getY() - getGroundSkirtDepth() - 4.0, getY() + 14.0);
-            double py = clampedGroundY + random.nextDouble() * 2.5;
+            double py = clampedGroundY + random.nextDouble() * 2.0;
 
-            // Inward spiral velocity
             double distRatio = Math.max(0.1, r / suctionR);
             double speed = (1.2 - distRatio * 0.6);
             double vx = -Math.sin(angle) * speed + (getX() - px) * 0.03;
             double vz = Math.cos(angle) * speed + (getZ() - pz) * 0.03;
-            double vy = 0.15 + (1.0 - distRatio) * 0.45;
+            double vy = 0.15 + (1.0 - distRatio) * 0.40;
 
-            level().addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, px, py, pz, vx, vy, vz);
-            level().addParticle(ParticleTypes.POOF, px, py, pz, vx * 1.1, vy * 0.8, vz * 1.1);
-
-            // Flying block rubble torn from the ground
             if (i % 2 == 0) {
+                level().addParticle(ParticleTypes.CAMPFIRE_COSY_SMOKE, px, py, pz, vx, vy, vz);
+            } else {
+                level().addParticle(ParticleTypes.POOF, px, py, pz, vx * 1.1, vy * 0.8, vz * 1.1);
+            }
+
+            if (near && i % 3 == 0) {
                 BlockState debris = getDebrisState(i);
                 level().addParticle(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, debris),
                         px, py, pz, vx * 1.3, vy * 1.2, vz * 1.3);
             }
         }
 
-        // 2. High ascending funnel vortex particles
-        for (int i = 0; i < 15; i++) {
+        // 2. Ascending funnel vortex wisps
+        int funnelCount = near ? 4 : 2;
+        for (int i = 0; i < funnelCount; i++) {
             float hRatio = random.nextFloat();
             float py = (float) getY() + hRatio * (getFunnelHeight() * 0.7f);
             float radAtY = baseR + (getTopRadius() - baseR) * (float) Math.pow(hRatio, 1.55);
@@ -471,9 +487,6 @@ public class DisasterTornadoEntity extends Entity {
             double vx = -Math.sin(angle) * 1.4;
             double vz = Math.cos(angle) * 1.4;
             level().addParticle(ParticleTypes.LARGE_SMOKE, px, py, pz, vx, 0.3, vz);
-            if (i % 4 == 0) {
-                level().addParticle(ParticleTypes.CLOUD, px, py, pz, vx * 0.7, 0.2, vz * 0.7);
-            }
         }
     }
 

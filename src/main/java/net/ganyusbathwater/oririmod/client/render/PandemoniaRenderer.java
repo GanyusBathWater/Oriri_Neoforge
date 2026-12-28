@@ -80,9 +80,12 @@ public class PandemoniaRenderer extends EntityRenderer<PandemoniaEntity> {
             double centerY = PandemoniaEntity.LAYER_CENTER_Y_OFFSETS[layer];
 
             if (state == PandemoniaEntity.STATE_SHIELDED) {
-                renderPillarShell(poseStack, buffer, blockRenderer, palette, packedLight, centerY, -1.5D, 4, layer);
+                renderPillarShell(poseStack, buffer, blockRenderer, palette, packedLight, centerY, -1.5D, 4, layer, false);
             } else if (state == PandemoniaEntity.STATE_EXPOSED) {
+                // Keep most of the shell intact with only a few staggered 1-block-tall openings
+                // (never two vertically adjacent blocks broken) so players strike the core without thinking they can jump in.
                 renderCrystalCore(poseStack, buffer, time, packedLight, ominous, godsTrial, pulseFlash, centerY);
+                renderPillarShell(poseStack, buffer, blockRenderer, palette, packedLight, centerY, -1.5D, 4, layer, true);
             }
 
             if (pulseFlash > 0 && state != PandemoniaEntity.STATE_DESTROYED) {
@@ -92,23 +95,50 @@ public class PandemoniaRenderer extends EntityRenderer<PandemoniaEntity> {
             // Render seamless 4x4 connector between floors (covers the 5 blocks between layers: 4..9, 13..18, 22..27)
             if (layer < PandemoniaEntity.LAYER_COUNT - 1) {
                 double connectorStartY = centerY + 2.5D;
-                renderPillarShell(poseStack, buffer, blockRenderer, palette, packedLight, connectorStartY, 0.0D, 5, layer + 10);
+                renderPillarShell(poseStack, buffer, blockRenderer, palette, packedLight, connectorStartY, 0.0D, 5, layer + 10, false);
             } else {
                 // 1-block cap on top of Layer 4
-                renderPillarShell(poseStack, buffer, blockRenderer, palette, packedLight, centerY + 2.5D, 0.0D, 1, 99);
+                renderPillarShell(poseStack, buffer, blockRenderer, palette, packedLight, centerY + 2.5D, 0.0D, 1, 99, false);
             }
         }
     }
 
+    /**
+     * Determines whether a perimeter shell block at (bx, hy, bz) is broken open on an EXPOSED layer.
+     * Invariant: At most 1 block is ever broken in any (bx, bz) column (strictly never two blocks stacked vertically).
+     * Corners always remain solid pillars; each of the 4 faces opens 2 staggered 1-block windows at hy=1 and hy=2.
+     */
+    private static boolean isExposedShellOpening(int bx, int hy, int bz, int layer) {
+        boolean onXEdge = (bx == -2 || bx == 1);
+        boolean onZEdge = (bz == -2 || bz == 1);
+        // Never break corner columns
+        if (onXEdge && onZEdge) {
+            return false;
+        }
+        boolean flip = (layer & 1) != 0;
+        if (onZEdge) {
+            // North/South faces: inner columns are bx = -1 and bx = 0
+            int targetHy = ((bx == -1) ^ flip) ? 1 : 2;
+            return hy == targetHy;
+        }
+        if (onXEdge) {
+            // West/East faces: inner columns are bz = -1 and bz = 0
+            int targetHy = ((bz == -1) ^ flip) ? 2 : 1;
+            return hy == targetHy;
+        }
+        return false;
+    }
+
     private void renderPillarShell(PoseStack poseStack, MultiBufferSource buffer, BlockRenderDispatcher blockRenderer,
                                    BlockState[] palette, int packedLight, double baseY, double yOffsetStart,
-                                   int heightBlocks, int seedOffset) {
+                                   int heightBlocks, int seedOffset, boolean exposedOpenings) {
         for (int hy = 0; hy < heightBlocks; hy++) {
             double y = baseY + yOffsetStart + hy;
             for (int bx = -2; bx <= 1; bx++) {
                 for (int bz = -2; bz <= 1; bz++) {
                     // Perimeter of 4x4 only
                     if (bx != -2 && bx != 1 && bz != -2 && bz != 1) continue;
+                    if (exposedOpenings && isExposedShellOpening(bx, hy, bz, seedOffset)) continue;
 
                     int idx = Math.abs(bx * 7 + bz * 13 + hy * 5 + seedOffset) % palette.length;
                     poseStack.pushPose();

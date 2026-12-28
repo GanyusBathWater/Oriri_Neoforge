@@ -54,6 +54,10 @@ public class TeleporterBlock extends BaseEntityBlock {
             
             // Increased radius from 0.3 to 0.45 so players don't have to be perfectly centered
             if (dx < 0.45 && dz < 0.45) {
+                // Immediately cancel fall velocity & fall distance before physics tick resolves ground impact
+                player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                player.resetFallDistance();
+                player.hurtMarked = true;
                 // Schedule teleport for the next available safe moment outside the physics loop
                 player.getServer().execute(() -> executeTeleport((ServerLevel) level, pos, player));
             }
@@ -171,14 +175,24 @@ public class TeleporterBlock extends BaseEntityBlock {
                             player.displayClientMessage(Component.translatable("gui.oririmod.teleporter.not_found").withStyle(net.minecraft.ChatFormatting.RED), true);
                         } else {
                             TELEPORT_COOLDOWN.put(player.getUUID(), level.getGameTime());
+                            player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                            player.resetFallDistance();
                             player.teleportTo(level, dest.getX() + 0.5, dest.getY() + 0.5, dest.getZ() + 0.5, newYRot, player.getXRot());
+                            player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                            player.resetFallDistance();
+                            player.hurtMarked = true;
                             level.playSound(null, dest, SoundEvents.ENDERMAN_TELEPORT, SoundSource.BLOCKS, 1.0F, 1.0F);
                             level.playSound(null, pos, SoundEvents.ENDERMAN_TELEPORT, SoundSource.BLOCKS, 1.0F, 1.0F);
                         }
                     } else {
                         // Destination unloaded, force teleport to load it
                         TELEPORT_COOLDOWN.put(player.getUUID(), level.getGameTime());
+                        player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                        player.resetFallDistance();
                         player.teleportTo(level, dest.getX() + 0.5, dest.getY() + 0.5, dest.getZ() + 0.5, newYRot, player.getXRot());
+                        player.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+                        player.resetFallDistance();
+                        player.hurtMarked = true;
                         level.playSound(null, dest, SoundEvents.ENDERMAN_TELEPORT, SoundSource.BLOCKS, 1.0F, 1.0F);
                         level.playSound(null, pos, SoundEvents.ENDERMAN_TELEPORT, SoundSource.BLOCKS, 1.0F, 1.0F);
                     }

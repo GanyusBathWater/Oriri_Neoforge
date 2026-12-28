@@ -48,9 +48,12 @@ public final class BossMagicCircleClientState {
         public float radius;
         public final long startTick;
         public long lastRefreshTick;
+        public int usedTicks;
+        public int requiredChargeTicks;
 
         public ChargingCircle(Vec3 center, Vec3 normal, ElementalMagicCircleType element,
-                              ElementalMagicCircleType.Mode mode, float radius, long gameTime) {
+                              ElementalMagicCircleType.Mode mode, float radius, long gameTime,
+                              int usedTicks, int requiredChargeTicks) {
             this.center = center;
             this.normal = normal.lengthSqr() > 1e-6 ? normal.normalize() : new Vec3(0, 1, 0);
             this.element = element;
@@ -58,6 +61,8 @@ public final class BossMagicCircleClientState {
             this.radius = Math.max(0.35f, radius);
             this.startTick = gameTime;
             this.lastRefreshTick = gameTime;
+            this.usedTicks = Math.max(0, usedTicks);
+            this.requiredChargeTicks = Math.max(0, requiredChargeTicks);
         }
     }
 
@@ -106,17 +111,27 @@ public final class BossMagicCircleClientState {
     public static void updateChargingCircle(String key, Vec3 center, Vec3 normal,
                                             ElementalMagicCircleType element,
                                             ElementalMagicCircleType.Mode mode, float radius) {
+        updateChargingCircle(key, center, normal, element, mode, radius, 0, 0);
+    }
+
+    /** Refreshes (or starts) a live charging magic circle with explicit charge progress tracking. */
+    public static void updateChargingCircle(String key, Vec3 center, Vec3 normal,
+                                            ElementalMagicCircleType element,
+                                            ElementalMagicCircleType.Mode mode, float radius,
+                                            int usedTicks, int requiredChargeTicks) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.level == null) return;
         long now = mc.level.getGameTime();
         CHARGING.compute(key, (k, existing) -> {
             if (existing == null || existing.element != element || existing.mode != mode || (now - existing.lastRefreshTick) > 4) {
-                return new ChargingCircle(center, normal, element, mode, radius, now);
+                return new ChargingCircle(center, normal, element, mode, radius, now, usedTicks, requiredChargeTicks);
             }
             existing.center = center;
             existing.normal = normal.lengthSqr() > 1e-6 ? normal.normalize() : new Vec3(0, 1, 0);
             existing.radius = Math.max(0.35f, radius);
             existing.lastRefreshTick = now;
+            existing.usedTicks = Math.max(0, usedTicks);
+            existing.requiredChargeTicks = Math.max(0, requiredChargeTicks);
             return existing;
         });
     }

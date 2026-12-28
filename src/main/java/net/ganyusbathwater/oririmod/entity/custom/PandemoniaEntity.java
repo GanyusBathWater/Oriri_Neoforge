@@ -99,6 +99,9 @@ public class PandemoniaEntity extends Monster {
 
     private int emptyArenaTicks = 0;
     private int knockbackPulseCooldown = 180;
+    @Nullable
+    private DamageSource pendingDeathSource = null;
+    private boolean deferredLootDropped = false;
 
     private final UUID[][] eyeUuids = new UUID[LAYER_COUNT][EYES_PER_LAYER];
     private final UUID[] crystalUuids = new UUID[LAYER_COUNT];
@@ -442,6 +445,9 @@ public class PandemoniaEntity extends Monster {
 
     public void onCrystalDamaged(int layer, float damage, DamageSource source) {
         if (this.level().isClientSide || this.isDeadOrDying()) return;
+        if (source.getEntity() instanceof Player player) {
+            this.setLastHurtByPlayer(player);
+        }
         float newHp = Math.max(0.0F, this.getHealth() - damage);
         this.setHealth(newHp);
         this.bossEvent.setProgress(newHp / this.getMaxHealth());
@@ -455,6 +461,10 @@ public class PandemoniaEntity extends Monster {
         this.crystalUuids[layer] = null;
         if (getLayerState(layer) == STATE_DESTROYED) return;
 
+        if (source.getEntity() instanceof Player player) {
+            this.setLastHurtByPlayer(player);
+        }
+
         setLayerState(layer, STATE_DESTROYED);
 
         double centerY = getAnchorY() + LAYER_CENTER_Y_OFFSETS[layer];
@@ -463,8 +473,10 @@ public class PandemoniaEntity extends Monster {
         // 1. Knockback blast on that floor (0 damage — pure knockback)
         triggerKnockbackBlast(sl, blastCenter, 14.0D, 0.95D);
 
-        // 2. Summon Trial Chamber mobs (Breeze / Bogged)
-        summonTrialMobsOnLayer(sl, centerY);
+        // 2. Summon Trial Chamber mobs (Breeze / Bogged) only if layers still remain
+        if (getDestroyedLayerCount() < LAYER_COUNT) {
+            summonTrialMobsOnLayer(sl, centerY);
+        }
 
         // Check if all 4 layers are destroyed -> ensure death
         if (getDestroyedLayerCount() >= LAYER_COUNT && !this.isDeadOrDying()) {
@@ -629,17 +641,50 @@ public class PandemoniaEntity extends Monster {
         return false;
     }
 
+    private double resolveSafeLootDropY(ServerLevel level) {
+        double dropX = getAnchorX();
+        double dropZ = getAnchorZ();
+        BlockPos start = BlockPos.containing(dropX, getAnchorY(), dropZ);
+        // If anchor sits directly above solid ground, place items flush at ground level with zero drop height
+        if (!level.getBlockState(start.below()).getCollisionShape(level, start.below()).isEmpty()
+                && level.getBlockState(start).getCollisionShape(level, start).isEmpty()) {
+            return start.getY() + 0.1D;
+        }
+        // Otherwise search downward for the first solid non-lava surface beneath Pandemonia's center
+        for (int dy = 0; dy <= 16; dy++) {
+            BlockPos below = start.below(dy + 1);
+            var belowState = level.getBlockState(below);
+            if (!belowState.getCollisionShape(level, below).isEmpty()) {
+                return below.getY() + 1.1D;
+            }
+            if (!belowState.getFluidState().isEmpty()) {
+                break;
+            }
+        }
+        return getAnchorY() + 0.1D;
+    }
+
     @Override
     public net.minecraft.world.entity.item.ItemEntity spawnAtLocation(net.minecraft.world.item.ItemStack stack, float offsetY) {
         if (stack.isEmpty() || this.level().isClientSide) {
             return null;
         }
+        double dropY = (this.level() instanceof ServerLevel sl)
+                ? resolveSafeLootDropY(sl)
+                : getAnchorY() + 0.1D;
         net.minecraft.world.entity.item.ItemEntity item = new net.minecraft.world.entity.item.ItemEntity(
-                this.level(), getAnchorX(), getAnchorY() + 0.5D, getAnchorZ(), stack);
+                this.level(), getAnchorX(), dropY, getAnchorZ(), stack, 0.0D, 0.0D, 0.0D);
         item.setDeltaMovement(Vec3.ZERO);
+        item.hasImpulse = true;
         item.setDefaultPickUpDelay();
         this.level().addFreshEntity(item);
         return item;
+    }
+
+    @Override
+    protected void dropAllDeathLoot(ServerLevel level, DamageSource damageSource) {
+        // Defer all loot drops until Pandemonia has completely disappeared in tickDeath()
+        this.pendingDeathSource = damageSource;
     }
 
     @Override
@@ -653,12 +698,30 @@ public class PandemoniaEntity extends Monster {
     }
 
     @Override
+    protected void tickDeath() {
+        ++this.deathTime;
+        if (this.deathTime >= 20 && !this.level().isClientSide() && !this.isRemoved()) {
+            ServerLevel sl = (ServerLevel) this.level();
+            clearAllParts(sl);
+            this.bossEvent.removeAllPlayers();
+            sl.broadcastEntityEvent(this, (byte) 60);
+            // Remove Pandemonia FIRST so her 4x31x4 collision box is completely gone before spawning loot
+            this.remove(Entity.RemovalReason.KILLED);
+            if (!this.deferredLootDropped) {
+                this.deferredLootDropped = true;
+                DamageSource src = this.pendingDeathSource != null ? this.pendingDeathSource : this.damageSources().generic();
+                super.dropAllDeathLoot(sl, src);
+            }
+        }
+    }
+
+    @Override
     public void die(DamageSource cause) {
-        super.die(cause);
         if (this.level() instanceof ServerLevel sl) {
             clearAllParts(sl);
             this.bossEvent.removeAllPlayers();
         }
+        super.die(cause);
     }
 
     @Override
@@ -692,7 +755,7 @@ public class PandemoniaEntity extends Monster {
 
     @Override
     public boolean canBeCollidedWith() {
-        return true;
+        return !this.isDeadOrDying();
     }
 
     @Override

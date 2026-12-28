@@ -52,6 +52,11 @@ public class ModFeatures {
                                         () -> new net.ganyusbathwater.oririmod.worldgen.feature.AbscessCaveFeature(
                                                         net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration.CODEC));
 
+        public static final DeferredHolder<Feature<?>, net.ganyusbathwater.oririmod.worldgen.feature.GrotesqueTreeFeature> GROTESQUE_TREE = FEATURES
+                        .register("grotesque_tree",
+                                        () -> new net.ganyusbathwater.oririmod.worldgen.feature.GrotesqueTreeFeature(
+                                                        net.minecraft.world.level.levelgen.feature.configurations.NoneFeatureConfiguration.CODEC));
+
         public static final DeferredHolder<Feature<?>, net.ganyusbathwater.oririmod.worldgen.feature.HighlandsBoulderFeature> HIGHLANDS_BOULDER = FEATURES
                         .register("highlands_boulder",
                                         () -> new net.ganyusbathwater.oririmod.worldgen.feature.HighlandsBoulderFeature(

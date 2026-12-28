@@ -177,6 +177,16 @@ public final class BossDropData {
                                 new DropEntry(Items.OMINOUS_TRIAL_KEY, 1, 1, 1.0f, false, false),
                                 new DropEntry(ModItems.SOUL_COLLECTOR.get(), 1, 1, 0.25f, false, false)
                         )
+                ),
+                new BossEntry(
+                        ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, "boss_drops/abscess_heart"),
+                        ModEntities.ABSCESS_HEART.get(),
+                        ModItems.ABSCESS_HEART_SPAWN_EGG.get(),
+                        List.of(
+                                new DropEntry(ModItems.SEPSIS_ORE.get(), 30, 34, 1.0f, false, false),
+                                new DropEntry(ModItems.SCARLET_HEART.get(), 1, 1, 0.25f, false, false),
+                                new DropEntry(ModItems.STAFF_OF_SEPSIS.get(), 1, 1, 0.05f, false, false)
+                        )
                 )
         );
     }
