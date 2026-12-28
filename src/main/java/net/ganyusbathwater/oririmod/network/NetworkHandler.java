@@ -173,6 +173,14 @@ public final class NetworkHandler {
                     net.ganyusbathwater.oririmod.events.ClientEvents.triggerPatientiaTitle();
                 }));
 
+        registrar.playToClient(
+                net.ganyusbathwater.oririmod.network.packet.BossTitlePayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.BossTitlePayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    net.ganyusbathwater.oririmod.events.ClientEvents.triggerBossTitle(
+                            payload.title(), payload.subtitle(), payload.titleColor(), payload.subtitleColor());
+                }));
+
         // Homeward: server → client open confirm screen
         registrar.playToClient(
                 net.ganyusbathwater.oririmod.network.packet.HomewardConfirmRequestPayload.TYPE,
@@ -541,6 +549,14 @@ public final class NetworkHandler {
                     net.ganyusbathwater.oririmod.events.ClientEvents.updateDungeonLives(payload.lives());
                 }));
 
+        // Sync Dungeon Pathfinding Waypoints: server -> client
+        registrar.playToClient(
+                net.ganyusbathwater.oririmod.network.packet.SyncDungeonWaypointsPayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.SyncDungeonWaypointsPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    net.ganyusbathwater.oririmod.client.render.DungeonWaypointOverlay.updateWaypoints(payload);
+                }));
+
         // Conversation: server → client open dialogue screen
         registrar.playToClient(
                 net.ganyusbathwater.oririmod.network.packet.OpenConversationPayload.TYPE,
@@ -840,6 +856,13 @@ public final class NetworkHandler {
     public static void sendPatientiaTitle(ServerPlayer player) {
         PacketDistributor.sendToPlayer(player,
                 new net.ganyusbathwater.oririmod.network.packet.PatientiaSpawnTitlePayload());
+    }
+
+    public static void sendBossTitle(ServerPlayer player, String title, String subtitle,
+                                     int titleColor, int subtitleColor) {
+        PacketDistributor.sendToPlayer(player,
+                new net.ganyusbathwater.oririmod.network.packet.BossTitlePayload(
+                        title, subtitle, titleColor, subtitleColor));
     }
 
     public static void sendHomewardConfirmRequest(ServerPlayer player) {

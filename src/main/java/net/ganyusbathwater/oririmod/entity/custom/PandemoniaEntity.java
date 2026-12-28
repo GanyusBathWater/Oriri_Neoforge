@@ -330,6 +330,14 @@ public class PandemoniaEntity extends Monster {
             this.setOminous(hasOmen);
             this.setDormant(false);
             ensureLayerEntities(serverLevel);
+            for (ServerPlayer player : arenaPlayers) {
+                NetworkHandler.sendBossTitle(
+                        player,
+                        "Amalgamation of Envy and Sadness",
+                        "Pandemonia",
+                        0x44CCFF,
+                        0xFFFFFF);
+            }
             serverLevel.playSound(null, this.blockPosition(),
                     hasOmen ? SoundEvents.TRIAL_SPAWNER_OMINOUS_ACTIVATE : SoundEvents.ENDER_DRAGON_GROWL,
                     SoundSource.HOSTILE, 1.4F, hasOmen ? 0.85F : 1.25F);

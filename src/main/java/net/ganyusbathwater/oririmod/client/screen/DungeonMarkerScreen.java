@@ -101,7 +101,8 @@ public class DungeonMarkerScreen extends Screen {
             DungeonStageManager.ROLE_SECRET_CHEST_SPAWN,
             DungeonStageManager.ROLE_SECRET_BUTTON_SPAWN,
             DungeonStageManager.ROLE_PLAYER_SPAWN,
-            DungeonStageManager.ROLE_DEATH_AREA
+            DungeonStageManager.ROLE_DEATH_AREA,
+            DungeonStageManager.ROLE_PATHFINDING_MARKER
     );
 
     public DungeonMarkerScreen(OpenMarkerScreenPayload payload) {
@@ -292,6 +293,7 @@ public class DungeonMarkerScreen extends Screen {
         validRoles.add(DungeonStageManager.ROLE_SECRET_BUTTON_SPAWN);
         validRoles.add(DungeonStageManager.ROLE_PLAYER_SPAWN);
         validRoles.add(DungeonStageManager.ROLE_DEATH_AREA);
+        validRoles.add(DungeonStageManager.ROLE_PATHFINDING_MARKER);
 
         switch (currentStageType) {
             case "KILL_ALL_ENEMIES", "SURVIVE_TIMER" -> {
@@ -327,7 +329,9 @@ public class DungeonMarkerScreen extends Screen {
                 || DungeonStageManager.ROLE_DOOR.equals(currentRole)
                 || DungeonStageManager.ROLE_STAGE_TRIGGER.equals(currentRole)) && switchIdBox != null) {
             String val = switchIdBox.getValue();
-            if ("destroy".equals(val) || "fill".equals(val) || "place_teleporter".equals(val)) {
+            if ("destroy".equals(val) || "fill".equals(val) || "place_teleporter".equals(val)
+                    || "RHOMBUS".equals(val) || "RIDDLE".equals(val)
+                    || "BOX".equals(val) || "SPHERE".equals(val) || "CYLINDER".equals(val)) {
                 switchIdBox.setValue("");
             }
         }
@@ -346,6 +350,7 @@ public class DungeonMarkerScreen extends Screen {
         boolean isDeathArea = DungeonStageManager.ROLE_DEATH_AREA.equals(currentRole);
         boolean isSecretChest = DungeonStageManager.ROLE_SECRET_CHEST_SPAWN.equals(currentRole);
         boolean isSecretButton = DungeonStageManager.ROLE_SECRET_BUTTON_SPAWN.equals(currentRole);
+        boolean isPathfinding = DungeonStageManager.ROLE_PATHFINDING_MARKER.equals(currentRole);
 
         if (isSpawn || isSpawner) {
             enemyTypeBox.visible = true;
@@ -355,12 +360,14 @@ public class DungeonMarkerScreen extends Screen {
         } else if (isModifier) {
             enemyTypeBox.visible = true;
             countBox.visible = true;
-            modifierActionButton.setValues(Arrays.asList("fill", "destroy", "place_teleporter"));
+            modifierActionButton.setPrefix("Action");
+            modifierActionButton.setValues(Arrays.asList("fill", "destroy", "place_teleporter"), initialSwitchId);
             modifierActionButton.visible = true;
         } else if (isTrigger) {
             countBox.visible = true;
             switchIdBox.visible = true;
-            triggerBehaviorButton.setValues(Arrays.asList("NO_TELEPORT", "TELEPORT_PARTY", "REQUIRE_PARTY"));
+            triggerBehaviorButton.setPrefix("Behavior");
+            triggerBehaviorButton.setValues(Arrays.asList("NO_TELEPORT", "TELEPORT_PARTY", "REQUIRE_PARTY"), initialTriggerBehavior);
             triggerBehaviorButton.visible = true;
         } else if (isGoalArea) {
             countBox.visible = true;
@@ -377,13 +384,24 @@ public class DungeonMarkerScreen extends Screen {
         } else if (isDeathArea) {
             enemyTypeBox.visible = true;
             if (enemyTypeBox.getValue().isBlank()) enemyTypeBox.setValue("10,10,10");
-            modifierActionButton.setValues(Arrays.asList("BOX", "SPHERE", "CYLINDER"));
+            modifierActionButton.setPrefix("Shape");
+            modifierActionButton.setValues(Arrays.asList("BOX", "SPHERE", "CYLINDER"), initialSwitchId);
             modifierActionButton.visible = true;
-            triggerBehaviorButton.setValues(Arrays.asList("STAGE", "GLOBAL"));
+            triggerBehaviorButton.setPrefix("Scope");
+            triggerBehaviorButton.setValues(Arrays.asList("STAGE", "GLOBAL"), initialTriggerBehavior);
             triggerBehaviorButton.visible = true;
         } else if (isSecretButton) {
             enemyTypeBox.visible = true;
             lootTableBox.visible = true;
+        } else if (isPathfinding) {
+            enemyTypeBox.visible = true;
+            countBox.visible = true;
+            modifierActionButton.setPrefix("Symbol");
+            modifierActionButton.setValues(Arrays.asList("RHOMBUS", "RIDDLE"), initialSwitchId);
+            modifierActionButton.visible = true;
+            triggerBehaviorButton.setPrefix("Show");
+            triggerBehaviorButton.setValues(Arrays.asList("WHOLE_STAGE", "WHILE_PENDING", "WHILE_ACTIVE"), initialTriggerBehavior);
+            triggerBehaviorButton.visible = true;
         }
 
         if ("SURVIVE_TIMER".equals(currentStageType) && !isModifier && !isDoor && !isTrigger) {
@@ -439,7 +457,8 @@ public class DungeonMarkerScreen extends Screen {
 
         String switchIdOrAction = switchIdBox.getValue();
         if (DungeonStageManager.ROLE_AREA_MODIFIER.equals(currentRole)
-                || DungeonStageManager.ROLE_DEATH_AREA.equals(currentRole)) {
+                || DungeonStageManager.ROLE_DEATH_AREA.equals(currentRole)
+                || DungeonStageManager.ROLE_PATHFINDING_MARKER.equals(currentRole)) {
             switchIdOrAction = modifierActionButton.values.get(modifierActionButton.currentIndex);
         }
 
@@ -490,6 +509,7 @@ public class DungeonMarkerScreen extends Screen {
                     : DungeonStageManager.ROLE_BLOCK_MATCH.equals(currentRole) ? "Target Block ID"
                     : DungeonStageManager.ROLE_SECRET_BUTTON_SPAWN.equals(currentRole) ? "Button Block ID"
                     : DungeonStageManager.ROLE_DEATH_AREA.equals(currentRole) ? "Dimensions (X,Y,Z or R)"
+                    : DungeonStageManager.ROLE_PATHFINDING_MARKER.equals(currentRole) ? "Label (optional)"
                     : "Enemy Type (#tag or ID)";
             drawEditBoxChrome(gfx, enemyTypeBox, label);
         }
@@ -502,6 +522,8 @@ public class DungeonMarkerScreen extends Screen {
                     || DungeonStageManager.ROLE_GOAL_AREA.equals(currentRole)
                     || DungeonStageManager.ROLE_AREA_MODIFIER.equals(currentRole)) {
                 label = "Radius";
+            } else if (DungeonStageManager.ROLE_PATHFINDING_MARKER.equals(currentRole)) {
+                label = "Auto-Hide Radius (0=Off)";
             } else if (DungeonStageManager.ROLE_INFINITE_SPAWNER.equals(currentRole)) {
                 label = "Cooldown (s)";
             } else if (DungeonStageManager.ROLE_DOOR.equals(currentRole)) {
@@ -524,11 +546,15 @@ public class DungeonMarkerScreen extends Screen {
 
         if (modifierActionButton != null && modifierActionButton.visible) {
             drawCycleLabel(gfx, modifierActionButton,
-                    DungeonStageManager.ROLE_DEATH_AREA.equals(currentRole) ? "Shape" : "Action");
+                    DungeonStageManager.ROLE_DEATH_AREA.equals(currentRole) ? "Shape"
+                            : DungeonStageManager.ROLE_PATHFINDING_MARKER.equals(currentRole) ? "Symbol Type"
+                            : "Action");
         }
         if (triggerBehaviorButton != null && triggerBehaviorButton.visible) {
             drawCycleLabel(gfx, triggerBehaviorButton,
-                    DungeonStageManager.ROLE_DEATH_AREA.equals(currentRole) ? "Scope" : "Trigger Behavior");
+                    DungeonStageManager.ROLE_DEATH_AREA.equals(currentRole) ? "Scope"
+                            : DungeonStageManager.ROLE_PATHFINDING_MARKER.equals(currentRole) ? "Visibility"
+                            : "Trigger Behavior");
         }
         drawCycleLabel(gfx, dropsKeyButton, "Drops Key on Complete");
         drawEditBoxChrome(gfx, lootTableBox, "Loot Table Path");
@@ -558,10 +584,13 @@ public class DungeonMarkerScreen extends Screen {
         super.render(gfx, mouseX, mouseY, partialTick);
 
         // Render floating autocomplete popup above all widgets so it never clashes with lower rows
-        renderAutocompletePopup(gfx, enemyTypeBox,
-                DungeonStageManager.ROLE_AREA_MODIFIER.equals(currentRole)
-                        ? getBlockSuggestion(enemyTypeBox != null ? enemyTypeBox.getValue() : "")
-                        : getEntitySuggestion(enemyTypeBox != null ? enemyTypeBox.getValue() : ""));
+        if (!DungeonStageManager.ROLE_PATHFINDING_MARKER.equals(currentRole)
+                && !DungeonStageManager.ROLE_DEATH_AREA.equals(currentRole)) {
+            renderAutocompletePopup(gfx, enemyTypeBox,
+                    DungeonStageManager.ROLE_AREA_MODIFIER.equals(currentRole)
+                            ? getBlockSuggestion(enemyTypeBox != null ? enemyTypeBox.getValue() : "")
+                            : getEntitySuggestion(enemyTypeBox != null ? enemyTypeBox.getValue() : ""));
+        }
         renderAutocompletePopup(gfx, bossIdBox,
                 getEntitySuggestion(bossIdBox != null ? bossIdBox.getValue() : ""));
         renderAutocompletePopup(gfx, lootTableBox,
@@ -585,7 +614,9 @@ public class DungeonMarkerScreen extends Screen {
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
         if (keyCode == GLFW.GLFW_KEY_TAB) {
-            if (this.enemyTypeBox != null && this.enemyTypeBox.isFocused()) {
+            if (this.enemyTypeBox != null && this.enemyTypeBox.isFocused()
+                    && !DungeonStageManager.ROLE_PATHFINDING_MARKER.equals(currentRole)
+                    && !DungeonStageManager.ROLE_DEATH_AREA.equals(currentRole)) {
                 String suggestion = DungeonStageManager.ROLE_AREA_MODIFIER.equals(currentRole)
                         ? getBlockSuggestion(this.enemyTypeBox.getValue())
                         : getEntitySuggestion(this.enemyTypeBox.getValue());
@@ -684,7 +715,7 @@ public class DungeonMarkerScreen extends Screen {
     }
 
     private class CustomCycleButton extends AbstractButton {
-        private final String prefix;
+        private String prefix;
         private List<String> values;
         private int currentIndex;
         private final Consumer<String> onValueChange;
@@ -699,10 +730,22 @@ public class DungeonMarkerScreen extends Screen {
             this.updateText();
         }
 
+        public void setPrefix(String newPrefix) {
+            this.prefix = newPrefix;
+        }
+
         public void setValues(List<String> newValues) {
+            setValues(newValues, null);
+        }
+
+        public void setValues(List<String> newValues, String preferredValue) {
             String currentVal = this.values.get(this.currentIndex);
             this.values = newValues;
-            this.currentIndex = Math.max(0, this.values.indexOf(currentVal));
+            int idx = this.values.indexOf(currentVal);
+            if (idx < 0 && preferredValue != null && !preferredValue.isBlank()) {
+                idx = this.values.indexOf(preferredValue);
+            }
+            this.currentIndex = Math.max(0, idx);
             this.updateText();
         }
 

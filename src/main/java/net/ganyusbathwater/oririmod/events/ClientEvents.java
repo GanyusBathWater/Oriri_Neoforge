@@ -68,6 +68,12 @@ public class ClientEvents {
     public static long deviartrasTitleEndTime = 0;
     /** Stores the end time (ms) for the Patientia title. */
     public static long patientiaTitleEndTime = 0;
+    /** Generic boss/miniboss intro title overlay state (Pandemonius, Pandemonia, Abscess Heart, etc.). */
+    public static long customBossTitleEndTime = 0;
+    private static String customBossTitleLine1 = "";
+    private static String customBossTitleLine2 = "";
+    private static int customBossTitleColor1 = 0xFFD700;
+    private static int customBossTitleColor2 = 0xFFFFFF;
     private static final long TITLE_TOTAL_MS = 4000;
     private static final long TITLE_FADE_MS  = 500;
     
@@ -93,6 +99,15 @@ public class ClientEvents {
     /** Called on the client thread by the PatientiaSpawnTitlePayload handler. */
     public static void triggerPatientiaTitle() {
         patientiaTitleEndTime = System.currentTimeMillis() + TITLE_TOTAL_MS;
+    }
+
+    /** Called on the client thread by the generic BossTitlePayload handler. */
+    public static void triggerBossTitle(String title, String subtitle, int titleColor, int subtitleColor) {
+        customBossTitleLine1 = title != null ? title : "";
+        customBossTitleLine2 = subtitle != null ? subtitle : "";
+        customBossTitleColor1 = titleColor & 0xFFFFFF;
+        customBossTitleColor2 = subtitleColor & 0xFFFFFF;
+        customBossTitleEndTime = System.currentTimeMillis() + TITLE_TOTAL_MS;
     }
 
     @SubscribeEvent
@@ -249,6 +264,9 @@ public class ClientEvents {
         // ── Dungeon Run Timer Overlay ─────────────────────────────────────
         net.ganyusbathwater.oririmod.client.render.DungeonHUDOverlay.render(gui);
 
+        // ── Dungeon Pathfinding Waypoints Overlay ─────────────────────────
+        net.ganyusbathwater.oririmod.client.render.DungeonWaypointOverlay.render(gui);
+
         // ── Blizza spawn title overlay ────────────────────────────────────
         renderBlizzaTitle(gui, mc);
 
@@ -257,6 +275,9 @@ public class ClientEvents {
 
         // ── Patientia spawn title overlay ─────────────────────────────
         renderPatientiaTitle(gui, mc);
+
+        // ── Generic boss/miniboss title overlay (Pandemonius, Pandemonia, Abscess Heart) ──
+        renderCustomBossTitle(gui, mc);
     }
 
     // ── Boss bar renderer ─────────────────────────────────────────────────
@@ -503,6 +524,49 @@ public class ClientEvents {
 
         // Subtitle in white
         gui.drawString(mc.font, line2, (screenW - line2W) / 2, centerY + 16, 0xFFFFFF | alphaInt, true);
+
+        RenderSystem.disableBlend();
+    }
+
+    // ── Generic boss/miniboss title renderer ──────────────────────────
+    private static void renderCustomBossTitle(GuiGraphics gui, Minecraft mc) {
+        long now = System.currentTimeMillis();
+        if (now > customBossTitleEndTime || customBossTitleLine1.isEmpty()) return;
+
+        long remaining = customBossTitleEndTime - now;
+        float alpha;
+        if (remaining > TITLE_TOTAL_MS - TITLE_FADE_MS) {
+            alpha = 1f - ((remaining - (TITLE_TOTAL_MS - TITLE_FADE_MS)) / (float) TITLE_FADE_MS);
+        } else if (remaining < TITLE_FADE_MS) {
+            alpha = remaining / (float) TITLE_FADE_MS;
+        } else {
+            alpha = 1f;
+        }
+
+        int screenW  = mc.getWindow().getGuiScaledWidth();
+        int screenH  = mc.getWindow().getGuiScaledHeight();
+        int alphaInt = (int) (alpha * 255) << 24;
+
+        String line1 = customBossTitleLine1;
+        String line2 = customBossTitleLine2;
+        int rawW1    = Math.max(1, mc.font.width(line1));
+        float scale1 = Math.min(2.0f, Math.max(80.0f, screenW - 24.0f) / rawW1);
+        float line1W = rawW1 * scale1;
+        int line2W   = mc.font.width(line2);
+        int centerY  = screenH / 3;
+
+        RenderSystem.enableBlend();
+        RenderSystem.defaultBlendFunc();
+
+        gui.pose().pushPose();
+        gui.pose().translate((screenW - line1W) / 2f, centerY - 10f, 0f);
+        gui.pose().scale(scale1, scale1, 1f);
+        gui.drawString(mc.font, line1, 0, 0, customBossTitleColor1 | alphaInt, true);
+        gui.pose().popPose();
+
+        if (!line2.isEmpty()) {
+            gui.drawString(mc.font, line2, (screenW - line2W) / 2, centerY + 16, customBossTitleColor2 | alphaInt, true);
+        }
 
         RenderSystem.disableBlend();
     }

@@ -1643,7 +1643,7 @@
   "gui.oririmod.boss_drops.per_player": "Scales per nearby player",
   "gui.oririmod.boss_drops.gods_trial": "Requires God's Trial Difficulty",
   "gui.oririmod.boss_drops.boss_spawn_egg": "Boss: %s",
-  "entity.oririmod.abscess_heart": "Abscess Heart - Core of the Scarlet",
+  "entity.oririmod.abscess_heart": "Abscess Heart",
   "entity.oririmod.pus_mine": "Pus Mine",
   "item.oririmod.abscess_heart_spawn_egg": "Abscess Heart Spawn Egg",
   "block.oririmod.core_membrane": "Core Membrane"

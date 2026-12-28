@@ -294,6 +294,18 @@ public class AbscessHeartEntity extends Monster {
         ensureMembraneShell(sl);
         spawnWaveForPhase(sl, 1);
         this.mineCooldown = 35;
+
+        double rangeSq = BOSS_BAR_RANGE * BOSS_BAR_RANGE;
+        for (ServerPlayer player : sl.players()) {
+            if (player.isAlive() && !player.isSpectator() && player.distanceToSqr(this) <= rangeSq) {
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendBossTitle(
+                        player,
+                        "Core of the Scarlet",
+                        "Abscess Heart",
+                        0xE52B38,
+                        0xF2E24B);
+            }
+        }
     }
 
     private void updateBossBar(ServerLevel sl) {

@@ -411,6 +411,14 @@ public class PandemoniusEntity extends Monster {
             syncMaxHealthForTrial(serverLevel, true);
             this.setOminous(hasOmen);
             this.setDormant(false);
+            for (ServerPlayer player : arenaPlayers) {
+                net.ganyusbathwater.oririmod.network.NetworkHandler.sendBossTitle(
+                        player,
+                        "Amalgamation of Hate and Anger",
+                        "Pandemonius",
+                        0xFF4444,
+                        0x55FFFF);
+            }
             serverLevel.playSound(null, this.blockPosition(),
                     hasOmen ? SoundEvents.TRIAL_SPAWNER_OMINOUS_ACTIVATE : SoundEvents.ENDER_DRAGON_GROWL,
                     SoundSource.HOSTILE, 1.3F, hasOmen ? 0.9F : 1.4F);

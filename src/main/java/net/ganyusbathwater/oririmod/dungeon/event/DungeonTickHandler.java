@@ -108,6 +108,7 @@ public class DungeonTickHandler {
                     net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, payload);
                 }
             }
+            syncWaypoints(level, instance);
         }
 
         // Timeout removed per user request
@@ -180,6 +181,7 @@ public class DungeonTickHandler {
             if (instance.isShowDebugZones()) {
                 net.ganyusbathwater.oririmod.dungeon.DungeonDebugHandler.syncDebugZonesForInstance(level, instance);
             }
+            syncWaypoints(level, instance);
         }
 
         // ── Tick the active stage ──
@@ -203,6 +205,7 @@ public class DungeonTickHandler {
                 if (instance.isShowDebugZones()) {
                     net.ganyusbathwater.oririmod.dungeon.DungeonDebugHandler.syncDebugZonesForInstance(level, instance);
                 }
+                syncWaypoints(level, instance);
             }
 
             if (activeStage.isComplete()) {
@@ -231,6 +234,7 @@ public class DungeonTickHandler {
                     // All stages done — dungeon complete!
                     onDungeonComplete(level, manager, instance);
                 }
+                syncWaypoints(level, instance);
             }
         }
         
@@ -310,6 +314,38 @@ public class DungeonTickHandler {
             }
         }
         return false;
+    }
+
+    private static void syncWaypoints(ServerLevel level, DungeonInstance instance) {
+        List<net.ganyusbathwater.oririmod.network.packet.SyncDungeonWaypointsPayload.WaypointEntry> list = new java.util.ArrayList<>();
+        DungeonStage active = instance.getActiveStage();
+        if (!instance.isComplete() && active != null) {
+            DungeonStage.StageState state = active.getState();
+            for (StageDefinition.PathfindingMarkerEntry entry : active.getDefinition().getPathfindingMarkers()) {
+                boolean visible = switch (entry.visibility()) {
+                    case WHOLE_STAGE -> state == DungeonStage.StageState.PENDING || state == DungeonStage.StageState.ACTIVE;
+                    case WHILE_PENDING -> state == DungeonStage.StageState.PENDING;
+                    case WHILE_ACTIVE -> state == DungeonStage.StageState.ACTIVE;
+                };
+                if (visible) {
+                    list.add(new net.ganyusbathwater.oririmod.network.packet.SyncDungeonWaypointsPayload.WaypointEntry(
+                            entry.pos().getX() + 0.5,
+                            entry.pos().getY() + 1.15,
+                            entry.pos().getZ() + 0.5,
+                            entry.symbolType() == StageDefinition.PathfindingSymbolType.RIDDLE,
+                            entry.hideRadius(),
+                            entry.label()
+                    ));
+                }
+            }
+        }
+        var payload = new net.ganyusbathwater.oririmod.network.packet.SyncDungeonWaypointsPayload(list);
+        for (UUID playerId : new java.util.ArrayList<>(instance.getPlayers())) {
+            ServerPlayer sp = level.getServer().getPlayerList().getPlayer(playerId);
+            if (sp != null) {
+                net.neoforged.neoforge.network.PacketDistributor.sendToPlayer(sp, payload);
+            }
+        }
     }
 
     private static void debugLog(ServerLevel level, DungeonInstance instance, String message) {

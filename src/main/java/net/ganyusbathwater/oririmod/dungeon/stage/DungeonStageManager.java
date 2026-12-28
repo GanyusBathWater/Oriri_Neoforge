@@ -38,6 +38,7 @@ public class DungeonStageManager {
     public static final String ROLE_DEATH_AREA    = "DEATH_AREA";
     public static final String ROLE_SECRET_CHEST_SPAWN = "SECRET_CHEST_SPAWN";
     public static final String ROLE_SECRET_BUTTON_SPAWN = "SECRET_BUTTON_SPAWN";
+    public static final String ROLE_PATHFINDING_MARKER = "PATHFINDING_MARKER";
 
     /**
      * Scans all DungeonMarkerEntity instances within the 2048×2048 grid slot
@@ -469,6 +470,22 @@ public class DungeonStageManager {
                         String dims = extra.getString(DungeonMarkerEntity.TAG_ENEMY_TYPE);
                         builder.addDeathArea(pos, shape, dims, scope);
                     }
+                }
+                case ROLE_PATHFINDING_MARKER -> {
+                    String symStr = extra.getString(DungeonMarkerEntity.TAG_SWITCH_ID);
+                    StageDefinition.PathfindingSymbolType symType = StageDefinition.PathfindingSymbolType.RHOMBUS;
+                    if (!symStr.isBlank()) {
+                        try { symType = StageDefinition.PathfindingSymbolType.valueOf(symStr.toUpperCase()); } catch (Exception ignored) {}
+                    }
+                    String visStr = extra.getString(DungeonMarkerEntity.TAG_TRIGGER_BEHAVIOR);
+                    StageDefinition.PathfindingVisibility vis = StageDefinition.PathfindingVisibility.WHOLE_STAGE;
+                    if (!visStr.isBlank()) {
+                        try { vis = StageDefinition.PathfindingVisibility.valueOf(visStr.toUpperCase()); } catch (Exception ignored) {}
+                    }
+                    int hideRadius = extra.contains(DungeonMarkerEntity.TAG_COUNT)
+                            ? Math.max(0, extra.getInt(DungeonMarkerEntity.TAG_COUNT)) : 0;
+                    String label = extra.getString(DungeonMarkerEntity.TAG_ENEMY_TYPE);
+                    builder.addPathfindingMarker(pos, symType, vis, hideRadius, label);
                 }
             }
 
