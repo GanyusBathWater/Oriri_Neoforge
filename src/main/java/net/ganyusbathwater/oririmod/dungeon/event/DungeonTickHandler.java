@@ -316,25 +316,33 @@ public class DungeonTickHandler {
         return false;
     }
 
-    private static void syncWaypoints(ServerLevel level, DungeonInstance instance) {
+    public static void syncWaypoints(ServerLevel level, DungeonInstance instance) {
         List<net.ganyusbathwater.oririmod.network.packet.SyncDungeonWaypointsPayload.WaypointEntry> list = new java.util.ArrayList<>();
         DungeonStage active = instance.getActiveStage();
         if (!instance.isComplete() && active != null) {
             DungeonStage.StageState state = active.getState();
+            boolean isPassThrough = active.getDefinition().getStageType() == net.ganyusbathwater.oririmod.dungeon.stage.StageType.SPAWN_ONLY;
             for (StageDefinition.PathfindingMarkerEntry entry : active.getDefinition().getPathfindingMarkers()) {
                 boolean visible = switch (entry.visibility()) {
                     case WHOLE_STAGE -> state == DungeonStage.StageState.PENDING || state == DungeonStage.StageState.ACTIVE;
                     case WHILE_PENDING -> state == DungeonStage.StageState.PENDING;
-                    case WHILE_ACTIVE -> state == DungeonStage.StageState.ACTIVE;
+                    // SPAWN_ONLY (PassThroughStage) completes 1 tick after becoming ACTIVE, so WHILE_ACTIVE
+                    // markers on SPAWN_ONLY stages would otherwise never be visible — show them while PENDING too.
+                    case WHILE_ACTIVE -> state == DungeonStage.StageState.ACTIVE
+                            || (isPassThrough && state == DungeonStage.StageState.PENDING);
                 };
                 if (visible) {
+                    String cleanLabel = entry.label();
+                    if (cleanLabel != null && (cleanLabel.contains(":") || cleanLabel.startsWith("#"))) {
+                        cleanLabel = "";
+                    }
                     list.add(new net.ganyusbathwater.oririmod.network.packet.SyncDungeonWaypointsPayload.WaypointEntry(
                             entry.pos().getX() + 0.5,
                             entry.pos().getY() + 1.15,
                             entry.pos().getZ() + 0.5,
                             entry.symbolType() == StageDefinition.PathfindingSymbolType.RIDDLE,
                             entry.hideRadius(),
-                            entry.label()
+                            cleanLabel
                     ));
                 }
             }

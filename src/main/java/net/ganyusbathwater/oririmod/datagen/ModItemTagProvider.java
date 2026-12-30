@@ -176,7 +176,9 @@ public class ModItemTagProvider extends ItemTagsProvider {
                         net.ganyusbathwater.oririmod.item.ModItems.GILDED_NETHERRITE_HELMET.get(),
                         net.ganyusbathwater.oririmod.item.ModItems.BLUE_ICE_HELMET.get(),
                         net.ganyusbathwater.oririmod.item.ModItems.MOLTEN_HELMET.get(),
-                        net.ganyusbathwater.oririmod.item.ModItems.PRISMARINE_HELMET.get()
+                        net.ganyusbathwater.oririmod.item.ModItems.PRISMARINE_HELMET.get(),
+                        net.ganyusbathwater.oririmod.item.ModItems.SEPSIS_HELMET.get(),
+                        net.ganyusbathwater.oririmod.item.ModItems.DRAGON_IRON_HELMET.get()
                 );
 
         this.tag(ItemTags.CHEST_ARMOR_ENCHANTABLE)
@@ -186,7 +188,9 @@ public class ModItemTagProvider extends ItemTagsProvider {
                         net.ganyusbathwater.oririmod.item.ModItems.GILDED_NETHERRITE_CHESTPLATE.get(),
                         net.ganyusbathwater.oririmod.item.ModItems.BLUE_ICE_CHESTPLATE.get(),
                         net.ganyusbathwater.oririmod.item.ModItems.MOLTEN_CHESTPLATE.get(),
-                        net.ganyusbathwater.oririmod.item.ModItems.PRISMARINE_CHESTPLATE.get()
+                        net.ganyusbathwater.oririmod.item.ModItems.PRISMARINE_CHESTPLATE.get(),
+                        net.ganyusbathwater.oririmod.item.ModItems.SEPSIS_CHESTPLATE.get(),
+                        net.ganyusbathwater.oririmod.item.ModItems.DRAGON_IRON_CHESTPLATE.get()
                 );
 
         this.tag(ItemTags.LEG_ARMOR_ENCHANTABLE)
@@ -196,7 +200,9 @@ public class ModItemTagProvider extends ItemTagsProvider {
                         net.ganyusbathwater.oririmod.item.ModItems.GILDED_NETHERRITE_LEGGINGS.get(),
                         net.ganyusbathwater.oririmod.item.ModItems.BLUE_ICE_LEGGINGS.get(),
                         net.ganyusbathwater.oririmod.item.ModItems.MOLTEN_LEGGINGS.get(),
-                        net.ganyusbathwater.oririmod.item.ModItems.PRISMARINE_LEGGINGS.get()
+                        net.ganyusbathwater.oririmod.item.ModItems.PRISMARINE_LEGGINGS.get(),
+                        net.ganyusbathwater.oririmod.item.ModItems.SEPSIS_LEGGINGS.get(),
+                        net.ganyusbathwater.oririmod.item.ModItems.DRAGON_IRON_LEGGINGS.get()
                 );
 
         this.tag(ItemTags.FOOT_ARMOR_ENCHANTABLE)
@@ -206,7 +212,9 @@ public class ModItemTagProvider extends ItemTagsProvider {
                         net.ganyusbathwater.oririmod.item.ModItems.GILDED_NETHERRITE_BOOTS.get(),
                         net.ganyusbathwater.oririmod.item.ModItems.BLUE_ICE_BOOTS.get(),
                         net.ganyusbathwater.oririmod.item.ModItems.MOLTEN_BOOTS.get(),
-                        net.ganyusbathwater.oririmod.item.ModItems.PRISMARINE_BOOTS.get()
+                        net.ganyusbathwater.oririmod.item.ModItems.PRISMARINE_BOOTS.get(),
+                        net.ganyusbathwater.oririmod.item.ModItems.SEPSIS_BOOTS.get(),
+                        net.ganyusbathwater.oririmod.item.ModItems.DRAGON_IRON_BOOTS.get()
                 );
 
         this.tag(ItemTags.ARMOR_ENCHANTABLE)

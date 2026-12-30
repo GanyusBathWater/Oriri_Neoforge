@@ -76,6 +76,24 @@ public class ModArmorMaterials {
                 attribute.put(ArmorItem.Type.BODY, 4);
             }), 12, 1f, 0f, () -> Ingredient.of(ModItems.PRISMARINE_IRON_INGOT.get()));
 
+    public static final Holder<ArmorMaterial> SEPSIS_ARMOR_MATERIAL = registerArmorMaterial("sepsis_armor",
+            Util.make(new EnumMap<>(ArmorItem.Type.class), attribute -> {
+                attribute.put(ArmorItem.Type.BOOTS, 4);
+                attribute.put(ArmorItem.Type.LEGGINGS, 7);
+                attribute.put(ArmorItem.Type.CHESTPLATE, 9);
+                attribute.put(ArmorItem.Type.HELMET, 4);
+                attribute.put(ArmorItem.Type.BODY, 4);
+            }), 18, 3.25f, 0.12f, () -> Ingredient.of(ModItems.SEPSIS_INGOT.get()));
+
+    public static final Holder<ArmorMaterial> DRAGON_IRON_ARMOR_MATERIAL = registerArmorMaterial("dragon_iron_armor",
+            Util.make(new EnumMap<>(ArmorItem.Type.class), attribute -> {
+                attribute.put(ArmorItem.Type.BOOTS, 6);
+                attribute.put(ArmorItem.Type.LEGGINGS, 10);
+                attribute.put(ArmorItem.Type.CHESTPLATE, 13);
+                attribute.put(ArmorItem.Type.HELMET, 6);
+                attribute.put(ArmorItem.Type.BODY, 5);
+            }), 31, 4.4f, 0.25f, () -> Ingredient.of(ModItems.DRAGON_IRON_INGOT.get()));
+
     private static Holder<ArmorMaterial> registerArmorMaterial(String name,
             EnumMap<ArmorItem.Type, Integer> typeProtection, int enchantability, float toughness,
             float knockbackResistance, Supplier<Ingredient> ingredient) {

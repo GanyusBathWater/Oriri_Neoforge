@@ -52,7 +52,8 @@ public class DungeonDefinitionRegistry {
                 "Location Designation: Excavation Site VI\n\nClassification: Subterranean Ruin / High-Value Resource Site\n\nGeographic Profile: Concealed within the interior of a standard mountain formation.\n\nHistorical Context: The site contains the remains of a pre-cataclysmic civilization holding significant wealth and artifacts. The structural integrity of the city was compromised by extreme localized dark magic, resulting in severe spatial distortion.\n\nCurrent Status: The entire architectural layout is inverted. Gravity and spatial logic are inconsistent. Currently targeted by Noxian High Command; a Sage has been dispatched for artifact retrieval and has weaponized the subterranean flora.\n\nTactical Directive: Navigate spatial anomalies with caution. Apprehend the target alive.",
                 ResourceLocation.fromNamespaceAndPath("oririmod", "textures/gui/dungeon/excavation_site_six.png"),
                 DungeonDimensions.OVERWORLD_NIGHT,
-                ResourceLocation.fromNamespaceAndPath("oririmod", "excavation_site_six")
+                ResourceLocation.fromNamespaceAndPath("oririmod", "excavation_site_six"),
+                6
         ));
     }
 }

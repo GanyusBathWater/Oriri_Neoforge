@@ -23,6 +23,7 @@ public class ModItemModelProvider extends ItemModelProvider {
                 // -------------Items-------------
 
                 basicItem(ModItems.FIRE_CRYSTAL.get());
+                basicItem(ModItems.SECRET_INFORMATION.get());
                 basicItem(ModItems.SCARLET_VIAL.get());
                 basicItem(ModItems.SEPSIS_ORE.get());
                 basicItem(ModItems.SEPSIS_INGOT.get());
@@ -418,6 +419,8 @@ public class ModItemModelProvider extends ItemModelProvider {
                 simpleBlockItem(ModBlocks.SCARLET_LILY.get());
 
                 saplingItem(ModBlocks.HANGING_ELDER_MOSS);
+                withExistingParent(ModBlocks.ELDER_ROPE.getId().getPath(), mcLoc("item/generated"))
+                                .texture("layer0", modLoc("item/elder_rope"));
 
                 withExistingParent(ModBlocks.POINTED_SCARLET_DRIPSTONE.getId().getPath(),
                                 ResourceLocation.withDefaultNamespace("item/generated"))
@@ -580,6 +583,16 @@ public class ModItemModelProvider extends ItemModelProvider {
                 basicItem(ModItems.PRISMARINE_CHESTPLATE.get());
                 basicItem(ModItems.PRISMARINE_LEGGINGS.get());
                 basicItem(ModItems.PRISMARINE_BOOTS.get());
+
+                basicItem(ModItems.SEPSIS_HELMET.get());
+                basicItem(ModItems.SEPSIS_CHESTPLATE.get());
+                basicItem(ModItems.SEPSIS_LEGGINGS.get());
+                basicItem(ModItems.SEPSIS_BOOTS.get());
+
+                basicItem(ModItems.DRAGON_IRON_HELMET.get());
+                basicItem(ModItems.DRAGON_IRON_CHESTPLATE.get());
+                basicItem(ModItems.DRAGON_IRON_LEGGINGS.get());
+                basicItem(ModItems.DRAGON_IRON_BOOTS.get());
 
                 basicItem(ModFluids.BLOOD_WATER_BUCKET.get());
                 basicItem(ModFluids.SCARLET_PUS_BUCKET.get());

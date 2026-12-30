@@ -1,34 +1,34 @@
 package net.ganyusbathwater.oririmod.item.custom;
 
 import com.google.common.collect.ImmutableMap;
+import net.ganyusbathwater.oririmod.effect.ModEffects;
 import net.ganyusbathwater.oririmod.util.ModRarity;
 import net.ganyusbathwater.oririmod.util.ModRarityCarrier;
+import net.minecraft.ChatFormatting;
 import net.minecraft.core.Holder;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ArmorItem;
 import net.minecraft.world.item.ArmorMaterial;
+import net.minecraft.world.item.Item.TooltipContext;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
 import net.minecraft.world.level.Level;
 
 import java.util.List;
 import java.util.Map;
 
-import net.minecraft.world.entity.ai.attributes.AttributeInstance;
-import net.minecraft.world.entity.ai.attributes.AttributeModifier;
-import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.network.chat.Component;
-import net.minecraft.ChatFormatting;
-import net.minecraft.world.item.TooltipFlag;
-import net.minecraft.world.item.Item.TooltipContext;
-import net.minecraft.resources.ResourceLocation;
-
 public class ModArmorItem extends ArmorItem implements ModRarityCarrier {
     private final ModRarity rarity;
 
-    //For fullset armor effects
+    // For fullset armor effects
     private static final Map<Holder<ArmorMaterial>, List<MobEffectInstance>> MATERIAL_TO_EFFECT_MAP =
             (new ImmutableMap.Builder<Holder<ArmorMaterial>, List<MobEffectInstance>>())
                     .put(ModArmorMaterials.CRYSTAL_ARMOR_MATERIAL,
@@ -61,7 +61,7 @@ public class ModArmorItem extends ArmorItem implements ModRarityCarrier {
 
     @Override
     public void inventoryTick(ItemStack stack, Level level, Entity entity, int slotId, boolean isSelected) {
-        if(entity instanceof Player player && !level.isClientSide()) {
+        if (entity instanceof Player player && !level.isClientSide()) {
             boolean hasFullSuit = hasFullSuitOfArmorOn(player);
             if (hasFullSuit) {
                 evaluateArmorEffects(player);
@@ -88,15 +88,21 @@ public class ModArmorItem extends ArmorItem implements ModRarityCarrier {
                     if (kbResist.getModifier(GILDED_KNOCKBACK_RL) != null) kbResist.removeModifier(GILDED_KNOCKBACK_RL);
                 }
             }
+
+            // Dragon Iron Armor: cleanse Anti-Heal if already active
+            if (hasFullSuit && hasPlayerCorrectArmorOn(ModArmorMaterials.DRAGON_IRON_ARMOR_MATERIAL, player)
+                    && player.hasEffect(ModEffects.ANTI_HEAL_EFFECT)) {
+                player.removeEffect(ModEffects.ANTI_HEAL_EFFECT);
+            }
         }
     }
 
     private void evaluateArmorEffects(Player player) {
-        for(Map.Entry<Holder<ArmorMaterial>, List<MobEffectInstance>> entry : MATERIAL_TO_EFFECT_MAP.entrySet()) {
+        for (Map.Entry<Holder<ArmorMaterial>, List<MobEffectInstance>> entry : MATERIAL_TO_EFFECT_MAP.entrySet()) {
             Holder<ArmorMaterial> mapArmorMaterial = entry.getKey();
             List<MobEffectInstance> mapEffect = entry.getValue();
 
-            if(hasPlayerCorrectArmorOn(mapArmorMaterial, player)) {
+            if (hasPlayerCorrectArmorOn(mapArmorMaterial, player)) {
                 addEffectToPlayer(player, mapEffect);
             }
         }
@@ -105,7 +111,7 @@ public class ModArmorItem extends ArmorItem implements ModRarityCarrier {
     private void addEffectToPlayer(Player player, List<MobEffectInstance> mapEffect) {
         boolean hasPlayerEffect = mapEffect.stream().allMatch(effect -> player.hasEffect(effect.getEffect()));
 
-        if(!hasPlayerEffect) {
+        if (!hasPlayerEffect) {
             for (MobEffectInstance effect : mapEffect) {
                 player.addEffect(new MobEffectInstance(effect.getEffect(),
                         effect.getDuration(), effect.getAmplifier(), effect.isAmbient(), effect.isVisible()));
@@ -123,19 +129,30 @@ public class ModArmorItem extends ArmorItem implements ModRarityCarrier {
     }
 
     public boolean hasPlayerCorrectArmorOn(Holder<ArmorMaterial> mapArmorMaterial, Player player) {
-        for(ItemStack armorStack : player.getArmorSlots()) {
-            if(!(armorStack.getItem() instanceof ArmorItem)) {
-                return false;
-            }
+        return hasFullArmorSet(player, mapArmorMaterial);
+    }
+
+    public static boolean hasFullArmorSet(Player player, Holder<ArmorMaterial> material) {
+        if (player == null) {
+            return false;
+        }
+        ItemStack bootsStack = player.getInventory().getArmor(0);
+        ItemStack leggingsStack = player.getInventory().getArmor(1);
+        ItemStack chestplateStack = player.getInventory().getArmor(2);
+        ItemStack helmetStack = player.getInventory().getArmor(3);
+
+        if (bootsStack.isEmpty() || leggingsStack.isEmpty() || chestplateStack.isEmpty() || helmetStack.isEmpty()) {
+            return false;
+        }
+        if (!(bootsStack.getItem() instanceof ArmorItem boots)
+                || !(leggingsStack.getItem() instanceof ArmorItem leggings)
+                || !(chestplateStack.getItem() instanceof ArmorItem chestplate)
+                || !(helmetStack.getItem() instanceof ArmorItem helmet)) {
+            return false;
         }
 
-        ArmorItem boots = ((ArmorItem) player.getInventory().getArmor(0).getItem());
-        ArmorItem leggings = ((ArmorItem) player.getInventory().getArmor(1).getItem());
-        ArmorItem chestplate = ((ArmorItem) player.getInventory().getArmor(2).getItem());
-        ArmorItem helmet = ((ArmorItem) player.getInventory().getArmor(3).getItem());
-
-        return boots.getMaterial() == mapArmorMaterial && leggings.getMaterial() == mapArmorMaterial
-                && chestplate.getMaterial() == mapArmorMaterial && helmet.getMaterial() == mapArmorMaterial;
+        return boots.getMaterial() == material && leggings.getMaterial() == material
+                && chestplate.getMaterial() == material && helmet.getMaterial() == material;
     }
 
     @Override
@@ -160,7 +177,7 @@ public class ModArmorItem extends ArmorItem implements ModRarityCarrier {
         public static void addArmorTooltip(ModArmorItem armor, List<Component> tooltipComponents) {
             Player player = net.minecraft.client.Minecraft.getInstance().player;
             boolean hasFullSet = player != null && armor.hasFullSuitOfArmorOn(player) && armor.hasPlayerCorrectArmorOn(armor.getMaterial(), player);
-            
+
             if (!hasFullSet) {
                 return;
             }
@@ -193,6 +210,13 @@ public class ModArmorItem extends ArmorItem implements ModRarityCarrier {
                 tooltipComponents.add(Component.literal("Set Bonus:").withStyle(color));
                 tooltipComponents.add(Component.literal(" - +25% Water Resistance").withStyle(color));
                 tooltipComponents.add(Component.literal(" - Water Breathing").withStyle(color));
+            } else if (armor.getMaterial() == ModArmorMaterials.SEPSIS_ARMOR_MATERIAL) {
+                tooltipComponents.add(Component.literal("Set Bonus:").withStyle(color));
+                tooltipComponents.add(Component.literal(" - Random Positive Effect on Kill (10s)").withStyle(color));
+            } else if (armor.getMaterial() == ModArmorMaterials.DRAGON_IRON_ARMOR_MATERIAL) {
+                tooltipComponents.add(Component.literal("Set Bonus:").withStyle(color));
+                tooltipComponents.add(Component.literal(" - +25% Elemental Damage Reduction").withStyle(color));
+                tooltipComponents.add(Component.literal(" - Anti-Heal Immunity").withStyle(color));
             }
         }
     }

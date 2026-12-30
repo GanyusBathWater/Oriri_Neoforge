@@ -73,6 +73,18 @@ public class ModItems {
 
         public static final DeferredItem<Item> FIRE_CRYSTAL = ITEMS.register("fire_crystal",
                         () -> new Item(new Item.Properties()));
+        public static final DeferredItem<Item> SECRET_INFORMATION = ITEMS.register("secret_information",
+                        () -> new Item(new Item.Properties()) {
+                                @Override
+                                public void appendHoverText(ItemStack stack, TooltipContext context,
+                                                java.util.List<net.minecraft.network.chat.Component> tooltipComponents,
+                                                TooltipFlag tooltipFlag) {
+                                        super.appendHoverText(stack, context, tooltipComponents, tooltipFlag);
+                                        tooltipComponents.add(net.minecraft.network.chat.Component
+                                                        .translatable("tooltip.oririmod.secret_information")
+                                                        .withStyle(net.minecraft.ChatFormatting.GRAY));
+                                }
+                        });
         public static final DeferredItem<Item> SCARLET_VIAL = ITEMS.register("scarlet_vial",
                         () -> new ScarletVialItem(new Item.Properties().stacksTo(16)));
         public static final DeferredItem<Item> SEPSIS_ORE = ITEMS.register("sepsis_ore",
@@ -860,6 +872,40 @@ public class ModItems {
                         () -> new ModArmorItem(ModArmorMaterials.PRISMARINE_ARMOR_MATERIAL, ArmorItem.Type.BOOTS,
                                         new Item.Properties().durability(ArmorItem.Type.BOOTS.getDurability(33)),
                                         ModRarity.UNCOMMON));
+
+        public static final DeferredItem<ArmorItem> SEPSIS_HELMET = ITEMS.register("sepsis_helmet",
+                        () -> new ModArmorItem(ModArmorMaterials.SEPSIS_ARMOR_MATERIAL, ArmorItem.Type.HELMET,
+                                        new Item.Properties().durability(ArmorItem.Type.HELMET.getDurability(40)),
+                                        ModRarity.MYTHIC));
+        public static final DeferredItem<ArmorItem> SEPSIS_CHESTPLATE = ITEMS.register("sepsis_chestplate",
+                        () -> new ModArmorItem(ModArmorMaterials.SEPSIS_ARMOR_MATERIAL, ArmorItem.Type.CHESTPLATE,
+                                        new Item.Properties().durability(ArmorItem.Type.CHESTPLATE.getDurability(40)),
+                                        ModRarity.MYTHIC));
+        public static final DeferredItem<ArmorItem> SEPSIS_LEGGINGS = ITEMS.register("sepsis_leggings",
+                        () -> new ModArmorItem(ModArmorMaterials.SEPSIS_ARMOR_MATERIAL, ArmorItem.Type.LEGGINGS,
+                                        new Item.Properties().durability(ArmorItem.Type.LEGGINGS.getDurability(40)),
+                                        ModRarity.MYTHIC));
+        public static final DeferredItem<ArmorItem> SEPSIS_BOOTS = ITEMS.register("sepsis_boots",
+                        () -> new ModArmorItem(ModArmorMaterials.SEPSIS_ARMOR_MATERIAL, ArmorItem.Type.BOOTS,
+                                        new Item.Properties().durability(ArmorItem.Type.BOOTS.getDurability(40)),
+                                        ModRarity.MYTHIC));
+
+        public static final DeferredItem<ArmorItem> DRAGON_IRON_HELMET = ITEMS.register("dragon_iron_helmet",
+                        () -> new ModArmorItem(ModArmorMaterials.DRAGON_IRON_ARMOR_MATERIAL, ArmorItem.Type.HELMET,
+                                        new Item.Properties().durability(ArmorItem.Type.HELMET.getDurability(56)),
+                                        ModRarity.LEGENDARY));
+        public static final DeferredItem<ArmorItem> DRAGON_IRON_CHESTPLATE = ITEMS.register("dragon_iron_chestplate",
+                        () -> new ModArmorItem(ModArmorMaterials.DRAGON_IRON_ARMOR_MATERIAL, ArmorItem.Type.CHESTPLATE,
+                                        new Item.Properties().durability(ArmorItem.Type.CHESTPLATE.getDurability(56)),
+                                        ModRarity.LEGENDARY));
+        public static final DeferredItem<ArmorItem> DRAGON_IRON_LEGGINGS = ITEMS.register("dragon_iron_leggings",
+                        () -> new ModArmorItem(ModArmorMaterials.DRAGON_IRON_ARMOR_MATERIAL, ArmorItem.Type.LEGGINGS,
+                                        new Item.Properties().durability(ArmorItem.Type.LEGGINGS.getDurability(56)),
+                                        ModRarity.LEGENDARY));
+        public static final DeferredItem<ArmorItem> DRAGON_IRON_BOOTS = ITEMS.register("dragon_iron_boots",
+                        () -> new ModArmorItem(ModArmorMaterials.DRAGON_IRON_ARMOR_MATERIAL, ArmorItem.Type.BOOTS,
+                                        new Item.Properties().durability(ArmorItem.Type.BOOTS.getDurability(56)),
+                                        ModRarity.LEGENDARY));
 
         // ------------------------------------------------------Arcana-----------------------------------------------------------
 

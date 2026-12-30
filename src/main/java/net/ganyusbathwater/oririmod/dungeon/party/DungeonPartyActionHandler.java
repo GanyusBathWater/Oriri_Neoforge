@@ -125,6 +125,18 @@ public class DungeonPartyActionHandler {
                     Component.literal("Unknown dungeon: " + party.getDungeonId()).withStyle(ChatFormatting.RED), true);
             return;
         }
+
+        // Verify Secret Information entry requirement (consumed when countdown completes; Creative bypasses)
+        int cost = definition.requiredSecretInfo();
+        if (cost > 0 && !leader.isCreative()) {
+            int have = countSecretInfo(leader);
+            if (have < cost) {
+                leader.displayClientMessage(
+                        Component.literal("You need " + cost + "x Secret Information to start " + definition.displayName() + " (you have " + have + ").")
+                                .withStyle(ChatFormatting.RED), false);
+                return;
+            }
+        }
         
         net.ganyusbathwater.oririmod.dungeon.DungeonManager dungeonManager = net.ganyusbathwater.oririmod.dungeon.DungeonManager.get(leader.serverLevel());
 
@@ -226,6 +238,33 @@ public class DungeonPartyActionHandler {
         refreshScreen(leader, manager, party, false);
     }
 
+    public static int countSecretInfo(net.minecraft.world.entity.player.Player player) {
+        return player.getInventory().countItem(net.ganyusbathwater.oririmod.item.ModItems.SECRET_INFORMATION.get());
+    }
+
+    public static boolean consumeSecretInfo(ServerPlayer player, int amount) {
+        if (amount <= 0 || player.isCreative()) {
+            return true;
+        }
+        if (countSecretInfo(player) < amount) {
+            return false;
+        }
+        int remaining = amount;
+        var inv = player.getInventory();
+        var item = net.ganyusbathwater.oririmod.item.ModItems.SECRET_INFORMATION.get();
+        for (int i = 0; i < inv.getContainerSize() && remaining > 0; i++) {
+            var stack = inv.getItem(i);
+            if (!stack.isEmpty() && stack.is(item)) {
+                int take = Math.min(remaining, stack.getCount());
+                stack.shrink(take);
+                remaining -= take;
+            }
+        }
+        inv.setChanged();
+        player.inventoryMenu.broadcastChanges();
+        return remaining <= 0;
+    }
+
     /**
      * Sends an OpenDungeonScreenPayload to the player's client.
      * When {@code refreshOnly} is true, the client only updates an already-open DungeonKeeperScreen
@@ -236,6 +275,7 @@ public class DungeonPartyActionHandler {
         var def = DungeonDefinitionRegistry.get(party.getDungeonId());
         String displayName = def != null ? def.displayName() : party.getDungeonId();
         String description = def != null ? def.description() : "";
+        int requiredSecretInfo = def != null ? def.requiredSecretInfo() : 0;
 
         List<UUID> memberIds = new ArrayList<>();
         List<String> memberNames = new ArrayList<>();
@@ -252,7 +292,8 @@ public class DungeonPartyActionHandler {
                 party.getPartyId(), party.getLeaderId(),
                 memberIds, memberNames, memberStatuses,
                 party.isStarting(), party.getStartTicksRemaining(),
-                refreshOnly
+                refreshOnly,
+                requiredSecretInfo
         ));
     }
 }

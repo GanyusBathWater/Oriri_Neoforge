@@ -23,22 +23,31 @@ public record DungeonDefinition(
         @Nullable ResourceLocation rewardLootTable,      // Loot table to spawn upon completion
         @Nullable String requiredPreviousDungeon,        // ID of dungeon that must be completed first
         @Nullable ResourceLocation dungeonTrack,         // Main BGM track for the dungeon
-        Map<String, ResourceLocation> stageTrackOverrides // Overrides BGM for specific stages (e.g. boss)
+        Map<String, ResourceLocation> stageTrackOverrides, // Overrides BGM for specific stages (e.g. boss)
+        int requiredSecretInfo            // Number of Secret Information items required by party leader to start
 ) {
     /** Short constructor for legacy code or simple dungeons. */
     public DungeonDefinition(String id, ResourceKey<Level> dimension, ResourceLocation structureId) {
-        this(id, id, "", "", null, dimension, structureId, null, null, null, Collections.emptyMap());
+        this(id, id, "", "", null, dimension, structureId, null, null, null, Collections.emptyMap(), 0);
     }
 
     /** Constructor used by registry for dungeons with display info but no advanced phase 7 features yet. */
     public DungeonDefinition(String id, String displayName, String description, ResourceKey<Level> dimension, ResourceLocation structureId) {
-        this(id, displayName, description, "", null, dimension, structureId, null, null, null, Collections.emptyMap());
+        this(id, displayName, description, "", null, dimension, structureId, null, null, null, Collections.emptyMap(), 0);
     }
 
-    /** Constructor with lore and preview. */
+    /** Constructor with lore and preview (0 Secret Information cost). */
     public DungeonDefinition(String id, String displayName, String description, String loreText,
                              @Nullable ResourceLocation previewTexture,
                              ResourceKey<Level> dimension, ResourceLocation structureId) {
-        this(id, displayName, description, loreText, previewTexture, dimension, structureId, null, null, null, Collections.emptyMap());
+        this(id, displayName, description, loreText, previewTexture, dimension, structureId, null, null, null, Collections.emptyMap(), 0);
+    }
+
+    /** Constructor with lore, preview, and Secret Information entry cost. */
+    public DungeonDefinition(String id, String displayName, String description, String loreText,
+                             @Nullable ResourceLocation previewTexture,
+                             ResourceKey<Level> dimension, ResourceLocation structureId,
+                             int requiredSecretInfo) {
+        this(id, displayName, description, loreText, previewTexture, dimension, structureId, null, null, null, Collections.emptyMap(), Math.max(0, requiredSecretInfo));
     }
 }

@@ -136,8 +136,28 @@ public class ModGlobalLootModifiersProvider extends GlobalLootModifierProvider {
                     ModInjectionLootTables.key("racial_essences_overworld")));
         }
 
+        // Secret Information: Very rare drop in Elderwoods Outpost & Outpost Ruins chests (2%)
+        String[] elderwoodsOutpostChests = {
+                "chests/outpost/storage", "chests/outpost/training", "chests/outpost/kitchen", "chests/outpost/library",
+                "chests/outpost_ruins/storage", "chests/outpost_ruins/training", "chests/outpost_ruins/kitchen",
+                "chests/outpost_ruins/library", "chests/outpost_ruins/scarlet_storage"
+        };
+        for (String chestPath : elderwoodsOutpostChests) {
+            String modifierName = "secret_information_" + chestPath.replace("chests/", "").replace("/", "_");
+            add(modifierName, new AddLootTableModifier(
+                    new LootItemCondition[]{LootTableIdCondition.builder(ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, chestPath)).build()},
+                    ModInjectionLootTables.key("secret_information_outpost")));
+        }
 
         // --- Entity Drops ---
+        // Secret Information: Dropped by Noxus Mobs (1 in 50 + Looting, requires player kill)
+        add("secret_information_noxus", new AddLootTableModifier(
+                new LootItemCondition[]{
+                        LootItemEntityPropertyCondition.hasProperties(LootContext.EntityTarget.THIS,
+                                EntityPredicate.Builder.entity().of(net.ganyusbathwater.oririmod.entity.custom.NoxusKnightEntity.NOXUS_MOBS)).build(),
+                        LootItemKilledByPlayerCondition.killedByPlayer().build()
+                },
+                ModInjectionLootTables.key("secret_information_noxus")));
         // Moonstone: Mobs during Celestial Events
         add("moonstone_celestial", new AddLootTableModifier(
                 new LootItemCondition[]{CelestialEventCondition.celestialEventActive().build(), LootItemKilledByPlayerCondition.killedByPlayer().build()},

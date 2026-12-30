@@ -1,17 +1,12 @@
 package net.ganyusbathwater.oririmod.client.render;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferBuilder;
-import com.mojang.blaze3d.vertex.BufferUploader;
-import com.mojang.blaze3d.vertex.DefaultVertexFormat;
-import com.mojang.blaze3d.vertex.Tesselator;
-import com.mojang.blaze3d.vertex.VertexFormat;
+import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.ganyusbathwater.oririmod.OririMod;
 import net.ganyusbathwater.oririmod.network.packet.SyncDungeonWaypointsPayload;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.RenderType;
 import net.minecraft.util.Mth;
 import net.minecraft.world.phys.Vec3;
 import net.neoforged.api.distmarker.Dist;
@@ -19,6 +14,7 @@ import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
 import net.neoforged.neoforge.client.event.RenderLevelStageEvent;
 import org.joml.Matrix4f;
+import org.joml.Quaternionf;
 import org.joml.Vector4f;
 
 import java.util.ArrayList;
@@ -39,7 +35,7 @@ public final class DungeonWaypointOverlay {
     private static List<SyncDungeonWaypointsPayload.WaypointEntry> activeWaypoints = new ArrayList<>();
 
     private static Vec3 lastCamPos = Vec3.ZERO;
-    private static final Matrix4f LAST_MODEL_VIEW = new Matrix4f();
+    private static final Matrix4f LAST_VIEW = new Matrix4f();
     private static final Matrix4f LAST_PROJECTION = new Matrix4f();
     private static boolean hasCameraMatrices = false;
 
@@ -51,16 +47,22 @@ public final class DungeonWaypointOverlay {
 
     public static void clear() {
         activeWaypoints.clear();
-        hasCameraMatrices = false;
     }
 
     @SubscribeEvent
     public static void onRenderLevel(RenderLevelStageEvent event) {
-        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL) return;
-        if (activeWaypoints.isEmpty()) return;
+        if (event.getStage() != RenderLevelStageEvent.Stage.AFTER_ENTITIES) return;
 
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.level == null || mc.player == null) {
+            hasCameraMatrices = false;
+            return;
+        }
+
+        // Compute pristine view rotation directly from camera rotation (immune to Iris/DH/mod mutations)
         lastCamPos = event.getCamera().getPosition();
-        LAST_MODEL_VIEW.set(event.getModelViewMatrix());
+        Quaternionf camRot = event.getCamera().rotation().conjugate(new Quaternionf());
+        LAST_VIEW.identity().rotation(camRot);
         LAST_PROJECTION.set(event.getProjectionMatrix());
         hasCameraMatrices = true;
     }
@@ -106,8 +108,8 @@ public final class DungeonWaypointOverlay {
                     (float) (wp.y() - lastCamPos.y),
                     (float) (wp.z() - lastCamPos.z),
                     1.0f);
-            clip.mul(LAST_MODEL_VIEW);
-            clip.mul(LAST_PROJECTION);
+            LAST_VIEW.transform(clip);
+            LAST_PROJECTION.transform(clip);
 
             boolean behind = clip.w <= 0.001f;
             float ndcX;
@@ -150,7 +152,12 @@ public final class DungeonWaypointOverlay {
                 sy += Mth.sin(timeSec * 2.8f + (float) (wp.x() + wp.z())) * 1.6f;
             }
 
-            drawWaypointSymbol(gui, font, sx, sy, wp.isRiddle(), offScreen, edgeAngle, distToPlayer, wp.label(), pulse);
+            String cleanLabel = wp.label();
+            if (cleanLabel != null && (cleanLabel.contains(":") || cleanLabel.startsWith("#"))) {
+                cleanLabel = "";
+            }
+
+            drawWaypointSymbol(gui, font, sx, sy, wp.isRiddle(), offScreen, edgeAngle, distToPlayer, cleanLabel, pulse);
         }
     }
 
@@ -163,62 +170,58 @@ public final class DungeonWaypointOverlay {
         float borderR = outerR - 1.5f;
         float innerR = borderR - 2.2f;
 
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableDepthTest();
-        RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionColorShader);
-
-        Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buf = tess.begin(VertexFormat.Mode.TRIANGLES, DefaultVertexFormat.POSITION_COLOR);
+        // Draw shapes via GuiGraphics' native RenderType.gui() (QUADS + POSITION_COLOR) for full Sodium/Iris compatibility
+        VertexConsumer vc = gui.bufferSource().getBuffer(RenderType.gui());
 
         // 1. Soft dark drop-shadow rhombus for crisp legibility against bright or dark backgrounds
-        emitFilledRhombus(buf, mat, cx, cy, outerR + 1.8f, 0.02f, 0.03f, 0.06f, 0.62f);
+        emitFilledRhombusQuad(vc, mat, cx, cy, outerR + 1.8f, 0.02f, 0.03f, 0.06f, 0.62f);
 
         if (isRiddle) {
             // Riddle Rhombus: glowing gold outer frame + amethyst trim + deep obsidian interior
             float glow = 0.88f + 0.12f * pulse;
-            emitFilledRhombus(buf, mat, cx, cy, outerR, 1.00f * glow, 0.82f * glow, 0.25f * glow, 0.96f);
-            emitFilledRhombus(buf, mat, cx, cy, borderR, 0.58f, 0.26f, 0.88f, 0.92f);
-            emitFilledRhombus(buf, mat, cx, cy, innerR, 0.08f, 0.05f, 0.14f, 0.90f);
+            emitFilledRhombusQuad(vc, mat, cx, cy, outerR, 1.00f * glow, 0.82f * glow, 0.25f * glow, 0.96f);
+            emitFilledRhombusQuad(vc, mat, cx, cy, borderR, 0.58f, 0.26f, 0.88f, 0.92f);
+            emitFilledRhombusQuad(vc, mat, cx, cy, innerR, 0.08f, 0.05f, 0.14f, 0.90f);
         } else {
             // Standard Pathfinding Rhombus: glowing cyan-gold outer frame + dark center + gleaming gold core diamond
             float glow = 0.88f + 0.12f * pulse;
-            emitFilledRhombus(buf, mat, cx, cy, outerR, 0.45f * glow, 0.92f * glow, 1.00f * glow, 0.95f);
-            emitFilledRhombus(buf, mat, cx, cy, borderR, 0.08f, 0.12f, 0.18f, 0.90f);
+            emitFilledRhombusQuad(vc, mat, cx, cy, outerR, 0.45f * glow, 0.92f * glow, 1.00f * glow, 0.95f);
+            emitFilledRhombusQuad(vc, mat, cx, cy, borderR, 0.08f, 0.12f, 0.18f, 0.90f);
             float coreR = 3.8f + 0.5f * pulse;
-            emitFilledRhombus(buf, mat, cx, cy, coreR, 1.00f, 0.88f, 0.36f, 0.98f);
+            emitFilledRhombusQuad(vc, mat, cx, cy, coreR, 1.00f, 0.88f, 0.36f, 0.98f);
         }
 
-        // 2. When clamped to screen edge, draw a small directional chevron pointer facing the target
+        // 2. When clamped to screen edge, draw a crisp directional chevron dart facing the target
         if (offScreen) {
             float dirX = Mth.cos(edgeAngle);
             float dirY = Mth.sin(edgeAngle);
             float perpX = -dirY;
             float perpY = dirX;
-            float tipDist = outerR + 7.0f;
+            float tipDist = outerR + 7.5f;
             float baseDist = outerR + 2.5f;
-            float wing = 3.8f;
+            float notchDist = outerR + 4.0f;
+            float wing = 4.0f;
 
             float tipX = cx + dirX * tipDist;
             float tipY = cy + dirY * tipDist;
             float leftX = cx + dirX * baseDist + perpX * wing;
             float leftY = cy + dirY * baseDist + perpY * wing;
+            float notchX = cx + dirX * notchDist;
+            float notchY = cy + dirY * notchDist;
             float rightX = cx + dirX * baseDist - perpX * wing;
             float rightY = cy + dirY * baseDist - perpY * wing;
 
             float pr = isRiddle ? 1.00f : 0.45f;
             float pg = isRiddle ? 0.84f : 0.94f;
             float pb = isRiddle ? 0.28f : 1.00f;
-            buf.addVertex(mat, tipX, tipY, 0.0f).setColor(pr, pg, pb, 0.98f);
-            buf.addVertex(mat, leftX, leftY, 0.0f).setColor(pr, pg, pb, 0.88f);
-            buf.addVertex(mat, rightX, rightY, 0.0f).setColor(pr, pg, pb, 0.88f);
+            vc.addVertex(mat, tipX, tipY, 0.0f).setColor(pr, pg, pb, 0.98f);
+            vc.addVertex(mat, rightX, rightY, 0.0f).setColor(pr, pg, pb, 0.88f);
+            vc.addVertex(mat, notchX, notchY, 0.0f).setColor(pr, pg, pb, 0.92f);
+            vc.addVertex(mat, leftX, leftY, 0.0f).setColor(pr, pg, pb, 0.88f);
         }
 
-        BufferUploader.drawWithShader(buf.buildOrThrow());
-        RenderSystem.enableCull();
-        RenderSystem.enableDepthTest();
-        RenderSystem.disableBlend();
+        // Flush GUI quad batch before drawing font glyphs on top
+        gui.flush();
 
         // 3. Centered '?' inside the Riddle Rhombus
         if (isRiddle) {
@@ -241,16 +244,13 @@ public final class DungeonWaypointOverlay {
         }
     }
 
-    private static void emitFilledRhombus(BufferBuilder buf, Matrix4f mat,
-                                          float cx, float cy, float r,
-                                          float cr, float cg, float cb, float ca) {
-        // Top -> Right -> Bottom -> Left split into 2 triangles
-        buf.addVertex(mat, cx, cy - r, 0.0f).setColor(cr, cg, cb, ca);
-        buf.addVertex(mat, cx + r, cy, 0.0f).setColor(cr, cg, cb, ca);
-        buf.addVertex(mat, cx, cy + r, 0.0f).setColor(cr, cg, cb, ca);
-
-        buf.addVertex(mat, cx, cy - r, 0.0f).setColor(cr, cg, cb, ca);
-        buf.addVertex(mat, cx, cy + r, 0.0f).setColor(cr, cg, cb, ca);
-        buf.addVertex(mat, cx - r, cy, 0.0f).setColor(cr, cg, cb, ca);
+    private static void emitFilledRhombusQuad(VertexConsumer vc, Matrix4f mat,
+                                              float cx, float cy, float r,
+                                              float cr, float cg, float cb, float ca) {
+        // CCW in screen space (+Y down): Top -> Left -> Bottom -> Right
+        vc.addVertex(mat, cx, cy - r, 0.0f).setColor(cr, cg, cb, ca);
+        vc.addVertex(mat, cx - r, cy, 0.0f).setColor(cr, cg, cb, ca);
+        vc.addVertex(mat, cx, cy + r, 0.0f).setColor(cr, cg, cb, ca);
+        vc.addVertex(mat, cx + r, cy, 0.0f).setColor(cr, cg, cb, ca);
     }
 }

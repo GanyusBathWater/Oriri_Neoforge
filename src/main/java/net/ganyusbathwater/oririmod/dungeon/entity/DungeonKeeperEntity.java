@@ -94,6 +94,7 @@ public class DungeonKeeperEntity extends PathfinderMob implements ConversableEnt
         List<String> descs = new ArrayList<>();
         List<String> lores = new ArrayList<>();
         List<String> previews = new ArrayList<>();
+        List<Integer> costs = new ArrayList<>();
         
         for (var def : DungeonDefinitionRegistry.all()) {
             ids.add(def.id());
@@ -101,15 +102,17 @@ public class DungeonKeeperEntity extends PathfinderMob implements ConversableEnt
             descs.add(def.description());
             lores.add(def.loreText());
             previews.add(def.previewTexture() != null ? def.previewTexture().toString() : "");
+            costs.add(def.requiredSecretInfo());
         }
         
-        PacketDistributor.sendToPlayer(sp, new OpenDungeonSelectionPayload(ids, names, descs, lores, previews));
+        PacketDistributor.sendToPlayer(sp, new OpenDungeonSelectionPayload(ids, names, descs, lores, previews, costs));
     }
 
     private void sendOpenScreen(ServerPlayer sp, DungeonParty party, String dungeonId) {
         var definition = DungeonDefinitionRegistry.get(dungeonId);
         String displayName = definition != null ? definition.displayName() : dungeonId;
         String description = definition != null ? definition.description() : "";
+        int requiredSecretInfo = definition != null ? definition.requiredSecretInfo() : 0;
 
         List<UUID> memberIds = new ArrayList<>();
         List<String> memberNames = new ArrayList<>();
@@ -133,7 +136,8 @@ public class DungeonKeeperEntity extends PathfinderMob implements ConversableEnt
                 memberNames,
                 memberStatuses,
                 party.isStarting(),
-                party.getStartTicksRemaining()
+                party.getStartTicksRemaining(),
+                requiredSecretInfo
         ));
     }
 }

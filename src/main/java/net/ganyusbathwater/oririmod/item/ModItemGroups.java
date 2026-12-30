@@ -27,6 +27,7 @@ public class ModItemGroups {
 
                         // -------------Items-------------
                         output.accept(ModItems.FIRE_CRYSTAL);
+                        output.accept(ModItems.SECRET_INFORMATION);
                         output.accept(ModItems.SCARLET_VIAL);
                         output.accept(ModItems.SEPSIS_ORE);
                         output.accept(ModItems.SEPSIS_INGOT);
@@ -221,6 +222,7 @@ public class ModItemGroups {
                         output.accept(ModBlocks.MOONSHROOM_BLOCK);
 
                         output.accept(ModBlocks.HANGING_ELDER_MOSS);
+                        output.accept(ModBlocks.ELDER_ROPE);
                         // output.accept(ModBlocks.HANGING_ELDER_MOSS_PLANT); // Plant body shouldn't be
                         // in creative tab
                         output.accept(ModBlocks.ELDER_LEAVES_FLOWERING); // Ensuring order
@@ -672,6 +674,16 @@ public class ModItemGroups {
                         output.accept(ModItems.PRISMARINE_CHESTPLATE);
                         output.accept(ModItems.PRISMARINE_LEGGINGS);
                         output.accept(ModItems.PRISMARINE_BOOTS);
+
+                        output.accept(ModItems.SEPSIS_HELMET);
+                        output.accept(ModItems.SEPSIS_CHESTPLATE);
+                        output.accept(ModItems.SEPSIS_LEGGINGS);
+                        output.accept(ModItems.SEPSIS_BOOTS);
+
+                        output.accept(ModItems.DRAGON_IRON_HELMET);
+                        output.accept(ModItems.DRAGON_IRON_CHESTPLATE);
+                        output.accept(ModItems.DRAGON_IRON_LEGGINGS);
+                        output.accept(ModItems.DRAGON_IRON_BOOTS);
 
                     }).build());
 

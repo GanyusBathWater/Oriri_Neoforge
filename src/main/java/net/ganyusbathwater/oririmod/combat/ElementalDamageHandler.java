@@ -172,6 +172,9 @@ public final class ElementalDamageHandler {
                     baseResistance += 0.25f;
                 } else if (element == Element.WATER && armorItem.getMaterial() == net.ganyusbathwater.oririmod.item.custom.ModArmorMaterials.PRISMARINE_ARMOR_MATERIAL) {
                     baseResistance += 0.25f;
+                } else if (element != Element.PHYSICAL && element != Element.TRUE_DAMAGE
+                        && armorItem.getMaterial() == net.ganyusbathwater.oririmod.item.custom.ModArmorMaterials.DRAGON_IRON_ARMOR_MATERIAL) {
+                    baseResistance += 0.25f;
                 }
             }
         }

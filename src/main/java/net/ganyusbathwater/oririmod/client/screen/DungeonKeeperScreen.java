@@ -330,6 +330,27 @@ public class DungeonKeeperScreen extends Screen {
 
         // Footer Divider
         drawGildedDivider(gfx, left + 12, top + ph - 36, pw - 24, GOLD_DIM);
+
+        // Secret Information entry cost indicator on footer left (when not starting)
+        if (!data.isStarting() && data.requiredSecretInfo() > 0 && isLeader) {
+            var player = Minecraft.getInstance().player;
+            int cost = data.requiredSecretInfo();
+            int have = player != null
+                    ? player.getInventory().countItem(net.ganyusbathwater.oririmod.item.ModItems.SECRET_INFORMATION.get()) : 0;
+            boolean ok = player != null && (player.isCreative() || have >= cost);
+            String label = "   " + have + "/" + cost + " Intel";
+            int bx = left + 14;
+            int by = top + ph - 27;
+            drawPill(gfx, font, label, bx, by,
+                    ok ? EMERALD_DARK : CRIMSON_DARK,
+                    ok ? EMERALD : CRIMSON,
+                    ok ? EMERALD_LIGHT : CRIMSON_LIGHT);
+            gfx.pose().pushPose();
+            gfx.pose().translate(bx + 3, by + 1, 0);
+            gfx.pose().scale(0.68f, 0.68f, 1.0f);
+            gfx.renderItem(new net.minecraft.world.item.ItemStack(net.ganyusbathwater.oririmod.item.ModItems.SECRET_INFORMATION.get()), 0, 0);
+            gfx.pose().popPose();
+        }
     }
 
     private void renderLeaderSlot(GuiGraphics gfx, int x, int y, int w, int h) {

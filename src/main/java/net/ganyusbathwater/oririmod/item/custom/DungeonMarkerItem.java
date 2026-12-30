@@ -54,6 +54,8 @@ public class DungeonMarkerItem extends Item {
                     extra.putString(net.ganyusbathwater.oririmod.dungeon.entity.DungeonMarkerEntity.TAG_SWITCH_ID, lastConfig.switchId());
                     extra.putString(net.ganyusbathwater.oririmod.dungeon.entity.DungeonMarkerEntity.TAG_LOOT_TABLE, lastConfig.lootTable());
                     extra.putString(net.ganyusbathwater.oririmod.dungeon.entity.DungeonMarkerEntity.TAG_BOSS_ID, lastConfig.bossId());
+                    extra.putFloat(net.ganyusbathwater.oririmod.dungeon.entity.DungeonMarkerEntity.TAG_SPAWN_CHANCE, lastConfig.spawnChance());
+                    extra.putString(net.ganyusbathwater.oririmod.dungeon.entity.DungeonMarkerEntity.TAG_TRIGGER_BEHAVIOR, lastConfig.triggerBehavior());
                     extra.putString(net.ganyusbathwater.oririmod.dungeon.entity.DungeonMarkerEntity.TAG_OBJECTIVE, lastConfig.objectiveText());
                 }
             }
@@ -103,6 +105,8 @@ public class DungeonMarkerItem extends Item {
                     extra.putString(net.ganyusbathwater.oririmod.dungeon.entity.DungeonMarkerEntity.TAG_SWITCH_ID, lastConfig.switchId());
                     extra.putString(net.ganyusbathwater.oririmod.dungeon.entity.DungeonMarkerEntity.TAG_LOOT_TABLE, lastConfig.lootTable());
                     extra.putString(net.ganyusbathwater.oririmod.dungeon.entity.DungeonMarkerEntity.TAG_BOSS_ID, lastConfig.bossId());
+                    extra.putFloat(net.ganyusbathwater.oririmod.dungeon.entity.DungeonMarkerEntity.TAG_SPAWN_CHANCE, lastConfig.spawnChance());
+                    extra.putString(net.ganyusbathwater.oririmod.dungeon.entity.DungeonMarkerEntity.TAG_TRIGGER_BEHAVIOR, lastConfig.triggerBehavior());
                     extra.putString(net.ganyusbathwater.oririmod.dungeon.entity.DungeonMarkerEntity.TAG_OBJECTIVE, lastConfig.objectiveText());
                 }
             }

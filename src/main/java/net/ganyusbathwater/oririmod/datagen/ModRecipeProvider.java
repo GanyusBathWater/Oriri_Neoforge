@@ -75,6 +75,15 @@ public class ModRecipeProvider extends RecipeProvider implements IConditionBuild
                                 .define('A', Items.IRON_BARS)
                                 .unlockedBy("has_iron_bars", has(Items.IRON_BARS)).save(recipeOutput);
 
+                ShapedRecipeBuilder.shaped(RecipeCategory.DECORATIONS, ModBlocks.ELDER_ROPE, 4)
+                                .pattern("S")
+                                .pattern("M")
+                                .pattern("S")
+                                .define('S', Items.STRING)
+                                .define('M', ModBlocks.HANGING_ELDER_MOSS.get())
+                                .unlockedBy("has_hanging_elder_moss", has(ModBlocks.HANGING_ELDER_MOSS.get()))
+                                .save(recipeOutput);
+
                 ShapedRecipeBuilder.shaped(RecipeCategory.BUILDING_BLOCKS, ModBlocks.FLUORITE_BLOCK, 1)
                                 .pattern("AAA")
                                 .pattern("AAA")
@@ -908,6 +917,44 @@ public class ModRecipeProvider extends RecipeProvider implements IConditionBuild
                 makeArmorRecipes(recipeOutput, ModItems.CRYSTAL_INGOT.get(), ModItems.CRYSTAL_HELMET.get(),
                                 ModItems.CRYSTAL_CHESTPLATE.get(), ModItems.CRYSTAL_LEGGINGS.get(),
                                 ModItems.CRYSTAL_BOOTS.get());
+                makeArmorRecipes(recipeOutput, ModItems.SEPSIS_INGOT.get(), ModItems.SEPSIS_HELMET.get(),
+                                ModItems.SEPSIS_CHESTPLATE.get(), ModItems.SEPSIS_LEGGINGS.get(),
+                                ModItems.SEPSIS_BOOTS.get());
+
+                ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.DRAGON_IRON_HELMET.get(), 1)
+                                .pattern("III")
+                                .pattern("IHI")
+                                .define('I', ModItems.DRAGON_IRON_INGOT.get())
+                                .define('H', Items.DRAGON_HEAD)
+                                .unlockedBy("has_dragon_iron_ingot", has(ModItems.DRAGON_IRON_INGOT.get()))
+                                .unlockedBy("has_dragon_head", has(Items.DRAGON_HEAD))
+                                .save(recipeOutput);
+                ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.DRAGON_IRON_CHESTPLATE.get(), 1)
+                                .pattern("IHI")
+                                .pattern("III")
+                                .pattern("III")
+                                .define('I', ModItems.DRAGON_IRON_INGOT.get())
+                                .define('H', Items.DRAGON_HEAD)
+                                .unlockedBy("has_dragon_iron_ingot", has(ModItems.DRAGON_IRON_INGOT.get()))
+                                .unlockedBy("has_dragon_head", has(Items.DRAGON_HEAD))
+                                .save(recipeOutput);
+                ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.DRAGON_IRON_LEGGINGS.get(), 1)
+                                .pattern("III")
+                                .pattern("IHI")
+                                .pattern("I I")
+                                .define('I', ModItems.DRAGON_IRON_INGOT.get())
+                                .define('H', Items.DRAGON_HEAD)
+                                .unlockedBy("has_dragon_iron_ingot", has(ModItems.DRAGON_IRON_INGOT.get()))
+                                .unlockedBy("has_dragon_head", has(Items.DRAGON_HEAD))
+                                .save(recipeOutput);
+                ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.DRAGON_IRON_BOOTS.get(), 1)
+                                .pattern("IHI")
+                                .pattern("I I")
+                                .define('I', ModItems.DRAGON_IRON_INGOT.get())
+                                .define('H', Items.DRAGON_HEAD)
+                                .unlockedBy("has_dragon_iron_ingot", has(ModItems.DRAGON_IRON_INGOT.get()))
+                                .unlockedBy("has_dragon_head", has(Items.DRAGON_HEAD))
+                                .save(recipeOutput);
 
                 makeSwordRecipe(recipeOutput, ModItems.PRISMARINE_IRON_INGOT.get(), ModItems.PIRATE_SABER.get());
                 makeSwordRecipe(recipeOutput, ModItems.MOLTEN_INGOT.get(), ModItems.SOLS_EMBRACE.get());

@@ -202,8 +202,30 @@ public class DungeonSelectionScreen extends Screen {
 
         String name = data.displayNames().get(index);
         String desc = data.descriptions().get(index);
+        int cost = index < data.requiredSecretInfos().size() ? data.requiredSecretInfos().get(index) : 0;
 
-        String truncatedName = truncate(font, name, textMaxW);
+        // Cost pill on top-right of the card
+        int costBadgeW = 0;
+        if (cost > 0) {
+            var player = Minecraft.getInstance().player;
+            boolean hasEnough = player != null && (player.isCreative()
+                    || player.getInventory().countItem(net.ganyusbathwater.oririmod.item.ModItems.SECRET_INFORMATION.get()) >= cost);
+            String costText = cost + "x Intel";
+            costBadgeW = font.width(costText) + 22;
+            int pillX = x + w - costBadgeW - 22;
+            int pillY = y + 5;
+            drawPill(gfx, font, "   " + costText, pillX, pillY,
+                    hasEnough ? EMERALD_DARK : CRIMSON_DARK,
+                    hasEnough ? EMERALD : CRIMSON,
+                    hasEnough ? EMERALD_LIGHT : CRIMSON_LIGHT);
+            gfx.pose().pushPose();
+            gfx.pose().translate(pillX + 3, pillY + 1, 0);
+            gfx.pose().scale(0.68f, 0.68f, 1.0f);
+            gfx.renderItem(new net.minecraft.world.item.ItemStack(net.ganyusbathwater.oririmod.item.ModItems.SECRET_INFORMATION.get()), 0, 0);
+            gfx.pose().popPose();
+        }
+
+        String truncatedName = truncate(font, name, Math.max(40, textMaxW - costBadgeW - 6));
         gfx.drawString(font, truncatedName, textX, y + 8, hovered ? GOLD_BRIGHT : TEXT_TITLE, true);
 
         // Up to 2 wrapped lines of description

@@ -405,6 +405,7 @@ public final class DungeonDebugHandler {
         if (nextStage.getState() == DungeonStage.StageState.ACTIVE && nextDef.getObjectiveText() != null && !nextDef.getObjectiveText().isBlank()) {
             instance.setLastActiveObjectiveText(nextDef.getObjectiveText());
         }
+        net.ganyusbathwater.oririmod.dungeon.event.DungeonTickHandler.syncWaypoints(level, instance);
     }
 
     private static void clearDungeonMobs(ServerLevel level, DungeonInstance instance) {
@@ -517,6 +518,12 @@ public final class DungeonDebugHandler {
                 for (StageDefinition.AreaModifierEntry mod : def.getAreaModifiers()) {
                     sp.sendSystemMessage(Component.literal(String.format("  §b• Area Modifier: '%s' at [%s] (r=%d, filter=%s)",
                             mod.action(), mod.pos().toShortString(), mod.radius(), mod.blockFilter())));
+                }
+            }
+            if (!def.getPathfindingMarkers().isEmpty()) {
+                for (StageDefinition.PathfindingMarkerEntry pf : def.getPathfindingMarkers()) {
+                    sp.sendSystemMessage(Component.literal(String.format("  §d• Pathfinding Waypoint: %s (%s, hideR=%d) at [%s]",
+                            pf.symbolType(), pf.visibility(), pf.hideRadius(), pf.pos().toShortString())));
                 }
             }
             for (String line : active.getDiagnosticLines(level, instance)) {

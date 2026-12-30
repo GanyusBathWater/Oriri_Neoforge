@@ -543,6 +543,7 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.SCARLET_TOOTH_LEAVES.get())
                                 .add(ModBlocks.HANGING_ELDER_MOSS.get())
                                 .add(ModBlocks.HANGING_ELDER_MOSS_PLANT.get())
+                                .add(ModBlocks.ELDER_ROPE.get())
                                 .add(ModBlocks.SCARLET_MOSS.get())
                                 .add(ModBlocks.ELDERBUSH_BLOCK.get())
                                 .add(ModBlocks.GLOWLINGS_BLOCK.get())
@@ -560,6 +561,7 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.SCARLET_TOOTH_LEAVES.get())
                                 .add(ModBlocks.HANGING_ELDER_MOSS.get())
                                 .add(ModBlocks.HANGING_ELDER_MOSS_PLANT.get())
+                                .add(ModBlocks.ELDER_ROPE.get())
                                 .add(ModBlocks.SCARLET_MOSS.get())
                                 .add(ModBlocks.ELDERBUSH_BLOCK.get())
                                 .add(ModBlocks.GLOWLINGS_BLOCK.get())
@@ -601,7 +603,8 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.SOUL_HARVESTER.get());
 
                 tag(BlockTags.CLIMBABLE)
-                                .add(ModBlocks.SCARLET_VINE.get());
+                                .add(ModBlocks.SCARLET_VINE.get())
+                                .add(ModBlocks.ELDER_ROPE.get());
 
                 tag(BlockTags.DRIPSTONE_REPLACEABLE)
                                 .add(ModBlocks.SCARLET_STONE.get())
@@ -617,7 +620,8 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.CHISELED_SOL_SANDSTONE_BRICKS.get());
 
                 tag(BlockTags.FALL_DAMAGE_RESETTING)
-                                .add(ModBlocks.SCARLET_VINE.get());
+                                .add(ModBlocks.SCARLET_VINE.get())
+                                .add(ModBlocks.ELDER_ROPE.get());
 
                 tag(BlockTags.SMALL_FLOWERS)
                                 .add(ModBlocks.SCARLET_PASSION_FLOWER.get());

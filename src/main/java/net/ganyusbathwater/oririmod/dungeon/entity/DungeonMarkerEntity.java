@@ -140,6 +140,8 @@ public class DungeonMarkerEntity extends Entity {
         if (tag.contains(TAG_LOOT_TABLE))  extraData.putString(TAG_LOOT_TABLE,  tag.getString(TAG_LOOT_TABLE));
         if (tag.contains(TAG_BOSS_ID))     extraData.putString(TAG_BOSS_ID,     tag.getString(TAG_BOSS_ID));
         if (tag.contains(TAG_SPAWN_CHANCE)) extraData.putFloat(TAG_SPAWN_CHANCE, tag.getFloat(TAG_SPAWN_CHANCE));
+        if (tag.contains(TAG_TRIGGER_BEHAVIOR)) extraData.putString(TAG_TRIGGER_BEHAVIOR, tag.getString(TAG_TRIGGER_BEHAVIOR));
+        if (tag.contains(TAG_OBJECTIVE))   extraData.putString(TAG_OBJECTIVE,   tag.getString(TAG_OBJECTIVE));
     }
 
     // -------------------------------------------------------------------------

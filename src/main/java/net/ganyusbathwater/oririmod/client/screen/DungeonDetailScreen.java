@@ -32,6 +32,7 @@ public class DungeonDetailScreen extends Screen {
     private final String displayName;
     private final String loreText;
     private final String previewTexturePath;
+    private final int requiredSecretInfo;
 
     private double scrollOffset = 0.0;
 
@@ -42,6 +43,8 @@ public class DungeonDetailScreen extends Screen {
         this.displayName = selectionData.displayNames().get(dungeonIndex);
         this.loreText = selectionData.loreTexts().get(dungeonIndex);
         this.previewTexturePath = selectionData.previewTextures().get(dungeonIndex);
+        this.requiredSecretInfo = dungeonIndex < selectionData.requiredSecretInfos().size()
+                ? selectionData.requiredSecretInfos().get(dungeonIndex) : 0;
     }
 
     private int getPanelW() { return Math.min(372, this.width - 20); }
@@ -155,6 +158,27 @@ public class DungeonDetailScreen extends Screen {
 
         // Footer Divider
         drawGildedDivider(gfx, left + 12, top + ph - 36, pw - 24, GOLD_DIM);
+
+        // Secret Information entry cost badge in footer center
+        if (requiredSecretInfo > 0) {
+            var player = net.minecraft.client.Minecraft.getInstance().player;
+            int have = player != null
+                    ? player.getInventory().countItem(net.ganyusbathwater.oririmod.item.ModItems.SECRET_INFORMATION.get()) : 0;
+            boolean ok = player != null && (player.isCreative() || have >= requiredSecretInfo);
+            String label = "   Cost: " + requiredSecretInfo + " (" + have + "/" + requiredSecretInfo + ")";
+            int badgeW = font.width(label) + 12;
+            int bx = left + (pw - badgeW) / 2;
+            int by = top + ph - 27;
+            drawPill(gfx, font, label, bx, by,
+                    ok ? EMERALD_DARK : CRIMSON_DARK,
+                    ok ? EMERALD : CRIMSON,
+                    ok ? EMERALD_LIGHT : CRIMSON_LIGHT);
+            gfx.pose().pushPose();
+            gfx.pose().translate(bx + 3, by + 1, 0);
+            gfx.pose().scale(0.68f, 0.68f, 1.0f);
+            gfx.renderItem(new net.minecraft.world.item.ItemStack(net.ganyusbathwater.oririmod.item.ModItems.SECRET_INFORMATION.get()), 0, 0);
+            gfx.pose().popPose();
+        }
     }
 
     @Override

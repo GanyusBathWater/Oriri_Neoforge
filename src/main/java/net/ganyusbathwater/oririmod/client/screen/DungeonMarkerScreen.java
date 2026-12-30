@@ -394,6 +394,10 @@ public class DungeonMarkerScreen extends Screen {
             enemyTypeBox.visible = true;
             lootTableBox.visible = true;
         } else if (isPathfinding) {
+            String curEnemyVal = enemyTypeBox.getValue();
+            if (curEnemyVal != null && (curEnemyVal.contains(":") || curEnemyVal.startsWith("#"))) {
+                enemyTypeBox.setValue("");
+            }
             enemyTypeBox.visible = true;
             countBox.visible = true;
             modifierActionButton.setPrefix("Symbol");

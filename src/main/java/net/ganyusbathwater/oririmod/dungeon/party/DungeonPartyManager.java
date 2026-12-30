@@ -145,6 +145,26 @@ public class DungeonPartyManager extends SavedData {
                     net.ganyusbathwater.oririmod.dungeon.DungeonInstance instance = dungeonManager.getInstance(party.getAssignedInstanceId());
                     
                     if (def != null && instance != null) {
+                        // Consume required Secret Information from the party leader right before launching (never wasted on cancel)
+                        int cost = def.requiredSecretInfo();
+                        if (cost > 0) {
+                            ServerPlayer leaderPlayer = overworld.getServer().getPlayerList().getPlayer(party.getLeaderId());
+                            if (leaderPlayer == null || !DungeonPartyActionHandler.consumeSecretInfo(leaderPlayer, cost)) {
+                                for (UUID pId : party.getAcceptedMembers()) {
+                                    ServerPlayer p = overworld.getServer().getPlayerList().getPlayer(pId);
+                                    if (p != null) {
+                                        p.displayClientMessage(
+                                                net.minecraft.network.chat.Component.literal("Dungeon start aborted: party leader does not have " + cost + "x Secret Information!")
+                                                        .withStyle(net.minecraft.ChatFormatting.RED), false);
+                                    }
+                                }
+                                UUID abortedInstanceId = party.getAssignedInstanceId();
+                                party.setAssignedInstanceId(null);
+                                dungeonManager.removeInstance(overworld.getServer(), abortedInstanceId, def.dimension().location().toString());
+                                continue;
+                            }
+                        }
+
                         ServerLevel dimensionLevel = overworld.getServer().getLevel(def.dimension());
                         instance.setStarted(true);
                         

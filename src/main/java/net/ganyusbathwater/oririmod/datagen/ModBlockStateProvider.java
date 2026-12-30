@@ -305,6 +305,10 @@ public class ModBlockStateProvider extends BlockStateProvider {
                                 models().cross("hanging_elder_moss_plant", modLoc("block/hanging_elder_moss_plant"))
                                                 .renderType("cutout"));
 
+                simpleBlock(ModBlocks.ELDER_ROPE.get(),
+                                models().cross("elder_rope", modLoc("block/elder_rope"))
+                                                .renderType("cutout"));
+
                 // ===== FORCEFIELD EMITTERS =====
                 directionalBlock(ModBlocks.REPELLENT_FORCEFIELD_EMITTER.get(),
                                 models().getBuilder("repellent_forcefield_emitter")

@@ -991,6 +991,14 @@ public class ModBlocks {
                         () -> new net.ganyusbathwater.oririmod.block.custom.HangingElderMossPlantBlock(
                                         BlockBehaviour.Properties.ofFullCopy(Blocks.WEEPING_VINES_PLANT)));
 
+        public static final DeferredBlock<Block> ELDER_ROPE = registerBlock("elder_rope",
+                        () -> new ElderRopeBlock(BlockBehaviour.Properties.of()
+                                        .sound(SoundType.WOOL)
+                                        .strength(0.4F)
+                                        .noCollission()
+                                        .noOcclusion()
+                                        .pushReaction(net.minecraft.world.level.material.PushReaction.DESTROY)));
+
 
         // ===== ELDER PINE WOODSET =====
         public static final DeferredBlock<Block> ELDER_PINE_LOG = registerBlock("elder_pine_log",
@@ -1315,6 +1323,10 @@ public class ModBlocks {
                                         return level.getBlockState(pos).getBlock() instanceof net.ganyusbathwater.oririmod.block.custom.FogSourceBlock;
                                 }
                         });
+                } else if (name.equals("elder_rope")) {
+                        ModItems.ITEMS.register(name,
+                                        () -> new net.ganyusbathwater.oririmod.item.custom.ElderRopeBlockItem(
+                                                        block.get(), new Item.Properties()));
                 } else {
                         ModItems.ITEMS.register(name, () -> new BlockItem(block.get(), new Item.Properties()));
                 }

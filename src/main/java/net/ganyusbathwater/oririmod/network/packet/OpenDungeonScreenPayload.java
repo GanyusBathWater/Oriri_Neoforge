@@ -26,7 +26,8 @@ public record OpenDungeonScreenPayload(
         List<String> memberStatuses, // "PENDING", "ACCEPTED", "DECLINED"
         boolean isStarting,
         int startTicksRemaining,
-        boolean refreshOnly
+        boolean refreshOnly,
+        int requiredSecretInfo
 ) implements CustomPacketPayload {
 
     public OpenDungeonScreenPayload(
@@ -40,10 +41,11 @@ public record OpenDungeonScreenPayload(
             List<String> memberNames,
             List<String> memberStatuses,
             boolean isStarting,
-            int startTicksRemaining
+            int startTicksRemaining,
+            int requiredSecretInfo
     ) {
         this(npcEntityId, dungeonId, dungeonDisplayName, dungeonDescription, partyId, leaderId,
-                memberIds, memberNames, memberStatuses, isStarting, startTicksRemaining, false);
+                memberIds, memberNames, memberStatuses, isStarting, startTicksRemaining, false, requiredSecretInfo);
     }
 
     public static final Type<OpenDungeonScreenPayload> TYPE =
@@ -66,6 +68,7 @@ public record OpenDungeonScreenPayload(
         buf.writeBoolean(p.isStarting());
         buf.writeInt(p.startTicksRemaining());
         buf.writeBoolean(p.refreshOnly());
+        buf.writeInt(p.requiredSecretInfo());
     }
 
     private static OpenDungeonScreenPayload decode(FriendlyByteBuf buf) {
@@ -85,8 +88,9 @@ public record OpenDungeonScreenPayload(
         boolean isStarting = buf.readBoolean();
         int startTicksRemaining = buf.readInt();
         boolean refreshOnly = buf.readBoolean();
+        int requiredSecretInfo = buf.readInt();
         return new OpenDungeonScreenPayload(npcId, dungeonId, displayName, description, partyId, leaderId,
-                ids, names, statuses, isStarting, startTicksRemaining, refreshOnly);
+                ids, names, statuses, isStarting, startTicksRemaining, refreshOnly, requiredSecretInfo);
     }
 
     @Override

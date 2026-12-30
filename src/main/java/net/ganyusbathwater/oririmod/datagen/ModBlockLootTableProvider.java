@@ -341,6 +341,7 @@ public class ModBlockLootTableProvider extends BlockLootSubProvider {
 
         dropSelf(ModBlocks.HANGING_ELDER_MOSS.get());
         dropOther(ModBlocks.HANGING_ELDER_MOSS_PLANT.get(), ModBlocks.HANGING_ELDER_MOSS.get());
+        dropSelf(ModBlocks.ELDER_ROPE.get());
 
         // ===== ELDER PINE =====
         dropSelf(ModBlocks.ELDER_PINE_LOG.get());

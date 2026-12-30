@@ -97,6 +97,7 @@ public class ModInjectionLootTables {
                     .add(LootItem.lootTableItem(ModItems.UPGRADED_ORC_ESSENCE.get())
                             .when(LootItemRandomChanceCondition.randomChance(0.0001f)));
             output.accept(key("racial_essences_overworld"), LootTable.lootTable().withPool(racialPool));
+            output.accept(key("secret_information_outpost"), createSimpleTable(null, ModItems.SECRET_INFORMATION.get(), 0.02f, true));
         }
     }
 
@@ -106,6 +107,7 @@ public class ModInjectionLootTables {
         @Override
         public void generate(BiConsumer<ResourceKey<LootTable>, LootTable.Builder> output) {
             output.accept(key("moonstone"), createSimpleTable(registries, ModItems.MOON_STONE.get(), 0.02f, false));
+            output.accept(key("secret_information_noxus"), createSimpleTable(registries, ModItems.SECRET_INFORMATION.get(), 0.02f, false));
             output.accept(key("damned_soul"), createSimpleTable(registries, ModItems.DAMNED_SOUL.get(), 0.05f, false));
             output.accept(key("hollow_soul"), createSimpleTable(registries, ModItems.HOLLOW_SOUL.get(), 0.05f, false));
             output.accept(key("tortured_soul"), createSimpleTable(registries, ModItems.TORTURED_SOUL.get(), 0.05f, false));

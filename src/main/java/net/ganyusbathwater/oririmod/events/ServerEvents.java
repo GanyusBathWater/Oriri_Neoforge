@@ -203,7 +203,8 @@ public class ServerEvents {
     }
 
     @SubscribeEvent
-    public static void onAdvancementEarn(net.neoforged.neoforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent event) {
+    public static void onAdvancementEarn(
+            net.neoforged.neoforge.event.entity.player.AdvancementEvent.AdvancementEarnEvent event) {
         if (event.getEntity() instanceof ServerPlayer sp) {
             net.minecraft.resources.ResourceLocation id = event.getAdvancement().id();
             if (OririMod.MOD_ID.equals(id.getNamespace()) && id.getPath().startsWith("arcana/")) {
@@ -419,6 +420,36 @@ public class ServerEvents {
             }
         }
 
+        // Sepsis Armor full-set bonus: grant a random combat-helpful positive effect on
+        // kill (10s, Level I)
+        if (sourceEntity instanceof net.minecraft.world.entity.player.Player killer
+                && !killer.level().isClientSide()
+                && event.getEntity() != killer
+                && net.ganyusbathwater.oririmod.item.custom.ModArmorItem.hasFullArmorSet(
+                        killer, net.ganyusbathwater.oririmod.item.custom.ModArmorMaterials.SEPSIS_ARMOR_MATERIAL)) {
+            java.util.List<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>> pool = java.util.List.of(
+                    net.minecraft.world.effect.MobEffects.DAMAGE_BOOST,
+                    net.minecraft.world.effect.MobEffects.MOVEMENT_SPEED,
+                    net.minecraft.world.effect.MobEffects.DIG_SPEED,
+                    net.minecraft.world.effect.MobEffects.REGENERATION,
+                    net.minecraft.world.effect.MobEffects.DAMAGE_RESISTANCE,
+                    net.minecraft.world.effect.MobEffects.ABSORPTION,
+                    net.minecraft.world.effect.MobEffects.FIRE_RESISTANCE,
+                    net.minecraft.world.effect.MobEffects.JUMP);
+            java.util.List<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>> inactive = new java.util.ArrayList<>();
+            for (var effectHolder : pool) {
+                if (!killer.hasEffect(effectHolder)) {
+                    inactive.add(effectHolder);
+                }
+            }
+            java.util.List<net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect>> candidates = inactive
+                    .isEmpty()
+                            ? pool
+                            : inactive;
+            var chosen = candidates.get(killer.getRandom().nextInt(candidates.size()));
+            killer.addEffect(new net.minecraft.world.effect.MobEffectInstance(chosen, 200, 0, false, true));
+        }
+
         // Soul Tithe: If a player dies, heal nearby bosses
         if (event.getEntity() instanceof net.minecraft.world.entity.player.Player deadPlayer
                 && !deadPlayer.level().isClientSide()) {
@@ -435,12 +466,22 @@ public class ServerEvents {
     }
 
     @SubscribeEvent
-    public static void onMobEffectApplicable(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Applicable event) {
+    public static void onMobEffectApplicable(
+            net.neoforged.neoforge.event.entity.living.MobEffectEvent.Applicable event) {
         if (net.ganyusbathwater.oririmod.util.ModTags.Entities.isMachine(event.getEntity())) {
             var effect = event.getEffectInstance().getEffect().value();
             if (effect.getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL) {
-                event.setResult(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
+                event.setResult(
+                        net.neoforged.neoforge.event.entity.living.MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
             }
+        }
+        // Dragon Iron Armor full-set bonus: Anti-Heal immunity
+        if (event.getEntity() instanceof net.minecraft.world.entity.player.Player player
+                && event.getEffectInstance().getEffect().equals(ModEffects.ANTI_HEAL_EFFECT)
+                && net.ganyusbathwater.oririmod.item.custom.ModArmorItem.hasFullArmorSet(
+                        player,
+                        net.ganyusbathwater.oririmod.item.custom.ModArmorMaterials.DRAGON_IRON_ARMOR_MATERIAL)) {
+            event.setResult(net.neoforged.neoforge.event.entity.living.MobEffectEvent.Applicable.Result.DO_NOT_APPLY);
         }
     }
 
@@ -618,9 +659,10 @@ public class ServerEvents {
                     projectile.setOwner(blocker);
 
                     // 3x durability cost for reflecting projectiles
-                    net.minecraft.world.entity.EquipmentSlot slot = blocker.getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND
-                            ? net.minecraft.world.entity.EquipmentSlot.MAINHAND
-                            : net.minecraft.world.entity.EquipmentSlot.OFFHAND;
+                    net.minecraft.world.entity.EquipmentSlot slot = blocker
+                            .getUsedItemHand() == net.minecraft.world.InteractionHand.MAIN_HAND
+                                    ? net.minecraft.world.entity.EquipmentSlot.MAINHAND
+                                    : net.minecraft.world.entity.EquipmentSlot.OFFHAND;
                     useItem.hurtAndBreak(3, blocker, slot);
 
                     blocker.level().playSound(null, blocker.blockPosition(), SoundEvents.ANVIL_PLACE,
@@ -634,7 +676,8 @@ public class ServerEvents {
     }
 
     private static boolean hasPaladinEnchantment(ItemStack stack, Level level) {
-        if (stack.isEmpty()) return false;
+        if (stack.isEmpty())
+            return false;
         var opt = level.registryAccess()
                 .lookupOrThrow(net.minecraft.core.registries.Registries.ENCHANTMENT)
                 .get(net.ganyusbathwater.oririmod.enchantment.ModEnchantments.PALADIN);
@@ -648,16 +691,19 @@ public class ServerEvents {
 
     @SubscribeEvent
     public static void onShieldBlock(net.neoforged.neoforge.event.entity.living.LivingShieldBlockEvent event) {
-        // Check direct melee attacker so scythes (including sweeping hits) bypass shields cleanly
+        // Check direct melee attacker so scythes (including sweeping hits) bypass
+        // shields cleanly
         net.minecraft.world.entity.Entity attackerEntity = event.getDamageSource().getDirectEntity();
         if (attackerEntity == null) {
             attackerEntity = event.getDamageSource().getEntity();
         }
         if (attackerEntity instanceof LivingEntity attacker
-                && (event.getDamageSource().getDirectEntity() == null || event.getDamageSource().getDirectEntity() == attacker)
+                && (event.getDamageSource().getDirectEntity() == null
+                        || event.getDamageSource().getDirectEntity() == attacker)
                 && attacker.getMainHandItem()
                         .getItem() instanceof net.ganyusbathwater.oririmod.item.custom.CustomScytheItem) {
-            // NeoForge 1.21.1 LivingEntity.hurt checks event.getBlocked(), not event.isCanceled()
+            // NeoForge 1.21.1 LivingEntity.hurt checks event.getBlocked(), not
+            // event.isCanceled()
             event.setBlocked(false);
             event.setBlockedDamage(0.0F);
             return;
@@ -667,12 +713,15 @@ public class ServerEvents {
         ItemStack shieldStack = blocker.getUseItem();
         boolean hasPaladin = hasPaladinEnchantment(shieldStack, blocker.level());
 
-        // Boss attacks: only weak direct melee attacks can be blocked, and only with Paladin (at 3x durability cost)
+        // Boss attacks: only weak direct melee attacks can be blocked, and only with
+        // Paladin (at 3x durability cost)
         net.minecraft.world.entity.Entity sourceOwner = event.getDamageSource().getEntity();
         boolean isBossAttack = (attackerEntity instanceof net.ganyusbathwater.oririmod.entity.custom.IOririBoss
                 || sourceOwner instanceof net.ganyusbathwater.oririmod.entity.custom.IOririBoss
-                || (attackerEntity != null && attackerEntity.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES))
-                || (sourceOwner != null && sourceOwner.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES)));
+                || (attackerEntity != null
+                        && attackerEntity.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES))
+                || (sourceOwner != null
+                        && sourceOwner.getType().is(net.neoforged.neoforge.common.Tags.EntityTypes.BOSSES)));
 
         if (isBossAttack) {
             boolean isWeakMelee = event.getDamageSource().isDirect() && event.getOriginalBlockedDamage() <= 14.0F;
@@ -862,8 +911,15 @@ public class ServerEvents {
     public static void onLivingHeal(LivingHealEvent event) {
         LivingEntity entity = event.getEntity();
 
-        // Check if the entity has the Anti-Heal effect
+        // Check if the entity has the Anti-Heal effect (Dragon Iron full set grants
+        // immunity)
         if (entity.hasEffect(ModEffects.ANTI_HEAL_EFFECT)) {
+            if (entity instanceof net.minecraft.world.entity.player.Player player
+                    && net.ganyusbathwater.oririmod.item.custom.ModArmorItem.hasFullArmorSet(
+                            player,
+                            net.ganyusbathwater.oririmod.item.custom.ModArmorMaterials.DRAGON_IRON_ARMOR_MATERIAL)) {
+                return;
+            }
             // Cancel the healing event completely
             event.setCanceled(true);
         }
@@ -1006,7 +1062,8 @@ public class ServerEvents {
     @SubscribeEvent
     public static void onEntityJoinLevelForAbyssFlee(net.neoforged.neoforge.event.entity.EntityJoinLevelEvent event) {
         if (!event.getLevel().isClientSide()
-                && event.getLevel().dimension().equals(net.ganyusbathwater.oririmod.worldgen.ModDimensions.ELDERWOODS_LEVEL_KEY)
+                && event.getLevel().dimension()
+                        .equals(net.ganyusbathwater.oririmod.worldgen.ModDimensions.ELDERWOODS_LEVEL_KEY)
                 && event.getEntity() instanceof net.minecraft.world.entity.PathfinderMob mob
                 && !(mob instanceof net.ganyusbathwater.oririmod.entity.custom.SilentNereidEntity)
                 && !(mob instanceof net.ganyusbathwater.oririmod.entity.custom.SilentClamEntity)) {
@@ -1019,7 +1076,8 @@ public class ServerEvents {
         if (!(event.getEntity() instanceof LivingEntity living) || living.level().isClientSide()) {
             return;
         }
-        if (!living.level().dimension().equals(net.ganyusbathwater.oririmod.worldgen.ModDimensions.ELDERWOODS_LEVEL_KEY)) {
+        if (!living.level().dimension()
+                .equals(net.ganyusbathwater.oririmod.worldgen.ModDimensions.ELDERWOODS_LEVEL_KEY)) {
             return;
         }
         if (living instanceof net.ganyusbathwater.oririmod.entity.custom.SilentNereidEntity
@@ -1053,14 +1111,16 @@ public class ServerEvents {
             return;
         }
         net.minecraft.world.level.ServerLevelAccessor level = event.getLevel();
-        // Prevent any natural or chunk-generation mob spawning inside dungeon dimensions regardless of biome
+        // Prevent any natural or chunk-generation mob spawning inside dungeon
+        // dimensions regardless of biome
         if ((event.getSpawnType() == net.minecraft.world.entity.MobSpawnType.NATURAL
                 || event.getSpawnType() == net.minecraft.world.entity.MobSpawnType.CHUNK_GENERATION)
                 && level.getLevel().dimension().location().getPath().startsWith("dungeon_")) {
             event.setResult(net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.FAIL);
             return;
         }
-        if (!level.getLevel().dimension().equals(net.ganyusbathwater.oririmod.worldgen.ModDimensions.ELDERWOODS_LEVEL_KEY)) {
+        if (!level.getLevel().dimension()
+                .equals(net.ganyusbathwater.oririmod.worldgen.ModDimensions.ELDERWOODS_LEVEL_KEY)) {
             return;
         }
         if (event.getEntity() instanceof net.ganyusbathwater.oririmod.entity.custom.SilentNereidEntity
@@ -1074,9 +1134,12 @@ public class ServerEvents {
             return;
         }
 
-        // Keep photic ocean wildlife (fish, squid, glow squid, dolphins, mermaids, drowned)
-        // in upper sunlit waters (Y >= 42) and outside a 18-block buffer rim around the abyss
-        // so neighboring ocean slopes don't flood the abyssal depths or starve spawn areas.
+        // Keep photic ocean wildlife (fish, squid, glow squid, dolphins, mermaids,
+        // drowned)
+        // in upper sunlit waters (Y >= 42) and outside a 18-block buffer rim around the
+        // abyss
+        // so neighboring ocean slopes don't flood the abyssal depths or starve spawn
+        // areas.
         if (biome.is(net.ganyusbathwater.oririmod.worldgen.ElderwoodsChunkGenerator.THE_SILENT_OCEANS_KEY)) {
             net.minecraft.world.entity.MobCategory cat = event.getEntity().getType().getCategory();
             if (cat == net.minecraft.world.entity.MobCategory.WATER_CREATURE
@@ -1094,7 +1157,8 @@ public class ServerEvents {
                             || isAbyssalBiomeIfLoaded(level, pos.west(18))
                             || isAbyssalBiomeIfLoaded(level, pos.north(18))
                             || isAbyssalBiomeIfLoaded(level, pos.south(18))) {
-                        event.setResult(net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.FAIL);
+                        event.setResult(
+                                net.neoforged.neoforge.event.entity.living.MobSpawnEvent.PositionCheck.Result.FAIL);
                     }
                 }
             }
@@ -1140,7 +1204,8 @@ public class ServerEvents {
             return;
         }
 
-        // Depth scaling from 0% near Y=48 up to +100% at Y<=-80 inside Silent Depths / Sunken Trenches.
+        // Depth scaling from 0% near Y=48 up to +100% at Y<=-80 inside Silent Depths /
+        // Sunken Trenches.
         double pressure = Mth.clamp((48.0D - living.getEyeY()) / 128.0D, 0.0D, 1.0D);
         if (pressure <= 0.0D) {
             return;
@@ -1148,7 +1213,8 @@ public class ServerEvents {
 
         CompoundTag data = living.getPersistentData();
 
-        // Deplete Water Breathing potion duration faster (up to 3x total drain rate at +100% pressure).
+        // Deplete Water Breathing potion duration faster (up to 3x total drain rate at
+        // +100% pressure).
         MobEffectInstance wbEffect = living.getEffect(MobEffects.WATER_BREATHING);
         if (wbEffect != null && !wbEffect.isInfiniteDuration()) {
             double wbRem = data.getDouble(TAG_WATER_PRESSURE_WB_REM) + (pressure * 2.0D);
@@ -1170,8 +1236,7 @@ public class ServerEvents {
                             wbEffect.getAmplifier(),
                             wbEffect.isAmbient(),
                             wbEffect.isVisible(),
-                            wbEffect.showIcon()
-                    ), null);
+                            wbEffect.showIcon()), null);
                 } else {
                     data.putInt(TAG_WATER_PRESSURE_WB_PENDING, pending);
                 }
@@ -1181,7 +1246,8 @@ public class ServerEvents {
             data.remove(TAG_WATER_PRESSURE_WB_PENDING);
         }
 
-        // Scale oxygen consumption and drowning damage cadence up to +100% (2x total consumeAirAmount).
+        // Scale oxygen consumption and drowning damage cadence up to +100% (2x total
+        // consumeAirAmount).
         if (!event.canBreathe()) {
             double airRem = data.getDouble(TAG_WATER_PRESSURE_AIR_REM) + (event.getConsumeAirAmount() * pressure);
             int airExtra = (int) Math.floor(airRem);
@@ -1234,7 +1300,8 @@ public class ServerEvents {
     }
 
     @SubscribeEvent
-    public static void onCatSilkTouchShear(net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract event) {
+    public static void onCatSilkTouchShear(
+            net.neoforged.neoforge.event.entity.player.PlayerInteractEvent.EntityInteract event) {
         if (!(event.getTarget() instanceof net.minecraft.world.entity.animal.Cat cat)) {
             return;
         }
@@ -1281,7 +1348,8 @@ public class ServerEvents {
         }
 
         event.getLevel().playSound(null, cat.blockPosition(), SoundEvents.SHEEP_SHEAR, SoundSource.PLAYERS, 1.0F, 1.0F);
-        event.getLevel().playSound(null, cat.blockPosition(), SoundEvents.CAT_AMBIENT, SoundSource.NEUTRAL, 0.9F, 1.15F);
+        event.getLevel().playSound(null, cat.blockPosition(), SoundEvents.CAT_AMBIENT, SoundSource.NEUTRAL, 0.9F,
+                1.15F);
 
         event.setCanceled(true);
         event.setCancellationResult(net.minecraft.world.InteractionResult.SUCCESS);
