@@ -871,6 +871,58 @@ public class ModRecipeProvider extends RecipeProvider implements IConditionBuild
                                 .unlockedBy("has_flesh_stone", has(ModBlocks.FLESH_STONE.get()))
                                 .save(recipeOutput, "oririmod:necrotic_flesh_stone_from_smelting");
 
+                // --- Flesh Stone Variants ---
+                makeStoneRecipes(recipeOutput, "flesh_stone", ModBlocks.FLESH_STONE.get(),
+                                ModBlocks.FLESH_STONE_STAIRS.get(), ModBlocks.FLESH_STONE_SLAB.get(),
+                                ModBlocks.FLESH_STONE_WALL.get());
+                ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.FLESH_STONE_PRESSURE_PLATE.get(), 1)
+                                .pattern("##")
+                                .define('#', ModBlocks.FLESH_STONE.get())
+                                .unlockedBy("has_flesh_stone", has(ModBlocks.FLESH_STONE.get()))
+                                .save(recipeOutput);
+                ShapelessRecipeBuilder.shapeless(RecipeCategory.REDSTONE, ModBlocks.FLESH_STONE_BUTTON.get(), 1)
+                                .requires(ModBlocks.FLESH_STONE.get())
+                                .unlockedBy("has_flesh_stone", has(ModBlocks.FLESH_STONE.get()))
+                                .save(recipeOutput);
+                SingleItemRecipeBuilder.stonecutting(Ingredient.of(ModBlocks.FLESH_STONE.get()),
+                                RecipeCategory.BUILDING_BLOCKS, ModBlocks.FLESH_STONE_STAIRS.get())
+                                .unlockedBy("has_flesh_stone", has(ModBlocks.FLESH_STONE.get()))
+                                .save(recipeOutput, "oririmod:flesh_stone_stairs_stonecutting");
+                SingleItemRecipeBuilder.stonecutting(Ingredient.of(ModBlocks.FLESH_STONE.get()),
+                                RecipeCategory.BUILDING_BLOCKS, ModBlocks.FLESH_STONE_SLAB.get(), 2)
+                                .unlockedBy("has_flesh_stone", has(ModBlocks.FLESH_STONE.get()))
+                                .save(recipeOutput, "oririmod:flesh_stone_slab_stonecutting");
+                SingleItemRecipeBuilder.stonecutting(Ingredient.of(ModBlocks.FLESH_STONE.get()),
+                                RecipeCategory.BUILDING_BLOCKS, ModBlocks.FLESH_STONE_WALL.get())
+                                .unlockedBy("has_flesh_stone", has(ModBlocks.FLESH_STONE.get()))
+                                .save(recipeOutput, "oririmod:flesh_stone_wall_stonecutting");
+
+                // --- Necrotic Flesh Stone Variants ---
+                makeStoneRecipes(recipeOutput, "necrotic_flesh_stone", ModBlocks.NECROTIC_FLESH_STONE.get(),
+                                ModBlocks.NECROTIC_FLESH_STONE_STAIRS.get(), ModBlocks.NECROTIC_FLESH_STONE_SLAB.get(),
+                                ModBlocks.NECROTIC_FLESH_STONE_WALL.get());
+                ShapedRecipeBuilder.shaped(RecipeCategory.REDSTONE, ModBlocks.NECROTIC_FLESH_STONE_PRESSURE_PLATE.get(), 1)
+                                .pattern("##")
+                                .define('#', ModBlocks.NECROTIC_FLESH_STONE.get())
+                                .unlockedBy("has_necrotic_flesh_stone", has(ModBlocks.NECROTIC_FLESH_STONE.get()))
+                                .save(recipeOutput);
+                ShapelessRecipeBuilder.shapeless(RecipeCategory.REDSTONE, ModBlocks.NECROTIC_FLESH_STONE_BUTTON.get(), 1)
+                                .requires(ModBlocks.NECROTIC_FLESH_STONE.get())
+                                .unlockedBy("has_necrotic_flesh_stone", has(ModBlocks.NECROTIC_FLESH_STONE.get()))
+                                .save(recipeOutput);
+                SingleItemRecipeBuilder.stonecutting(Ingredient.of(ModBlocks.NECROTIC_FLESH_STONE.get()),
+                                RecipeCategory.BUILDING_BLOCKS, ModBlocks.NECROTIC_FLESH_STONE_STAIRS.get())
+                                .unlockedBy("has_necrotic_flesh_stone", has(ModBlocks.NECROTIC_FLESH_STONE.get()))
+                                .save(recipeOutput, "oririmod:necrotic_flesh_stone_stairs_stonecutting");
+                SingleItemRecipeBuilder.stonecutting(Ingredient.of(ModBlocks.NECROTIC_FLESH_STONE.get()),
+                                RecipeCategory.BUILDING_BLOCKS, ModBlocks.NECROTIC_FLESH_STONE_SLAB.get(), 2)
+                                .unlockedBy("has_necrotic_flesh_stone", has(ModBlocks.NECROTIC_FLESH_STONE.get()))
+                                .save(recipeOutput, "oririmod:necrotic_flesh_stone_slab_stonecutting");
+                SingleItemRecipeBuilder.stonecutting(Ingredient.of(ModBlocks.NECROTIC_FLESH_STONE.get()),
+                                RecipeCategory.BUILDING_BLOCKS, ModBlocks.NECROTIC_FLESH_STONE_WALL.get())
+                                .unlockedBy("has_necrotic_flesh_stone", has(ModBlocks.NECROTIC_FLESH_STONE.get()))
+                                .save(recipeOutput, "oririmod:necrotic_flesh_stone_wall_stonecutting");
+
                 ShapedRecipeBuilder.shaped(RecipeCategory.DECORATIONS, ModBlocks.PURULENT_MEMBRANE.get(), 8)
                                 .pattern("PBP")
                                 .pattern("BPB")

@@ -140,6 +140,18 @@ public class ModItemModelProvider extends ItemModelProvider {
                 simpleBlockItem(ModBlocks.SCARLET_STONE_PRESSURE_PLATE.get());
                 buttonItem(ModBlocks.SCARLET_STONE_BUTTON, ModBlocks.SCARLET_STONE);
 
+                simpleBlockItem(ModBlocks.FLESH_STONE_STAIRS.get());
+                simpleBlockItem(ModBlocks.FLESH_STONE_SLAB.get());
+                wallItem(ModBlocks.FLESH_STONE_WALL, ModBlocks.FLESH_STONE);
+                simpleBlockItem(ModBlocks.FLESH_STONE_PRESSURE_PLATE.get());
+                buttonItem(ModBlocks.FLESH_STONE_BUTTON, ModBlocks.FLESH_STONE);
+
+                simpleBlockItem(ModBlocks.NECROTIC_FLESH_STONE_STAIRS.get());
+                simpleBlockItem(ModBlocks.NECROTIC_FLESH_STONE_SLAB.get());
+                wallItem(ModBlocks.NECROTIC_FLESH_STONE_WALL, ModBlocks.NECROTIC_FLESH_STONE);
+                simpleBlockItem(ModBlocks.NECROTIC_FLESH_STONE_PRESSURE_PLATE.get());
+                buttonItem(ModBlocks.NECROTIC_FLESH_STONE_BUTTON, ModBlocks.NECROTIC_FLESH_STONE);
+
                 simpleBlockItem(ModBlocks.SCARLET_COBBLESTONE.get());
                 simpleBlockItem(ModBlocks.SCARLET_COBBLESTONE_STAIRS.get());
                 simpleBlockItem(ModBlocks.SCARLET_COBBLESTONE_SLAB.get());

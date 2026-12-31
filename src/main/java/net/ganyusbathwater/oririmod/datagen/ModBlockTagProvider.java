@@ -105,7 +105,9 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.POLISHED_ABYSSAL_BASALT_WALL.get())
                                 .add(ModBlocks.ABYSSAL_BASALT_BRICK_WALL.get())
                                 .add(ModBlocks.SOL_SANDSTONE_BRICK_WALL.get())
-                                .add(ModBlocks.MOSSY_SOL_SANDSTONE_BRICK_WALL.get());
+                                .add(ModBlocks.MOSSY_SOL_SANDSTONE_BRICK_WALL.get())
+                                .add(ModBlocks.FLESH_STONE_WALL.get())
+                                .add(ModBlocks.NECROTIC_FLESH_STONE_WALL.get());
 
                 tag(BlockTags.STAIRS)
                                 .add(ModBlocks.SCARLET_STONE_STAIRS.get())
@@ -120,7 +122,9 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.SCARLET_DEEPSLATE_TILE_STAIRS.get())
                                 .add(ModBlocks.JADE_STAIRS.get())
                                 .add(ModBlocks.SOL_SANDSTONE_BRICK_STAIRS.get())
-                                .add(ModBlocks.MOSSY_SOL_SANDSTONE_BRICK_STAIRS.get());
+                                .add(ModBlocks.MOSSY_SOL_SANDSTONE_BRICK_STAIRS.get())
+                                .add(ModBlocks.FLESH_STONE_STAIRS.get())
+                                .add(ModBlocks.NECROTIC_FLESH_STONE_STAIRS.get());
 
                 tag(BlockTags.SLABS)
                                 .add(ModBlocks.SCARLET_STONE_SLAB.get())
@@ -136,7 +140,17 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.SMOOTH_SCARLET_STONE_SLAB.get())
                                 .add(ModBlocks.JADE_SLAB.get())
                                 .add(ModBlocks.SOL_SANDSTONE_BRICK_SLAB.get())
-                                .add(ModBlocks.MOSSY_SOL_SANDSTONE_BRICK_SLAB.get());
+                                .add(ModBlocks.MOSSY_SOL_SANDSTONE_BRICK_SLAB.get())
+                                .add(ModBlocks.FLESH_STONE_SLAB.get())
+                                .add(ModBlocks.NECROTIC_FLESH_STONE_SLAB.get());
+
+                tag(BlockTags.STONE_BUTTONS)
+                                .add(ModBlocks.FLESH_STONE_BUTTON.get())
+                                .add(ModBlocks.NECROTIC_FLESH_STONE_BUTTON.get());
+
+                tag(BlockTags.STONE_PRESSURE_PLATES)
+                                .add(ModBlocks.FLESH_STONE_PRESSURE_PLATE.get())
+                                .add(ModBlocks.NECROTIC_FLESH_STONE_PRESSURE_PLATE.get());
 
                 tag(BlockTags.PLANKS)
                                 .add(ModBlocks.ELDER_PLANKS.get())
@@ -477,7 +491,17 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                                 .add(ModBlocks.SCARLET_STONE_STAIRS.get())
                                 .add(ModBlocks.AETHER_MAGMA_BLOCK.get())
                                 .add(ModBlocks.FLESH_STONE.get())
+                                .add(ModBlocks.FLESH_STONE_STAIRS.get())
+                                .add(ModBlocks.FLESH_STONE_SLAB.get())
+                                .add(ModBlocks.FLESH_STONE_WALL.get())
+                                .add(ModBlocks.FLESH_STONE_PRESSURE_PLATE.get())
+                                .add(ModBlocks.FLESH_STONE_BUTTON.get())
                                 .add(ModBlocks.NECROTIC_FLESH_STONE.get())
+                                .add(ModBlocks.NECROTIC_FLESH_STONE_STAIRS.get())
+                                .add(ModBlocks.NECROTIC_FLESH_STONE_SLAB.get())
+                                .add(ModBlocks.NECROTIC_FLESH_STONE_WALL.get())
+                                .add(ModBlocks.NECROTIC_FLESH_STONE_PRESSURE_PLATE.get())
+                                .add(ModBlocks.NECROTIC_FLESH_STONE_BUTTON.get())
                                 .add(ModBlocks.SEPSIS_ORE_BLOCK.get())
                                 .add(ModBlocks.SEPSIS_INGOT_BLOCK.get())
                                 .add(ModBlocks.TELEPORTER_BLOCK.get())

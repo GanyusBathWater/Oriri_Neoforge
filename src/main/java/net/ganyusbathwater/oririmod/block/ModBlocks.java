@@ -356,6 +356,32 @@ public class ModBlocks {
                                         .sound(SoundType.NYLIUM)
                                         .requiresCorrectToolForDrops()
                                         .randomTicks()));
+        public static final DeferredBlock<StairBlock> FLESH_STONE_STAIRS = registerBlock("flesh_stone_stairs",
+                        () -> new StairBlock(FLESH_STONE.get().defaultBlockState(), BlockBehaviour.Properties.of()
+                                        .strength(2.2F, 4.5F)
+                                        .sound(SoundType.NYLIUM)
+                                        .requiresCorrectToolForDrops()));
+        public static final DeferredBlock<SlabBlock> FLESH_STONE_SLAB = registerBlock("flesh_stone_slab",
+                        () -> new SlabBlock(BlockBehaviour.Properties.of()
+                                        .strength(2.2F, 4.5F)
+                                        .sound(SoundType.NYLIUM)
+                                        .requiresCorrectToolForDrops()));
+        public static final DeferredBlock<WallBlock> FLESH_STONE_WALL = registerBlock("flesh_stone_wall",
+                        () -> new WallBlock(BlockBehaviour.Properties.of()
+                                        .strength(2.2F, 4.5F)
+                                        .sound(SoundType.NYLIUM)
+                                        .requiresCorrectToolForDrops()));
+        public static final DeferredBlock<PressurePlateBlock> FLESH_STONE_PRESSURE_PLATE = registerBlock("flesh_stone_pressure_plate",
+                        () -> new PressurePlateBlock(BlockSetType.STONE, BlockBehaviour.Properties.of()
+                                        .noCollission()
+                                        .strength(0.5F)
+                                        .sound(SoundType.NYLIUM)
+                                        .requiresCorrectToolForDrops()));
+        public static final DeferredBlock<ButtonBlock> FLESH_STONE_BUTTON = registerBlock("flesh_stone_button",
+                        () -> new ButtonBlock(BlockSetType.STONE, 20, BlockBehaviour.Properties.of()
+                                        .noCollission()
+                                        .strength(0.5F)
+                                        .sound(SoundType.NYLIUM)));
 
         public static final DeferredBlock<Block> NECROTIC_FLESH_STONE = registerBlock("necrotic_flesh_stone",
                         () -> new NecroticFleshStoneBlock(BlockBehaviour.Properties.of()
@@ -363,6 +389,32 @@ public class ModBlocks {
                                         .sound(SoundType.STONE)
                                         .requiresCorrectToolForDrops()
                                         .randomTicks()));
+        public static final DeferredBlock<StairBlock> NECROTIC_FLESH_STONE_STAIRS = registerBlock("necrotic_flesh_stone_stairs",
+                        () -> new StairBlock(NECROTIC_FLESH_STONE.get().defaultBlockState(), BlockBehaviour.Properties.of()
+                                        .strength(2.6F, 5.0F)
+                                        .sound(SoundType.STONE)
+                                        .requiresCorrectToolForDrops()));
+        public static final DeferredBlock<SlabBlock> NECROTIC_FLESH_STONE_SLAB = registerBlock("necrotic_flesh_stone_slab",
+                        () -> new SlabBlock(BlockBehaviour.Properties.of()
+                                        .strength(2.6F, 5.0F)
+                                        .sound(SoundType.STONE)
+                                        .requiresCorrectToolForDrops()));
+        public static final DeferredBlock<WallBlock> NECROTIC_FLESH_STONE_WALL = registerBlock("necrotic_flesh_stone_wall",
+                        () -> new WallBlock(BlockBehaviour.Properties.of()
+                                        .strength(2.6F, 5.0F)
+                                        .sound(SoundType.STONE)
+                                        .requiresCorrectToolForDrops()));
+        public static final DeferredBlock<PressurePlateBlock> NECROTIC_FLESH_STONE_PRESSURE_PLATE = registerBlock("necrotic_flesh_stone_pressure_plate",
+                        () -> new PressurePlateBlock(BlockSetType.STONE, BlockBehaviour.Properties.of()
+                                        .noCollission()
+                                        .strength(0.5F)
+                                        .sound(SoundType.STONE)
+                                        .requiresCorrectToolForDrops()));
+        public static final DeferredBlock<ButtonBlock> NECROTIC_FLESH_STONE_BUTTON = registerBlock("necrotic_flesh_stone_button",
+                        () -> new ButtonBlock(BlockSetType.STONE, 20, BlockBehaviour.Properties.of()
+                                        .noCollission()
+                                        .strength(0.5F)
+                                        .sound(SoundType.STONE)));
 
         public static final DeferredBlock<Block> SEPSIS_ORE_BLOCK = registerBlock("sepsis_ore_block",
                         () -> new SepsisOreBlock(BlockBehaviour.Properties.of()

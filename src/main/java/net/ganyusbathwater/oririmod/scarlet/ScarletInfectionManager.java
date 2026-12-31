@@ -164,6 +164,9 @@ public final class ScarletInfectionManager {
         }
 
         // Remove fleeing / panic goals so passive mobs fight instead of running away
+        // Creepers rely on vanilla SwellGoal (priority 2, Flag.MOVE) + MeleeAttackGoal (priority 4)
+        // to chase targets and explode; ScarletInfectedAttackGoal at priority 2 would starve SwellGoal.
+        boolean isCreeper = mob instanceof net.minecraft.world.entity.monster.Creeper;
         List<Goal> toRemove = new ArrayList<>();
         boolean hasTargetGoal = false;
         boolean hasAttackGoal = false;
@@ -173,7 +176,11 @@ public final class ScarletInfectionManager {
             if (g instanceof PanicGoal || g instanceof AvoidEntityGoal<?>) {
                 toRemove.add(g);
             } else if (g instanceof ScarletInfectedAttackGoal) {
-                hasAttackGoal = true;
+                if (isCreeper) {
+                    toRemove.add(g);
+                } else {
+                    hasAttackGoal = true;
+                }
             }
         }
         for (Goal g : toRemove) {
@@ -191,7 +198,7 @@ public final class ScarletInfectionManager {
             mob.targetSelector.addGoal(1, new ScarletInfectedTargetGoal(mob));
         }
 
-        if (!hasAttackGoal && mob instanceof PathfinderMob pathfinder) {
+        if (!isCreeper && !hasAttackGoal && mob instanceof PathfinderMob pathfinder) {
             mob.goalSelector.addGoal(2, new ScarletInfectedAttackGoal(pathfinder, 1.25D));
         }
     }

@@ -28,7 +28,7 @@ public class ScarletInfectedAttackGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (!ScarletInfectionManager.isInfected(this.mob)) {
+        if (this.mob instanceof net.minecraft.world.entity.monster.Creeper || !ScarletInfectionManager.isInfected(this.mob)) {
             return false;
         }
         LivingEntity target = this.mob.getTarget();
@@ -37,7 +37,7 @@ public class ScarletInfectedAttackGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        if (!ScarletInfectionManager.isInfected(this.mob)) {
+        if (this.mob instanceof net.minecraft.world.entity.monster.Creeper || !ScarletInfectionManager.isInfected(this.mob)) {
             return false;
         }
         LivingEntity target = this.mob.getTarget();

@@ -556,7 +556,18 @@ public class ModBlockStateProvider extends BlockStateProvider {
 
                 // ===== ABSCESS CAVES BLOCKS =====
                 blockWithItem(ModBlocks.FLESH_STONE, 1);
+                stairsBlock((net.minecraft.world.level.block.StairBlock) ModBlocks.FLESH_STONE_STAIRS.get(), modLoc("block/flesh_stone"));
+                slabBlock((net.minecraft.world.level.block.SlabBlock) ModBlocks.FLESH_STONE_SLAB.get(), modLoc("block/flesh_stone"), modLoc("block/flesh_stone"));
+                wallBlock((net.minecraft.world.level.block.WallBlock) ModBlocks.FLESH_STONE_WALL.get(), modLoc("block/flesh_stone"));
+                pressurePlateBlock((net.minecraft.world.level.block.PressurePlateBlock) ModBlocks.FLESH_STONE_PRESSURE_PLATE.get(), modLoc("block/flesh_stone"));
+                buttonBlock((net.minecraft.world.level.block.ButtonBlock) ModBlocks.FLESH_STONE_BUTTON.get(), modLoc("block/flesh_stone"));
+
                 blockWithItem(ModBlocks.NECROTIC_FLESH_STONE, 1);
+                stairsBlock((net.minecraft.world.level.block.StairBlock) ModBlocks.NECROTIC_FLESH_STONE_STAIRS.get(), modLoc("block/necrotic_flesh_stone"));
+                slabBlock((net.minecraft.world.level.block.SlabBlock) ModBlocks.NECROTIC_FLESH_STONE_SLAB.get(), modLoc("block/necrotic_flesh_stone"), modLoc("block/necrotic_flesh_stone"));
+                wallBlock((net.minecraft.world.level.block.WallBlock) ModBlocks.NECROTIC_FLESH_STONE_WALL.get(), modLoc("block/necrotic_flesh_stone"));
+                pressurePlateBlock((net.minecraft.world.level.block.PressurePlateBlock) ModBlocks.NECROTIC_FLESH_STONE_PRESSURE_PLATE.get(), modLoc("block/necrotic_flesh_stone"));
+                buttonBlock((net.minecraft.world.level.block.ButtonBlock) ModBlocks.NECROTIC_FLESH_STONE_BUTTON.get(), modLoc("block/necrotic_flesh_stone"));
                 blockWithItem(ModBlocks.SEPSIS_ORE_BLOCK, 1);
                 blockWithItem(ModBlocks.SEPSIS_INGOT_BLOCK, 1);
 

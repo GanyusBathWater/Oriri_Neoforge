@@ -18,7 +18,17 @@ public class ModBlockLootTableProvider extends BlockLootSubProvider {
         dropSelf(ModBlocks.BLOOD_SLUDGE.get());
         dropSelf(ModBlocks.PUS_SLUDGE.get());
         dropSelf(ModBlocks.FLESH_STONE.get());
+        dropSelf(ModBlocks.FLESH_STONE_STAIRS.get());
+        add(ModBlocks.FLESH_STONE_SLAB.get(), block -> createSlabItemTable(ModBlocks.FLESH_STONE_SLAB.get()));
+        dropSelf(ModBlocks.FLESH_STONE_WALL.get());
+        dropSelf(ModBlocks.FLESH_STONE_PRESSURE_PLATE.get());
+        dropSelf(ModBlocks.FLESH_STONE_BUTTON.get());
         dropSelf(ModBlocks.NECROTIC_FLESH_STONE.get());
+        dropSelf(ModBlocks.NECROTIC_FLESH_STONE_STAIRS.get());
+        add(ModBlocks.NECROTIC_FLESH_STONE_SLAB.get(), block -> createSlabItemTable(ModBlocks.NECROTIC_FLESH_STONE_SLAB.get()));
+        dropSelf(ModBlocks.NECROTIC_FLESH_STONE_WALL.get());
+        dropSelf(ModBlocks.NECROTIC_FLESH_STONE_PRESSURE_PLATE.get());
+        dropSelf(ModBlocks.NECROTIC_FLESH_STONE_BUTTON.get());
         dropSelf(ModBlocks.SEPSIS_INGOT_BLOCK.get());
         dropSelf(ModBlocks.PURULENT_MEMBRANE.get());
         add(ModBlocks.SEPSIS_ORE_BLOCK.get(), block -> createOreDrop(block, net.ganyusbathwater.oririmod.item.ModItems.SEPSIS_ORE.get()));

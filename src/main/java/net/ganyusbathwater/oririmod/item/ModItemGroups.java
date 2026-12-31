@@ -63,7 +63,17 @@ public class ModItemGroups {
                         output.accept(ModBlocks.BLOOD_SLUDGE.get());
                         output.accept(ModBlocks.PUS_SLUDGE.get());
                         output.accept(ModBlocks.FLESH_STONE.get());
+                        output.accept(ModBlocks.FLESH_STONE_STAIRS.get());
+                        output.accept(ModBlocks.FLESH_STONE_SLAB.get());
+                        output.accept(ModBlocks.FLESH_STONE_WALL.get());
+                        output.accept(ModBlocks.FLESH_STONE_PRESSURE_PLATE.get());
+                        output.accept(ModBlocks.FLESH_STONE_BUTTON.get());
                         output.accept(ModBlocks.NECROTIC_FLESH_STONE.get());
+                        output.accept(ModBlocks.NECROTIC_FLESH_STONE_STAIRS.get());
+                        output.accept(ModBlocks.NECROTIC_FLESH_STONE_SLAB.get());
+                        output.accept(ModBlocks.NECROTIC_FLESH_STONE_WALL.get());
+                        output.accept(ModBlocks.NECROTIC_FLESH_STONE_PRESSURE_PLATE.get());
+                        output.accept(ModBlocks.NECROTIC_FLESH_STONE_BUTTON.get());
                         output.accept(ModBlocks.SEPSIS_ORE_BLOCK.get());
                         output.accept(ModBlocks.SEPSIS_INGOT_BLOCK.get());
                         output.accept(ModBlocks.PURULENT_MEMBRANE.get());
