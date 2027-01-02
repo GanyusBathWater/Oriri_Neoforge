@@ -106,6 +106,11 @@ public class RaceEventHandler {
                 speed *= 5.0F;
             }
             event.setNewSpeed(speed);
+        } else if (race == PlayerRace.ARACHNE
+                && !player.onGround()
+                && net.ganyusbathwater.oririmod.util.climber.ArachneClimbManager.isClimbing(player)) {
+            // Negate the 5x not-on-ground mining speed penalty while clinging to a wall, slope, or ceiling
+            event.setNewSpeed(event.getNewSpeed() * 5.0F);
         }
     }
 
@@ -114,6 +119,8 @@ public class RaceEventHandler {
         Player player = event.getEntity();
         Level level = player.level();
         PlayerRace race = RaceHelper.getPlayerRace(player);
+
+        net.ganyusbathwater.oririmod.util.climber.ArachneClimbManager.onPlayerTickPost(player);
 
         // 1. No water downdrag (prevent passive sinking & bubble-column downdrag; allow sneaking down)
         if ((race == PlayerRace.MERMAID || race == PlayerRace.SILENT_NEREID)
@@ -307,6 +314,7 @@ public class RaceEventHandler {
     @SubscribeEvent
     public static void onPlayerLogout(PlayerEvent.PlayerLoggedOutEvent event) {
         UUID uuid = event.getEntity().getUUID();
+        net.ganyusbathwater.oririmod.util.climber.ArachneClimbManager.clearPlayer(uuid);
         LAST_EXHAUSTION.remove(uuid);
         LAST_FIRE_TICKS.remove(uuid);
         LAST_AIR_SUPPLY.remove(uuid);
@@ -326,6 +334,7 @@ public class RaceEventHandler {
             }
         }
         NEREID_LIGHTS.clear();
+        net.ganyusbathwater.oririmod.util.climber.ArachneClimbManager.clearAllServer();
     }
 
     @SubscribeEvent

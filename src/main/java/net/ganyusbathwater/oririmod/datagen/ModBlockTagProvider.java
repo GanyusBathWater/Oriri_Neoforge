@@ -660,5 +660,8 @@ public class ModBlockTagProvider extends BlockTagsProvider {
                 tag(BlockTags.INCORRECT_FOR_DIAMOND_TOOL)
                                 .add(ModBlocks.SEPSIS_ORE_BLOCK.get())
                                 .add(ModBlocks.SEPSIS_INGOT_BLOCK.get());
+
+                // Sepsis Tool Tier: strictly better than Netherite (no vanilla/modded blocks are incorrect)
+                tag(net.ganyusbathwater.oririmod.util.ModTags.Blocks.INCORRECT_FOR_SEPSIS_TOOL);
         }
 }

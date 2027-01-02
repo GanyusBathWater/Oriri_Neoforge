@@ -438,6 +438,14 @@ public class ModItems {
                                                         .attributes(SwordItem.createAttributes(Tiers.DIAMOND, 4, -2.4F))
                                                         .stacksTo(1),
                                         ModRarity.MYTHIC));
+        public static final DeferredItem<PickaxeItem> SEPSIS_PICKAXE = ITEMS.register("sepsis_pickaxe",
+                        () -> new net.ganyusbathwater.oririmod.item.custom.SepsisPickaxeItem(
+                                        new Item.Properties().fireResistant()
+                                                        .attributes(PickaxeItem.createAttributes(
+                                                                        net.ganyusbathwater.oririmod.item.custom.SepsisPickaxeItem.SEPSIS_TIER,
+                                                                        1.0F, -2.8F))
+                                                        .stacksTo(1),
+                                        ModRarity.MYTHIC));
         public static final DeferredItem<SwordItem> PIRATE_SABER = ITEMS.register("pirate_saber",
                         () -> new CustomSwordItem(Tiers.IRON,
                                         new Item.Properties().durability(300)

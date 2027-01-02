@@ -165,9 +165,22 @@ public class ModItemTagProvider extends ItemTagsProvider {
 
         this.tag(ItemTags.DURABILITY_ENCHANTABLE)
                 .add(net.ganyusbathwater.oririmod.item.ModItems.JADE_SHIELD.get())
+                .add(net.ganyusbathwater.oririmod.item.ModItems.SEPSIS_PICKAXE.get())
                 .addTag(ItemTags.WEAPON_ENCHANTABLE)
                 .addTag(ItemTags.ARMOR_ENCHANTABLE)
                 .addTag(net.ganyusbathwater.oririmod.util.ModTags.Items.MANA_WEAPONS);
+
+        this.tag(ItemTags.PICKAXES)
+                .add(net.ganyusbathwater.oririmod.item.ModItems.SEPSIS_PICKAXE.get());
+
+        this.tag(ItemTags.CLUSTER_MAX_HARVESTABLES)
+                .add(net.ganyusbathwater.oririmod.item.ModItems.SEPSIS_PICKAXE.get());
+
+        this.tag(ItemTags.MINING_ENCHANTABLE)
+                .add(net.ganyusbathwater.oririmod.item.ModItems.SEPSIS_PICKAXE.get());
+
+        this.tag(ItemTags.MINING_LOOT_ENCHANTABLE)
+                .add(net.ganyusbathwater.oririmod.item.ModItems.SEPSIS_PICKAXE.get());
 
         this.tag(ItemTags.HEAD_ARMOR_ENCHANTABLE)
                 .add(

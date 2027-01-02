@@ -528,6 +528,7 @@ public class ModItemModelProvider extends ItemModelProvider {
                 handheldItem(ModItems.STELLA_PERDITOR);
                 handheldItem(ModItems.QILINS_WRATH);
                 handheldItem(ModItems.SOLS_EMBRACE);
+                handheldItem(ModItems.SEPSIS_PICKAXE);
                 crossbowItem(ModItems.ARBITER_CROSSBOW);
 
                 handheldItem(ModItems.STAFF_OF_WISE);

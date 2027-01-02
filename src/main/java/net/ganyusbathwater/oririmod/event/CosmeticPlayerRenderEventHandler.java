@@ -35,6 +35,7 @@ public class CosmeticPlayerRenderEventHandler {
     public static net.ganyusbathwater.oririmod.client.render.entity.DryadCosmeticRenderer DRYAD_COSMETIC_RENDERER;
 
     private static final java.util.Set<Integer> LIFTED_PLAYERS = new java.util.HashSet<>();
+    private static final java.util.Set<Integer> TILTED_PLAYERS = new java.util.HashSet<>();
 
     private static boolean hasCurioEquipped(Player player, Item item) {
         return CuriosApi.getCuriosInventory(player)
@@ -123,7 +124,45 @@ public class CosmeticPlayerRenderEventHandler {
             event.getRenderer().getModel().rightPants.visible = false;
             event.getRenderer().getModel().leftPants.visible = false;
 
-            if (!player.isVisuallySwimming() && !player.isFallFlying()) {
+            float partialTick = event.getPartialTick();
+            float climbBlend = net.ganyusbathwater.oririmod.util.climber.ArachneClimbManager.getInterpolatedClimbBlend(player, partialTick);
+            if (climbBlend > 0.005F) {
+                net.minecraft.world.phys.Vec3 rawNormal =
+                        net.ganyusbathwater.oririmod.util.climber.ArachneClimbManager.getInterpolatedNormal(player, partialTick);
+                net.minecraft.world.phys.Vec3 rawForward =
+                        net.ganyusbathwater.oririmod.util.climber.ArachneClimbManager.getInterpolatedForward(player, partialTick);
+                float bodyYaw = net.minecraft.util.Mth.lerp(partialTick, player.yBodyRotO, player.yBodyRot);
+
+                net.minecraft.world.phys.Vec3 blendedNormal =
+                        net.ganyusbathwater.oririmod.util.climber.SurfaceAdhesionHelper.slerpNormal(
+                                net.ganyusbathwater.oririmod.util.climber.SurfaceAdhesionHelper.UP,
+                                rawNormal,
+                                climbBlend
+                        );
+                org.joml.Quaternionf fullQuat =
+                        net.ganyusbathwater.oririmod.util.climber.SurfaceAdhesionHelper.rotationToSurfaceBasis(
+                                rawNormal, rawForward, bodyYaw);
+                org.joml.Quaternionf tiltQuat = new org.joml.Quaternionf().slerp(fullQuat, climbBlend);
+
+                float halfW = player.getBbWidth() * 0.5F;
+                float halfH = player.getBbHeight() * 0.5F;
+                float supportOffset = net.ganyusbathwater.oririmod.util.climber.SurfaceAdhesionHelper.surfaceSupportOffset(
+                        blendedNormal, halfW, halfH);
+                float standingLift = (!player.isVisuallySwimming() && !player.isFallFlying())
+                        ? (1.0F - climbBlend) * net.ganyusbathwater.oririmod.item.custom.cosmetic.ArachneEssenceItem.HEIGHT_OFFSET_BLOCKS
+                        : 0.0F;
+
+                // Anchor feet directly on the AABB face touching the wall/slope/ceiling so the model never clips into blocks
+                float footX = (float) (-blendedNormal.x * supportOffset);
+                float footY = halfH + (float) (-blendedNormal.y * supportOffset) + standingLift;
+                float footZ = (float) (-blendedNormal.z * supportOffset);
+
+                com.mojang.blaze3d.vertex.PoseStack ps = event.getPoseStack();
+                ps.pushPose();
+                ps.translate(footX, footY, footZ);
+                ps.mulPose(tiltQuat);
+                TILTED_PLAYERS.add(player.getId());
+            } else if (!player.isVisuallySwimming() && !player.isFallFlying()) {
                 event.getPoseStack().pushPose();
                 event.getPoseStack().translate(0.0F, net.ganyusbathwater.oririmod.item.custom.cosmetic.ArachneEssenceItem.HEIGHT_OFFSET_BLOCKS, 0.0F);
                 LIFTED_PLAYERS.add(player.getId());
@@ -133,6 +172,9 @@ public class CosmeticPlayerRenderEventHandler {
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
     public static void onPlayerRenderPost(RenderPlayerEvent.Post event) {
+        if (TILTED_PLAYERS.remove(event.getEntity().getId())) {
+            event.getPoseStack().popPose();
+        }
         if (LIFTED_PLAYERS.remove(event.getEntity().getId())) {
             event.getPoseStack().popPose();
         }

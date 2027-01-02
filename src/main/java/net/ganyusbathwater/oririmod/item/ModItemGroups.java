@@ -570,6 +570,7 @@ public class ModItemGroups {
                         output.accept(ModItems.MOLTEN_SCYTHE);
                         output.accept(ModItems.THE_HARBINGER);
                         output.accept(ModItems.PANDORAS_BLADE);
+                        output.accept(ModItems.SEPSIS_PICKAXE);
                         acceptAllLevels(output, ModItems.ORAPHIM_BOW);
                         output.accept(ModItems.ARCUS_LUCIS);
                         output.accept(ModItems.PIRATE_SABER);

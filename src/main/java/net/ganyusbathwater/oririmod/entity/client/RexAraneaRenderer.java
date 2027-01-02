@@ -45,12 +45,37 @@ public class RexAraneaRenderer extends GeoEntityRenderer<RexAraneaEntity> {
                 head.setTrackingMatrices(true);
             }
             
-            boolean isCeiling = animatable.getEntityData().get(RexAraneaEntity.DATA_IS_CEILING_CLINGING);
-            boolean isWall = animatable.getEntityData().get(RexAraneaEntity.DATA_IS_WALL_CLIMBING);
-            
-            if (isCeiling) {
-                poseStack.mulPose(Axis.XP.rotationDegrees(180.0F));
-                poseStack.translate(0, -animatable.getBbHeight(), 0);
+            float climbBlend = animatable.getInterpolatedClimbBlend(partialTick);
+            if (climbBlend > 0.005F) {
+                net.minecraft.world.phys.Vec3 rawNormal = animatable.getInterpolatedSurfaceNormal(partialTick);
+                float bodyYaw = net.minecraft.util.Mth.lerp(partialTick, animatable.yBodyRotO, animatable.yBodyRot);
+                net.minecraft.world.phys.Vec3 lookDir = animatable.getViewVector(partialTick);
+                net.minecraft.world.phys.Vec3 surfaceForward =
+                        net.ganyusbathwater.oririmod.util.climber.SurfaceAdhesionHelper.computeSurfaceForward(
+                                lookDir, rawNormal, bodyYaw);
+
+                net.minecraft.world.phys.Vec3 blendedNormal =
+                        net.ganyusbathwater.oririmod.util.climber.SurfaceAdhesionHelper.slerpNormal(
+                                net.ganyusbathwater.oririmod.util.climber.SurfaceAdhesionHelper.UP,
+                                rawNormal,
+                                climbBlend
+                        );
+                org.joml.Quaternionf fullQuat =
+                        net.ganyusbathwater.oririmod.util.climber.SurfaceAdhesionHelper.rotationToSurfaceBasis(
+                                rawNormal, surfaceForward, bodyYaw);
+                org.joml.Quaternionf tiltQuat = new org.joml.Quaternionf().slerp(fullQuat, climbBlend);
+
+                float halfW = animatable.getBbWidth() * 0.5F;
+                float halfH = animatable.getBbHeight() * 0.5F;
+                float supportOffset = net.ganyusbathwater.oririmod.util.climber.SurfaceAdhesionHelper.surfaceSupportOffset(
+                        blendedNormal, halfW, halfH);
+
+                float footX = (float) (-blendedNormal.x * supportOffset);
+                float footY = halfH + (float) (-blendedNormal.y * supportOffset);
+                float footZ = (float) (-blendedNormal.z * supportOffset);
+
+                poseStack.translate(footX, footY, footZ);
+                poseStack.mulPose(tiltQuat);
             }
         }
         super.preRender(poseStack, animatable, model, bufferSource, buffer, isReRender, partialTick, packedLight, packedOverlay, color);

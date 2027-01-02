@@ -38,8 +38,14 @@ public class ArachneCosmeticLayer extends RenderLayer<AbstractClientPlayer, Play
             poseStack.pushPose();
             // Counteract the +0.125F world-space upper-body lift so the spider feet stay on the ground (y = 0)
             // In PlayerModel space (before scale(-1, -1, 1)), +Y points downward.
+            float climbBlend = net.ganyusbathwater.oririmod.util.climber.ArachneClimbManager
+                    .getInterpolatedClimbBlend(player, partialTick);
             if (!player.isVisuallySwimming() && !player.isFallFlying()) {
-                poseStack.translate(0.0F, net.ganyusbathwater.oririmod.item.custom.cosmetic.ArachneEssenceItem.HEIGHT_OFFSET_BLOCKS, 0.0F);
+                float standingCounter = (1.0F - climbBlend)
+                        * net.ganyusbathwater.oririmod.item.custom.cosmetic.ArachneEssenceItem.HEIGHT_OFFSET_BLOCKS;
+                if (standingCounter > 0.0005F) {
+                    poseStack.translate(0.0F, standingCounter, 0.0F);
+                }
             }
             poseStack.scale(-1.0F, -1.0F, 1.0F);
             poseStack.translate(0.0F, -1.5F, 0.0F);

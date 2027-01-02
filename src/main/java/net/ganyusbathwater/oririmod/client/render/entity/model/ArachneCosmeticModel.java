@@ -33,6 +33,7 @@ public class ArachneCosmeticModel extends AbstractPlayerCosmeticModel<ArachneCos
         CREATIVE_FLYING,
         SWIM_SPRINT,
         SWIM_TREAD,
+        CLIMBING,
         CRAWLING,
         CROUCHING,
         AIRBORNE,
@@ -88,6 +89,9 @@ public class ArachneCosmeticModel extends AbstractPlayerCosmeticModel<ArachneCos
         if (living.isFallFlying()) return PoseMode.ELYTRA;
         if (living instanceof Player player && player.getAbilities().flying && !living.onGround()) {
             return PoseMode.CREATIVE_FLYING;
+        }
+        if (living instanceof Player player && net.ganyusbathwater.oririmod.util.climber.ArachneClimbManager.isClimbing(player)) {
+            return PoseMode.CLIMBING;
         }
         if (living.isVisuallySwimming()) {
             return living.isInWater() ? PoseMode.SWIM_SPRINT : PoseMode.CRAWLING;
@@ -182,6 +186,10 @@ public class ArachneCosmeticModel extends AbstractPlayerCosmeticModel<ArachneCos
             case SWIM_TREAD -> {
                 rotX = -0.22F + Mth.sin(time * 0.10F) * 0.10F;
             }
+            case CLIMBING -> {
+                rotX = -0.14F + Mth.cos(walkPos * 1.5F) * 0.05F * walkSpeed;
+                rotY = Mth.sin(walkPos * 0.75F) * 0.08F * walkSpeed;
+            }
             case CRAWLING -> {
                 rotX = 0.12F + Mth.cos(walkPos * 1.8F) * 0.08F * walkSpeed;
                 rotY = Mth.sin(walkPos * 0.9F) * 0.12F * walkSpeed;
@@ -263,6 +271,15 @@ public class ArachneCosmeticModel extends AbstractPlayerCosmeticModel<ArachneCos
                 swing = Mth.sin(paddle) * 0.45F * sideSign;
                 lift = 0.10F + Mth.cos(paddle) * 0.28F;
                 kneeBend = 0.15F;
+            }
+            case CLIMBING -> {
+                // Balanced spider climbing stride matching natural ground cadence with slightly wider reach
+                float cycle = walkPos * 1.55F + tetrapodPhase;
+                float idleSplay = 0.18F * (legIndex - 1.5F);
+                swing = (idleSplay + Mth.sin(cycle) * 0.38F * walkSpeed) * sideSign;
+                lift = 0.18F + Math.max(0.0F, Mth.cos(cycle)) * 0.30F * walkSpeed;
+                kneeBend = 0.28F + Math.max(0.0F, -Mth.cos(cycle)) * 0.08F * walkSpeed;
+                tipCurl = -0.15F;
             }
             case CRAWLING -> {
                 float cycle = walkPos * 1.8F + tetrapodPhase;

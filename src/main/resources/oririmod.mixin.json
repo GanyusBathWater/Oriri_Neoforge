@@ -16,6 +16,8 @@
     "NetherFossilStructureMixin",
     "TreeNodePositionMixin",
     "ServerPlayerGameModeMixin",
+    "ServerGamePacketListenerImplMixin",
+    "LivingEntityClimbMixin",
     "PlayerDimensionsMixin",
     "ItemStackDurabilityMixin"
   ],
@@ -26,6 +28,7 @@
     "LightTextureMixin",
     "WolfRendererMixin",
     "HumanoidArmorLayerMixin",
+    "HumanoidModelClimbMixin",
     "InventoryScreenMixin",
     "CreativeModeInventoryScreenMixin",
     "CuriosScreenMixin",

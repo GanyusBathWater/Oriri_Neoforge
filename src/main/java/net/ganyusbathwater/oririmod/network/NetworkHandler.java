@@ -744,6 +744,31 @@ public final class NetworkHandler {
                         }
                     }
                 }));
+
+        // Arachne 3D climbing sync (client -> server -> tracking clients)
+        registrar.playToServer(
+                net.ganyusbathwater.oririmod.network.packet.SyncArachneClimbToServerPayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.SyncArachneClimbToServerPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    if (ctx.player() instanceof ServerPlayer sp) {
+                        net.ganyusbathwater.oririmod.util.climber.ArachneClimbManager.handleServerSync(
+                                sp, payload.climbing(), payload.normalX(), payload.normalY(), payload.normalZ());
+                    }
+                }));
+
+        registrar.playToClient(
+                net.ganyusbathwater.oririmod.network.packet.SyncArachneClimbToClientPayload.TYPE,
+                net.ganyusbathwater.oririmod.network.packet.SyncArachneClimbToClientPayload.STREAM_CODEC,
+                (payload, ctx) -> ctx.enqueueWork(() -> {
+                    var player = ctx.player();
+                    if (player != null && player.level().isClientSide) {
+                        net.minecraft.world.entity.Entity entity = player.level().getEntity(payload.playerId());
+                        if (entity instanceof net.minecraft.world.entity.player.Player remotePlayer) {
+                            net.ganyusbathwater.oririmod.util.climber.ArachneClimbManager.handleClientRemoteSync(
+                                    remotePlayer, payload.climbing(), payload.normalX(), payload.normalY(), payload.normalZ());
+                        }
+                    }
+                }));
     }
     
 

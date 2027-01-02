@@ -15,6 +15,7 @@ public class ModTags {
                 "elderwoods_protected_structure_blocks");
         public static final TagKey<Block> ORES = createTag("ores");
         public static final TagKey<Block> SNOW_BOOTS_VALID_BLOCKS = createTag("snow_boots_valid_blocks");
+        public static final TagKey<Block> INCORRECT_FOR_SEPSIS_TOOL = createTag("incorrect_for_sepsis_tool");
 
         private static TagKey<Block> createTag(String name) {
             return BlockTags.create(ResourceLocation.fromNamespaceAndPath(OririMod.MOD_ID, name));

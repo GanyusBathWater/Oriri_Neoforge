@@ -973,6 +973,16 @@ public class ModRecipeProvider extends RecipeProvider implements IConditionBuild
                                 ModItems.SEPSIS_CHESTPLATE.get(), ModItems.SEPSIS_LEGGINGS.get(),
                                 ModItems.SEPSIS_BOOTS.get());
 
+                ShapedRecipeBuilder.shaped(RecipeCategory.TOOLS, ModItems.SEPSIS_PICKAXE.get(), 1)
+                                .pattern("III")
+                                .pattern(" S ")
+                                .pattern(" S ")
+                                .define('I', ModItems.SEPSIS_INGOT.get())
+                                .define('S', ModItems.IRON_STICK.get())
+                                .unlockedBy("has_sepsis_ingot", has(ModItems.SEPSIS_INGOT.get()))
+                                .unlockedBy("has_iron_stick", has(ModItems.IRON_STICK.get()))
+                                .save(recipeOutput);
+
                 ShapedRecipeBuilder.shaped(RecipeCategory.COMBAT, ModItems.DRAGON_IRON_HELMET.get(), 1)
                                 .pattern("III")
                                 .pattern("IHI")

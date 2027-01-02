@@ -16,10 +16,14 @@ public abstract class PlayerDimensionsMixin {
 
     @Inject(method = "getDefaultDimensions(Lnet/minecraft/world/entity/Pose;)Lnet/minecraft/world/entity/EntityDimensions;", at = @At("RETURN"), cancellable = true)
     private void oririmod$adjustCosmeticDimensions(Pose pose, CallbackInfoReturnable<EntityDimensions> cir) {
+        Player player = (Player) (Object) this;
+        if (net.ganyusbathwater.oririmod.util.climber.ArachneClimbManager.isClimbing(player)) {
+            cir.setReturnValue(net.ganyusbathwater.oririmod.util.climber.ArachneClimbManager.CLIMBING_DIMENSIONS);
+            return;
+        }
         if (pose != Pose.STANDING && pose != Pose.CROUCHING) {
             return;
         }
-        Player player = (Player) (Object) this;
         boolean hasArachne = net.ganyusbathwater.oririmod.race.RaceHelper.hasCosmeticOrRace(
                 player, ModItems.ARACHNE_ESSENCE.get(), net.ganyusbathwater.oririmod.race.PlayerRace.ARACHNE);
         if (hasArachne) {
